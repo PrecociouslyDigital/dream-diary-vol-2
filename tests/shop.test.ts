@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { BoxGeometry, Mesh, Vector3 } from 'three'
 import { cornersOf, planFood, pokesOut } from '../src/dreams/boardwalk/morsels.ts'
-import { COUNTER, planSolids } from '../src/dreams/boardwalk/shop-plan.ts'
+import { BESIDE_PAN, COUNTER, isBehindShelves, PAN, planSolids } from '../src/dreams/boardwalk/shop-plan.ts'
 import { Syrup } from '../src/dreams/boardwalk/syrup.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
 import { walk } from './walk.ts'
@@ -15,6 +15,12 @@ test('you can weave between the shelves to the pan', () => {
   const away = Math.hypot(body.feet.x - 1, body.feet.z + 10.8)
   assert.ok(away < 0.15, `stopped at ${body.feet.toArray().map(n => n.toFixed(2))}`)
   body.dispose()
+})
+
+test('the shelves hide the woman with the pan once you round the corner, and never before', () => {
+  const her = [BESIDE_PAN[0], BESIDE_PAN[2]] as const
+  for (const inSight of [[1, -10.8], [PAN[0], PAN[2] + 0.8], [0.4, -10.2], [-0.35, -9.8], [-0.6, -8.8], [-0.7, -7.9]] as const) assert.ok(!isBehindShelves(inSight, her), `gone at ${inSight}`)
+  for (const past of [[0.6, -7.65], [2, -7.65], [2.25, -6.5], [-2.1, -5.3], [1, -0.55]] as const) assert.ok(isBehindShelves(past, her), `still there at ${past}`)
 })
 
 test('there is no way behind the counter', () => {

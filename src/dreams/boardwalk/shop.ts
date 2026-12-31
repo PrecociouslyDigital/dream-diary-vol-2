@@ -494,6 +494,7 @@ export const shop: DreamScene = {
         moveIn()
         reset()
         let hasRung = false
+        let hasSeenPan = false
         const said = new Set<string>()
         const sayOnce = (line: string) => {
           if (said.has(line)) return
@@ -517,7 +518,8 @@ export const shop: DreamScene = {
               hasRung = true
               door.jingle()
             }
-            if (woman.isDone && door.isOpening) sayOnce(LINES.goodbye)
+            hasSeenPan ||= woman.isDone
+            if (hasSeenPan && door.isOpening) sayOnce(LINES.goodbye)
             pan.listen(Math.hypot(player.feet.x - PAN[0], player.feet.z - PAN[2]))
             pan.update(seconds, MathUtils.smoothstep(woman.update(seconds, player), 0, 1))
             if (woman.isLifting) sayOnce(LINES.special)

@@ -2,6 +2,7 @@ import { AnimationMixer, BoxGeometry, Group, MathUtils, Mesh, MeshBasicMaterial,
 import { match } from 'ts-pattern'
 import { actor } from '../../engine/assets.ts'
 import type { Player } from '../../engine/player.ts'
+import { isBehindShelves } from './shop-plan.ts'
 
 type Doing =
   | { kind: 'nowhere to be seen' }
@@ -185,6 +186,12 @@ export const panHolder = async (spots: { beside: Vector3; pan: Vector3; grip: ()
     size += (GROWN - size) * (1 - Math.exp(-2.4 * seconds))
     woman.scale.setScalar(size)
   }
+  const vanish = () => {
+    doing = { kind: 'nowhere to be seen' }
+    ;[size, reached] = [1, 0]
+    woman.visible = false
+    woman.scale.setScalar(size)
+  }
   return {
     body: woman,
     /** Whether she has started to lift the pan. */
@@ -192,10 +199,8 @@ export const panHolder = async (spots: { beside: Vector3; pan: Vector3; grip: ()
     /** Whether the pan is up. */
     get isDone() { return tilt > 0.5 },
     leave() {
-      doing = { kind: 'nowhere to be seen' }
-      ;[tilt, size, reached] = [0, 1, 0]
-      woman.visible = false
-      woman.scale.setScalar(size)
+      vanish()
+      tilt = 0
     },
     /** How far she has turned the pan, from 0 to 1. */
     update(seconds: number, player: Player): number {
@@ -203,9 +208,12 @@ export const panHolder = async (spots: { beside: Vector3; pan: Vector3; grip: ()
       const toPan = flat(spots.pan.clone().sub(player.feet))
       const isLooking = toPan.length() < NEAR_PAN && toPan.normalize().dot(ahead) > 0.6
 
+      if (woman.visible && isBehindShelves([player.eye.position.x, player.eye.position.z], [woman.position.x, woman.position.z])) vanish()
+
       doing = match(doing)
         .returnType<Doing>()
         .with({ kind: 'nowhere to be seen' }, now => {
+          tilt *= Math.exp(-2.5 * seconds)
           if (!isLooking) return now
           const left = new Vector3(ahead.z, 0, -ahead.x)
           woman.position.copy(flat(player.feet)).addScaledVector(ahead, -SHOULDER.behind).addScaledVector(left, SHOULDER.left)

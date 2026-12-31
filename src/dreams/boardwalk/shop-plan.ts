@@ -51,6 +51,24 @@ export const FACES: readonly Face[] = ROWS.flatMap(({ left, z, front, back }) =>
   return [{ unit, side: -1, display }, { unit, side: 1, display: back[i]! }]
 })).concat({ unit: { at: [PAN_SHELF.x, PAN_SHELF.box, PAN_SHELF.z], turn: [0, 90, 0], scale: PAN_SHELF.scale }, side: -1, display: { kind: 'shelves', theme: KNICKKNACKS.theme, isTopClear: true } })
 
+const crossesRow = ([fromX, fromZ]: Point, [toX, toZ]: Point) => ROWS.some(({ left, z, front }) => {
+  const sides = [[left, left + front.length * UNIT.length, fromX, toX - fromX], [z - UNIT.depth, z + UNIT.depth, fromZ, toZ - fromZ]] as const
+  let [enters, leaves] = [0, 1]
+  for (const [low, high, start, way] of sides) {
+    if (way === 0 && (start < low || start > high)) return false
+    if (way === 0) continue
+    const [a, b] = [(low - start) / way, (high - start) / way]
+    enters = Math.max(enters, Math.min(a, b))
+    leaves = Math.min(leaves, Math.max(a, b))
+  }
+  return enters < leaves
+})
+/** Half a person's width, rounded up. */
+const BREADTH = 0.32
+/** Whether shelves hide all of a person from `eye`. Only the floor plan is checked, so height is ignored. */
+export const isBehindShelves = (eye: Point, [x, z]: Point): boolean =>
+  ([[x - BREADTH, z], [x + BREADTH, z], [x, z - BREADTH], [x, z + BREADTH]] as const).every(edge => crossesRow(eye, edge))
+
 /** The counter turns to meet the side wall, so there is no way behind it. */
 export const COUNTER = { left: -2.65, right: -2.05, back: -2.95, turnsAt: -2.4, height: 0.98 }
 const besideLeftWall = (z: number) => LEFT.from[0] + (LEFT.to[0] - LEFT.from[0]) * z / LEFT.to[1]
