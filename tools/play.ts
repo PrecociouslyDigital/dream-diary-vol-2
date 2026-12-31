@@ -1,14 +1,10 @@
-import { chromium } from 'playwright-core'
-import { createServer, preview } from 'vite'
+import { finish, isPlaying, openGame, watch } from './browser.ts'
 
 const [start = 'boardwalk', keys = 'KeyW', seconds = '20', build] = process.argv.slice(2)
 
-const server = build === 'built' ? await preview({ preview: { port: 0 } }) : await (await createServer({ server: { port: 0, hmr: false, watch: null }, logLevel: 'error' })).listen()
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })
+const { browser, url } = await openGame(build === 'built' ? 'built' : 'source')
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } })
-const problems: string[] = []
-page.on('pageerror', e => problems.push(e.message))
-page.on('console', m => { if (m.type() === 'error') problems.push(m.text()) })
+const problems = watch(page)
 
 await page.addInitScript(() => {
   const frames: { scene: string; took: number; triangles: number; feet: string }[] = []
@@ -24,8 +20,8 @@ await page.addInitScript(() => {
   requestAnimationFrame(frame)
 })
 const opened = performance.now()
-await page.goto(`${server.resolvedUrls!.local[0]!}?start=${start}`)
-await page.waitForSelector('html[data-scene]', { state: 'attached', timeout: 90_000 })
+await page.goto(`${url}?start=${start}`)
+await isPlaying(page)
 console.log(`ready after ${((performance.now() - opened) / 1000).toFixed(1)} s`)
 await page.mouse.click(160, 90)
 for (const key of keys.split('+')) await page.keyboard.down(key)
@@ -45,6 +41,4 @@ for (const scene of scenes) {
   if (busiest.triangles > 0) console.log(`${scene}: drew up to ${(busiest.triangles / 1e6).toFixed(1)} million triangles, at ${busiest.feet}`)
 }
 console.log(`feet ended at ${await page.evaluate(() => document.documentElement.dataset['feet'])}`)
-if (problems.length > 0) { console.error([...new Set(problems)].join('\n')); process.exitCode = 1 }
-await browser.close()
-process.exit()
+finish(problems)

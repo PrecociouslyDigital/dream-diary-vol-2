@@ -16,6 +16,8 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 
 - Write no text in the game: no labels, instructions or explanations. Players already know first-person controls. Lettering that comes with a found model is fine. The exceptions are the loading screen, the pause menu, and lines the dreamer wrote for a character, which `say` shows as subtitles.
 - Kitbash from free libraries before modelling anything by hand.
+- Work from photos of the real thing. The dreamer notices when a door, a window frame or a pavement is the wrong kind.
+- Use cars that someone modelled by hand. Scanned ones looked bad.
 - Keep what the dreamer described, however odd. Ask about nothing the dream leaves open; choose something and mention it.
 
 ## Commands
@@ -25,12 +27,16 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 - `npm run shoot -- <scene>...` saves a picture of each scene's shot to `shots/`. Add a time, as in `shop-clerk@2.4`, to see that many seconds in. `npm run shoot -- gallery` draws every model with its name and size.
 - `npm run check` type-checks and runs the tests. The tests walk through each place with the real physics, so run them after moving anything solid.
 - `npm run play -- <scene> <keys> <seconds>` plays the game in a real browser. It reports errors, how long frames took in each scene, and the most triangles drawn in one frame. `npm run play -- 'street&at=0,10.2,1.3' KeyW 30` starts at a chosen spot.
+- `npm run weigh -- <scene>` lists the shapes that cost the most triangles in one frame. Run it when a scene gets heavy.
+- `npm run handover -- <scene> <keys>` ends a dream with those keys, such as `Tab,Tab`, and saves `shots/handover.png`. It shows how the next dream comes in, slowed down. It takes about two minutes.
+- `npm run phone -- <taps>...` saves `shots/phone.png`, a picture of the maps app for each list of taps, such as `400,1810+300,472`. `open` is the app as it starts. The grey bars that pulse are not in it.
+- `npm run playtest -- <scene> [<title>]` builds `dist/playtest.html`, which opens on that scene. For a playtest artifact, use it as `index.html`, along with everything else in `dist` except `_headers`.
 - `npm run dev` starts the game. Press ` (backquote) to nudge things: double-click a prop, then drag it. T moves, R turns and G resizes. Every drop is saved to `src/engine/layout.json`.
 - `npm run build` type-checks and builds. On every push to `main`, CI does this and attaches a zip that can be uploaded to itch.io. `public/_headers` lists the sites that may embed the game. When you update the Claude artifact by hand, compare its whole file list with `dist`. A build can rename any of the scripts.
 
 ## Publishing
 
-Pushing does not publish. The dreamer publishes by running the Build workflow on `main` from the repository's Actions tab, which deploys to Cloudflare and itch.io. Only start it yourself when asked.
+Pushing does not publish. The dreamer publishes by running the Build workflow on `main` from the repository's Actions tab, which deploys to Cloudflare and itch.io. Only start it yourself when asked. A deploy job also passes when its secret is missing, so read its steps before saying that it went out.
 
 ## Git
 
@@ -54,4 +60,5 @@ Only use CC0 and CC-BY assets. Avoid models of characters and brands that belong
 - Branch with `match(...).exhaustive()` from `ts-pattern`.
 - Let the compiler catch mistakes. Asset names are typed, so a misspelled one does not build.
 - Going from one scene to the next must be instant. Every scene is built and drawn once before the player can move, so do slow work in `load`.
+- Draw small props only near the player when the ground repeats. Every copy of the block draws them again.
 - When something is tedious, build a tool for it and add it to the commands above.

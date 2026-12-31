@@ -7,6 +7,10 @@
     "assets": "node tools/assets.ts",
     "shoot": "node tools/shoot.ts",
     "play": "node tools/play.ts",
+    "weigh": "node tools/weigh.ts",
+    "handover": "node tools/handover.ts",
+    "phone": "node tools/phone.ts",
+    "playtest": "node tools/playtest.ts",
     "check": "tsc && node --test tests/*.test.ts",
     "dev": "vite",
     "build": "tsc && vite build && cp CREDITS.md dist/credits.txt"
