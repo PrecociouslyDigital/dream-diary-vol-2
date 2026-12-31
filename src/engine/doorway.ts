@@ -1,11 +1,12 @@
 import { EffectAttribute, Effect } from 'postprocessing'
-import { HalfFloatType, DepthTexture, Uniform, Vector3, WebGLRenderTarget, type Color, type Object3D, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from 'three'
+import { DepthTexture, HalfFloatType, Matrix4, Uniform, Vector2, Vector3, WebGLRenderTarget, type Color, type Object3D, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from 'three'
 
 /** A room from the next scene that can be seen from this one. */
 export type Doorway = {
   room: Object3D
-  /** Where the door is now. */
+  /** The middle of the doorstep, on the face of the wall. The door faces +z. */
   at(): Vector3
+  opening: { width: number; height: number }
 }
 
 const ROOM = 2
@@ -24,14 +25,34 @@ export class DoorwayEffect extends Effect {
       uniform sampler2D room;
       uniform sampler2D roomDepth;
       uniform float clearness;
+      uniform mat4 unproject;
+      uniform vec3 eye;
+      uniform vec3 ahead;
+      uniform vec3 door;
+      uniform vec2 opening;
       void mainImage(const in vec4 film, const in vec2 uv, const in float depth, out vec4 colour) {
         vec4 seen = texture2D(room, uv);
-        float there = -getViewZ(texture2D(roomDepth, uv).r);
-        float hidden = step(-getViewZ(depth), there - 0.03 - there * 0.02);
-        colour = vec4(mix(film.rgb, seen.rgb + film.rgb * (1.0 - seen.a), clearness * (1.0 - hidden)), film.a);
+        vec4 far = unproject * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+        vec3 way = normalize(far.xyz / far.w - eye);
+        float slant = dot(way, ahead);
+        float street = -getViewZ(depth) / slant;
+        float isShown;
+        if (eye.z > door.z) {
+          // Outside, show the room only through the opening, where nothing is in front of it.
+          float reach = (door.z - eye.z) / way.z;
+          vec3 hit = eye + way * reach - door;
+          isShown = step(reach, street + 0.02) * step(0.0, reach) * step(abs(hit.x), opening.x * 0.5) * step(0.0, hit.y) * step(hit.y, opening.y);
+        } else {
+          float there = -getViewZ(texture2D(roomDepth, uv).r) / slant;
+          isShown = step(there, street + 0.03 + there * 0.02);
+        }
+        colour = vec4(mix(film.rgb, seen.rgb + film.rgb * (1.0 - seen.a), clearness * isShown), film.a);
       }`, {
       attributes: EffectAttribute.DEPTH,
-      uniforms: new Map<string, Uniform<Texture | number | null>>([['room', new Uniform(null)], ['roomDepth', new Uniform(null)], ['clearness', new Uniform(0)]]),
+      uniforms: new Map<string, Uniform>([['room', new Uniform(null)], ['roomDepth', new Uniform(null)], ['clearness', new Uniform(0)],
+        ['unproject', new Uniform(new Matrix4())], ['eye', new Uniform(new Vector3())], ['ahead', new Uniform(new Vector3())], ['door', new Uniform(new Vector3())],
+        ['opening', new Uniform(new Vector2(doorway.opening.width, doorway.opening.height))],
+      ]),
     })
     this.uniforms.get('room')!.value = this.#target.texture
     this.uniforms.get('roomDepth')!.value = this.#target.depthTexture
@@ -50,6 +71,10 @@ export class DoorwayEffect extends Effect {
 
   override update(renderer: WebGLRenderer) {
     this.uniforms.get('clearness')!.value = this.clearness
+    this.uniforms.get('unproject')!.value.multiplyMatrices(this.#eye.matrixWorld, this.#eye.projectionMatrixInverse)
+    this.uniforms.get('eye')!.value.setFromMatrixPosition(this.#eye.matrixWorld)
+    this.#eye.getWorldDirection(this.uniforms.get('ahead')!.value)
+    this.uniforms.get('door')!.value = this.#doorway.at()
     const [background, layers, target, alpha] = [this.#scene.background as Color | Texture | null, this.#eye.layers.mask, renderer.getRenderTarget(), renderer.getClearAlpha()]
     this.#scene.background = null
     this.#eye.layers.set(ROOM)

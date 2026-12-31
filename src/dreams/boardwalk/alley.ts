@@ -53,9 +53,9 @@ const span = (a: number, b: number): Span => [Math.min(a, b), Math.max(a, b)]
  */
 const STAIRS = [
   { end: 'right', inset: 1.3, rises: 'out' }, { end: 'left', inset: 0.3, rises: 'in' },
-  { end: 'right', inset: 3.6, rises: 'in' }, { end: 'left', inset: 2.7, rises: 'out' },
-  { end: 'right', inset: 0.2, rises: 'out' }, { end: 'left', inset: 0.9, rises: 'in' },
-  { end: 'right', inset: 2.4, rises: 'out' }, { end: 'left', inset: 3.3, rises: 'in' },
+  { end: 'right', inset: 2.1, rises: 'in' }, { end: 'left', inset: 4.4, rises: 'out' },
+  { end: 'right', inset: 0.5, rises: 'out' }, { end: 'left', inset: 0.9, rises: 'in' },
+  { end: 'right', inset: 2.4, rises: 'out' }, { end: 'left', inset: 1.7, rises: 'in' },
 ] as const
 const [RUN, LANDING] = [3.8, 0.9]
 
@@ -78,6 +78,9 @@ const landings = (storey: number): { gap: Span; open: number }[] => [
   ...storey > 0 ? [{ gap: flights[storey - 1]!.head, open: flights[storey - 1]!.to }] : [],
   ...flights[storey] ? [{ gap: flights[storey].foot, open: flights[storey].from }] : [],
 ]
+
+/** The x of each scaffolding pole along the front of the balconies. */
+export const POLES: readonly number[] = Array.from({ length: BUILDING.bays + 1 }, (_, bay) => BUILDING.left + bay * BAY)
 
 export type Balcony = { y: number; landings: readonly Span[]; railings: readonly (readonly [from: Metres, to: Metres])[] }
 export const balconies: readonly Balcony[] = Array.from({ length: BUILDING.storeys - 1 }, (_, i) => {
@@ -199,6 +202,7 @@ export const planSolids = (): Solid[] => [
   ...BOLLARDS.map(at => post(at, 0.24, 1.05)),
   ...LAMPS.map(({ at }) => post(at, 0.34, 4)),
   ...balconies.flatMap(balcony),
+  ...POLES.map(x => post([x, BALCONY], 0.09, TOP)),
   ...flights.flatMap(stairs),
 ]
 

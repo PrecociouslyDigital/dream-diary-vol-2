@@ -46,8 +46,9 @@ In the game:
 - A plastic wet floor sign stands in the way of the first aisle. The player knocks it over.
 - The security camera follows the player.
 - The caramel snack was in a small pan on a burner on the top shelf at the very back, too high to see into. The shelf stands on a box, and nothing else is on its top shelf. It was mostly chips, with a couple of peeled shrimp, tails on. A goopy coat of caramel stuck to them. It should move like a clinging liquid and froth like foam. It is a pale gold. The chips are thin and translucent, like Lay's. This is the centrepiece, so its sound and movement matter most.
-- The woman behind the counter is four feet tall. The moment the player looks closely at the pan she is right behind them. She grows to six foot two as she comes round. She keeps facing the player and rolls the pan towards them with one hand. She then holds it up for good.
-- She says "Let me know if you need help finding anything" as the player comes in, "Our house special: caramel kettle chip and shrimp" once she starts lifting the pan, and "Stop by again anytime" as they open the door to leave after that. These are subtitles for now.
+- The woman behind the counter is four feet tall. The moment the player looks closely at the pan she is right behind them. She grows to six feet as she comes round. She keeps facing the player and rolls the pan towards them with one hand. She then holds it up for good. A second one of her stays behind the counter the whole time.
+- She wears a blank nametag.
+- She says "Let me know if you need help finding anything" once the player has walked a little way in, "Our house special: caramel kettle chip and shrimp" once she starts lifting the pan, and "Stop by again anytime" as they open the door to leave after that. These are subtitles for now.
 
 The boardwalk is lit flat, like Minecraft. The street is lit realistically. The shop is fullbright.
 
@@ -58,7 +59,7 @@ The boardwalk is lit flat, like Minecraft. The street is lit realistically. The 
 - There are no menus, and blocks don't break. Holding the button keeps hitting them. The arm swings and bobs exactly as it does in Minecraft.
 - The player can't hit or hurt the pig man.
 - Footsteps are quiet and dull.
-- The pig man finds his way to the player and opens doors as he walks into them.
+- The pig man comes straight at the player when nothing is in the way. Otherwise he finds a way round, and opens doors as he walks into them.
 - It should sound like Minecraft. C418 took many of the original sounds from Freesound, so look for those recordings there.
 
 ## The pause menu

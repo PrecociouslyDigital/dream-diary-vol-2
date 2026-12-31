@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, Shape,
+  Box3, BoxGeometry, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, Shape,
   PointLight, ShapeGeometry, SphereGeometry, Vector2, Vector3, Object3D,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -13,7 +13,7 @@ import { say } from '../../engine/subtitles.ts'
 import { captureReflections } from '../../engine/light.ts'
 import { hum, loopSound, playSound, popBubble, ringBell } from '../../engine/sound.ts'
 import { caramelMess } from './caramel.ts'
-import { clerk } from './clerk.ts'
+import { cashier, panHolder } from './clerk.ts'
 import { chocolateKit, PACK } from './snacks.ts'
 import { BESIDE_PAN, BURNER, CARTONS, CEILING, CORNERS, COUNTER, COUNTER_TOP, DOOR, FACES, GUMBALLS, lengthOf, middleOf, PAN, PAN_SHELF, planSolids, RIGHT, turnOf, WALLS, type Point } from './shop-plan.ts'
 import { HOOKS, SHELVES, stock, UNIT, type Display, type Goods, type Item } from './stock.ts'
@@ -52,6 +52,7 @@ const buildShell = async (batch: Batch): Promise<Object3D[]> => {
   const trim = new MeshStandardMaterial({ color: '#7d8a80', roughness: 0.5 })
   for (const side of [-1, 1]) batch.add(trim, block(0.07, DOOR.height + 0.07, 0.15), { at: [DOOR.x + side * (DOOR.width / 2 + 0.035), (DOOR.height + 0.07) / 2, 0] })
   batch.add(trim, block(DOOR.width, 0.07, 0.15), { at: [DOOR.x, DOOR.height + 0.035, 0] })
+  for (const box of liningBoxes()) batch.add(trim, box, { at: [DOOR.x, 0, 0] })
   const lintel = CEILING - DOOR.height
   batch.add(plaster, block(DOOR.width, lintel, 0.1), { at: [DOOR.x, CEILING - lintel / 2, 0] })
   return [floor, ceiling]
@@ -106,15 +107,28 @@ const buildDoor = () => {
   }
 }
 
+const LINING_COLOUR = '#7d8a80'
+const LINING = { thick: 0.012, from: 0.115, to: -0.05 }
+/** The lining of the doorway. It reaches the face of the street's wall. */
+const liningBoxes = () => {
+  const { thick, from, to } = LINING
+  const [depth, middle] = [from - to, (from + to) / 2]
+  return [
+    ...[-1, 1].map(side => new BoxGeometry(thick, DOOR.height, depth).translate(side * (DOOR.width - thick) / 2, DOOR.height / 2, middle)),
+    new BoxGeometry(DOOR.width, thick, depth).translate(0, DOOR.height - thick / 2, middle),
+  ]
+}
+
 /** A cheap stand-in for the door, shut and lit from behind. It fills the doorways the shop is not behind. */
 export const buildShutDoor = (): Mesh => {
-  const [frame, glow] = [new Color('#5d6b62'), new Color('#e4dcc4')]
-  const pieces = ([[DOOR.width, DOOR.height, 0.045, 0, DOOR.height / 2, 0, frame], [DOOR.width - 0.26, DOOR.height - 0.88, 0.05, 0, (0.75 + DOOR.height - 0.13) / 2, 0.002, glow]] as const).map(([w, h, d, x, y, z, colour]) => {
-    const piece = new BoxGeometry(w, h, d).translate(x, y, z)
+  const painted = (piece: BufferGeometry, colour: string) => {
+    const { r, g, b } = new Color(colour)
     const count = piece.getAttribute('position').count
-    return piece.setAttribute('color', new Float32BufferAttribute(Array.from({ length: count }, () => colour.toArray()).flat(), 3))
-  })
-  return new Mesh(mergeGeometries(pieces), new MeshBasicMaterial({ vertexColors: true }))
+    return piece.setAttribute('color', new Float32BufferAttribute(Array.from({ length: count }, () => [r, g, b]).flat(), 3))
+  }
+  const leaf = new BoxGeometry(DOOR.width, DOOR.height, 0.045).translate(0, DOOR.height / 2, 0)
+  const pane = new BoxGeometry(DOOR.width - 0.26, DOOR.height - 0.88, 0.05).translate(0, (0.75 + DOOR.height - 0.13) / 2, 0.012)
+  return new Mesh(mergeGeometries([painted(leaf, '#5d6b62'), painted(pane, '#e4dcc4'), ...liningBoxes().map(box => painted(box, LINING_COLOUR))]), new MeshBasicMaterial({ vertexColors: true }))
 }
 
 const buildTubes = () => {
@@ -322,6 +336,9 @@ const LINES = {
   goodbye: 'Stop by again anytime',
 }
 
+/** She greets the shopper once they are this many metres in from the door. */
+const GREETING = 2
+
 /** Stepping this far out through the door leaves the shop. */
 const LEFT_BEHIND = 0.9
 
@@ -357,10 +374,10 @@ const buildRoom = async () => {
   const { group: tubes, lamps } = buildTubes()
   const door = buildDoor()
   const [units, goods, pan, clutter, wet, camera] = await Promise.all([shelfSides(), stockShop(), buildPan(), buildClutter(), buildSign(), buildCamera()])
-  const woman = await clerk({ counter: at(-3.05, -1.9), beside: new Vector3(...BESIDE_PAN), pan: new Vector3(...PAN), grip: pan.grip })
+  const [clerk, woman] = await Promise.all([cashier(at(-3.05, -1.9)), panHolder({ beside: new Vector3(...BESIDE_PAN), pan: new Vector3(...PAN), grip: pan.grip })])
 
   const room = new Group()
-  for (const part of [batch.build(), door.hinge, units, fine.build(), ...goods, pan.burner, ...clutter, wet.sign, camera.body, woman.body, ...surfaces]) room.add(fullbright(part))
+  for (const part of [batch.build(), door.hinge, units, fine.build(), ...goods, pan.burner, ...clutter, wet.sign, camera.body, clerk.body, woman.body, ...surfaces]) room.add(fullbright(part))
   room.add(tubes, pan.pan)
 
   const flicker = lamps[FLICKERING]!
@@ -370,12 +387,13 @@ const buildRoom = async () => {
     room,
     door,
     pan,
+    clerk,
     woman,
     wet,
     camera,
     reset() {
       wet.standUp()
-      woman.goHome()
+      woman.leave()
     },
     flicker(seconds: number) {
       time += seconds
@@ -396,6 +414,7 @@ export const shop: DreamScene = {
   closeUps: {
     pan: { shot: { feet: [1, 0, -10.72], yaw: 4, pitch: 0, fov: 66 }, picturedAt: 8 },
     caramel: { shot: { feet: [0.98, 0, -10.95], yaw: 7, pitch: 4, fov: 30 }, picturedAt: 9 },
+    nametag: { shot: { feet: [-1.75, 0, -1.9], yaw: 90, pitch: -28, fov: 40 }, picturedAt: 1 },
     clerk: { shot: { feet: [1.05, 0, -10.75], yaw: 38, pitch: -6, fov: 84 }, picturedAt: 8 },
     feet: { shot: { feet: [1.2, 0, -10.6], yaw: 38, pitch: -44, fov: 84 }, picturedAt: 8 },
     before: { shot: { feet: [0.85, 0, -10], yaw: 0, pitch: 0, fov: 72 }, picturedAt: 1 },
@@ -407,7 +426,7 @@ export const shop: DreamScene = {
     outside: { shot: { feet: [0.75, 0, -0.8], yaw: 172, pitch: 0, fov: 78 }, picturedAt: 2 },
   },
   async load(stage) {
-    const { room, door, pan, woman, wet, camera, flicker, reset } = await theShop()
+    const { room, door, pan, clerk, woman, wet, camera, flicker, reset } = await theShop()
     const scene = new Scene()
     scene.background = new Color(OUTSIDE)
 
@@ -445,8 +464,9 @@ export const shop: DreamScene = {
           },
           update(seconds, player) {
             flicker(seconds)
-            if (seconds > 0) sayOnce(LINES.hello)
+            if (Math.hypot(player.feet.x - DOOR.x, player.feet.z) > GREETING) sayOnce(LINES.hello)
             wet.rest(seconds)
+            clerk.update(player)
             camera.watch(seconds, player.eye.position)
             if (door.update(seconds, player.feet) && !hasRung) {
               hasRung = true

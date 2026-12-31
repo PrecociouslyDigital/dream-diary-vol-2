@@ -9,7 +9,7 @@ import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { Batch, block, dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
 import { bakeLight, blendLight } from '../../engine/light.ts'
 import { cityNoise, footstep, hum } from '../../engine/sound.ts'
-import { alleysAway, balconies, BALCONY, BENCHES, BOLLARDS, BUILDING, facade, flights, isInShop, LAMPS, LANE, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planFurnishings, planSolids, PLANTERS, PLINTH, RIGHT, ROUNDABOUT, SHOP_DOORS, TOP, TREES, TURN, WHITEOUT } from './alley.ts'
+import { alleysAway, balconies, BALCONY, BENCHES, BOLLARDS, BUILDING, facade, flights, isInShop, LAMPS, LANE, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planFurnishings, planSolids, PLANTERS, PLINTH, POLES, RIGHT, ROUNDABOUT, SHOP_DOORS, TOP, TREES, TURN, WHITEOUT } from './alley.ts'
 import { DRAWN_ONCE } from '../../engine/stage.ts'
 import { buildShutDoor, theShop } from './shop.ts'
 import { DOOR } from './shop-plan.ts'
@@ -212,10 +212,9 @@ const buildFront = (batch: Batch, detail: Batch, m: Materials, paint: ReturnType
     })
     .with({ kind: 'dream shop' }, () => {
       wall({ middle: 0, width: 0.95, bottom: 0, top: 2.1 })
-      // The baked light doesn't reach inside the doorway, so its lining is painted as if lit by the shop.
-      const lining = paint(new Color('#8d8a7c').multiplyScalar(0.32))
-      for (const side of [-1, 1]) batch.add(lining, block(0.012, 2.1, WALL), { at: [x + side * 0.469, y + 1.05, -WALL / 2] })
-      batch.add(lining, block(0.95, 0.012, WALL), { at: [x, y + 2.094, -WALL / 2] })
+      const [width, height, trim] = [0.95, 2.1, 0.09]
+      for (const side of [-1, 1]) batch.add(m.joinery, block(trim, height + trim, 0.08), { at: [x + side * ((width + trim) / 2 - 0.004), y + (height + trim) / 2, 0.02] })
+      batch.add(m.joinery, block(width, trim, 0.08), { at: [x, y + height + trim / 2, 0.02] })
       batch.add(paint(LIGHT.white.clone().multiplyScalar(7)), block(0.9, 0.05, 0.08), { at: [x, y + 2.3, 0.1] })
       detail.add(m.bronze, block(1, 0.05, 0.16), { at: [x, y + 2.35, 0.06] })
     })
@@ -257,7 +256,7 @@ const buildBalconies = (batch: Batch, detail: Batch, m: Materials) => {
     })
   }
 
-  for (let bay = 0; bay <= BAYS; bay++) pole(LEFT + bay * BAY, BALCONY, TOP + 1.4)
+  for (const x of POLES) pole(x, BALCONY, TOP + 1.4)
 
   for (const { y, landings, railings } of balconies) {
     batch.add(m.mesh, tiled(RIGHT - LEFT, BALCONY), { at: [CENTRE, y, BALCONY / 2], turn: [-90, 0, 0] })
@@ -730,7 +729,7 @@ export const street: DreamScene = {
       gates: furnishings.map(({ gate }) => gate),
       look: { film: 'video', exposure: 1.9, bloom: 0.25, grain: 0.07, vignette: 0.4, saturation: 0.08, contrast: 0.12, fringe: 0.0006 },
       repeats: { x: ROUNDABOUT.x, z: ROUNDABOUT.z, count: ROUNDABOUT.alleys },
-      doorway: { room: souvenirs.room, at: () => new Vector3(...SHOP_DOORS[here]!) },
+      doorway: { room: souvenirs.room, at: () => new Vector3(...SHOP_DOORS[here]!), opening: DOOR },
       begin() {
         scene.add(souvenirs.room)
         souvenirs.reset()

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Vector3 } from 'three'
-import { nextHunt, type Hunt } from '../src/dreams/boardwalk/hunt.ts'
+import { isClear, nextHunt, type Hunt } from '../src/dreams/boardwalk/hunt.ts'
 import { DECK, doors, fencePosts, findPath, isFence, isFloor, isShopWall, planSolids, randomFloor, shops } from '../src/dreams/boardwalk/village.ts'
 import { dice } from '../src/engine/kit.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
@@ -36,6 +36,40 @@ test('he reaches you wherever you stand', () => {
     for (const door of doors) door.isOpen = false
     const { x, z } = randomFloor(random)
     assert.ok(catchPlayer(new Vector3(x + 0.5, DECK.y, z + 0.5), random.chance(0.5) ? 1 : -1), `never reached ${x}, ${z}`)
+  }
+})
+
+test('he comes straight at you when nothing is in the way', () => {
+  for (let i = 0; i < 40; i++) {
+    for (const door of doors) door.isOpen = false
+    const [a, b] = [randomFloor(random), randomFloor(random)]
+    const player = new Vector3(a.x + 0.5, DECK.y, a.z + 0.5)
+    const start = { x: b.x + 0.5, z: b.z + 0.5 }
+    const away = Math.hypot(player.x - start.x, player.z - start.z)
+    if (away < 3 || !isClear(start, player)) continue
+    let hunt: Hunt = { kind: 'running', ...start, facing: 0, speed: 4.9, path: [], rethink: 0 }
+    for (let time = 0; time < 0.8; time += STEP) hunt = nextHunt(hunt, { seconds: STEP, time, home: [0, DECK.y, 0], player, pig: player, explored: true })
+    if (hunt.kind === 'not here yet') continue
+    const off = Math.abs((hunt.x - start.x) * (player.z - start.z) - (hunt.z - start.z) * (player.x - start.x)) / away
+    assert.ok(off < 0.01, `strayed ${off.toFixed(2)} metres from a straight line`)
+  }
+})
+
+test('he never walks through a wall, a fence or a shut door', () => {
+  for (let i = 0; i < 25; i++) {
+    for (const door of doors) door.isOpen = false
+    const [a, b] = [randomFloor(random), randomFloor(random)]
+    const player = new Vector3(a.x + 0.5, DECK.y, a.z + 0.5)
+    let hunt: Hunt = { kind: 'running', x: b.x + 0.5, z: b.z + 0.5, facing: 0, speed: 4.9, path: [], rethink: 0 }
+    for (let time = 0; time < 40; time += STEP) {
+      hunt = nextHunt(hunt, { seconds: STEP, time, home: [0, DECK.y, 0], player, pig: player, explored: true })
+      if (hunt.kind === 'not here yet') break
+      if (hunt.opening) hunt.opening.isOpen = true
+      const cell = { x: Math.floor(hunt.x), z: Math.floor(hunt.z) }
+      assert.ok(isFloor(cell), `stood in a wall at ${hunt.x.toFixed(2)}, ${hunt.z.toFixed(2)}`)
+      assert.ok(!doors.some(d => !d.isOpen && d.x === cell.x && d.z === cell.z), 'walked through a shut door')
+      if (Math.hypot(hunt.x - player.x, hunt.z - player.z) < 0.85) break
+    }
   }
 })
 

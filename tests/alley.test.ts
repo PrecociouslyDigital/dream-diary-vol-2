@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Vector3 } from 'three'
-import { alleysAway, BALCONY, BOLLARDS, BUILDING, flights, isInShop, middle, planFurnishings, planSolids, ROUNDABOUT, SHOP_DOORS, TURN } from '../src/dreams/boardwalk/alley.ts'
+import { alleysAway, BALCONY, BOLLARDS, BUILDING, flights, isInShop, middle, planFurnishings, planSolids, POLES, ROUNDABOUT, SHOP_DOORS, TURN } from '../src/dreams/boardwalk/alley.ts'
 import { STOREY } from '../src/dreams/boardwalk/facade.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
 import { WALK, walk, type Stop } from './walk.ts'
@@ -62,6 +62,23 @@ test('both ends of every balcony stop right by a shop door or some stairs', () =
       ...flights.flatMap(({ foot, head, bottom }) => [{ along: middle(foot), up: bottom }, { along: middle(head), up: bottom + STOREY }]),
     ]
     assert.ok(ways.some(({ along, up }) => Math.abs(y - up) < 0.1 && Math.abs(x - along) < 3), report(body))
+    body.dispose()
+  }
+})
+
+test('no pole stands in the way onto the stairs', () => {
+  for (const { foot, head } of flights) for (const [low, high] of [foot, head]) {
+    assert.ok(!POLES.some(x => x > low - 0.1 && x < high + 0.1), `a pole stands between ${low.toFixed(1)} and ${high.toFixed(1)}`)
+  }
+})
+
+test('nobody walks through the scaffolding poles', () => {
+  for (const x of POLES.filter(x => x < 30)) {
+    const body = new Body(planSolids(), [x, 0, 6])
+    for (let i = 0; i < 90; i++) {
+      body.walk(new Vector3(0, 0, -WALK), 1 / 30)
+      assert.ok(Math.hypot(body.feet.x - x, body.feet.z - BALCONY) > 0.3, `walked through the pole at ${x}`)
+    }
     body.dispose()
   }
 })

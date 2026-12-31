@@ -1,6 +1,6 @@
 import { type Vector3 } from 'three'
 import type { Metres } from '../../engine/dream.ts'
-import { cellAt, DECK, doors, findPath, type Cell, type Door } from './village.ts'
+import { cellAt, DECK, doors, findPath, isFloor, type Cell, type Door } from './village.ts'
 
 type Chase = {
   x: number
@@ -34,6 +34,20 @@ const appear = ({ player, home }: Now): Hunt => {
   return { kind: 'walking', patience: PATIENCE, x: 0, z, facing: 0, speed: PACE.walk, path: [], rethink: 0 }
 }
 
+type Spot = { x: number; z: number }
+const SHOULDER = 0.35
+/** Whether he could walk straight there, with room for his shoulders. */
+export const isClear = (from: Spot, to: Spot): boolean => {
+  const length = Math.hypot(to.x - from.x, to.z - from.z)
+  if (length < 0.01) return true
+  const [ux, uz] = [(to.x - from.x) / length, (to.z - from.z) / length]
+  for (let out = 0; out <= length; out += 0.2) for (const side of [-SHOULDER, SHOULDER]) {
+    const cell = cellAt({ x: from.x + ux * out - uz * side, z: from.z + uz * out + ux * side })
+    if (!isFloor(cell) || doors.some(d => !d.isOpen && d.x === cell.x && d.z === cell.z)) return false
+  }
+  return true
+}
+
 const nextStride = (hunt: Stride, metresAway: number, seconds: number): Stride => {
   if (hunt.kind === 'running' || metresAway < RUNS || hunt.patience <= seconds) return { kind: 'running' }
   return { kind: 'walking', patience: hunt.patience - seconds }
@@ -41,8 +55,10 @@ const nextStride = (hunt: Stride, metresAway: number, seconds: number): Stride =
 
 const chase = (now: Now, hunt: Stride & Chase): Hunt => {
   const { seconds, player } = now
-  const rethink = hunt.rethink - seconds
-  const path = rethink > 0 ? hunt.path : findPath(cellAt(hunt), cellAt(player)).slice(1)
+  const seesYou = isClear(hunt, player)
+  const isLost = hunt.path.length === 0
+  const rethink = !seesYou && isLost ? 0 : hunt.rethink - seconds
+  const path = seesYou ? [] : rethink > 0 ? hunt.path : findPath(cellAt(hunt), cellAt(player)).slice(1)
   const [next, ...later] = path
   const goal = next && later.length > 0 ? { x: next.x + 0.5, z: next.z + 0.5 } : player
   const [dx, dz] = [goal.x - hunt.x, goal.z - hunt.z]

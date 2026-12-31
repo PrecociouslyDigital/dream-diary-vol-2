@@ -1,10 +1,10 @@
-import { AnimationMixer, Group, MathUtils, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
+import { AnimationMixer, BoxGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, Quaternion, Raycaster, SkinnedMesh, Vector3, type Object3D } from 'three'
 import { match } from 'ts-pattern'
 import { actor } from '../../engine/assets.ts'
 import type { Player } from '../../engine/player.ts'
 
 type Doing =
-  | { kind: 'minding the shop' }
+  | { kind: 'nowhere to be seen' }
   | { kind: 'standing behind you'; for: number }
   | { kind: 'coming round' }
   | { kind: 'holding up the pan' }
@@ -13,8 +13,8 @@ const NEAR_PAN = 1.45
 const PACE = 0.9
 const PAUSE = 0.7
 const SECONDS_TO_REACH = 1.2
-/** She is four feet tall at the counter. By the time she reaches the pan she is six foot two. */
-const GROWN = 1.88 / 1.22
+/** She grows from four feet tall at the counter to six feet at the pan. */
+const GROWN = 1.82 / 1.22
 /** She stands this far behind the player, and this far to their left. */
 const SHOULDER = { behind: 0.34, left: 0.42 }
 
@@ -48,12 +48,15 @@ const solesOf = (body: Object3D, bones: RegExp): Sole[] => {
   return found
 }
 
-export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vector3; grip: () => Vector3 }) => {
+/** The gap between her ankles when standing, at four feet tall. */
+const STANCE = 0.085
+const NAMETAG = { width: 0.052, height: 0.017 }
+
+const person = async () => {
   const { body, clips } = await actor('woman')
   body.traverse(part => { part.frustumCulled = false })
   const woman = new Group()
   woman.add(body)
-  woman.position.copy(spots.counter)
 
   const walk = clips[0]!.clone()
   walk.tracks = walk.tracks.filter(t => !/Hips.*\.position$/.test(t.name))
@@ -70,16 +73,21 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
   const arms = (['Left', 'Right'] as const).map(side => ({
     upper: bone(new RegExp(`${side}Arm`)), lower: bone(new RegExp(`${side}ForeArm`)), hand: bone(new RegExp(`${side}Hand(?!Thumb|Index|Middle|Ring|Pinky)`)), knuckle: bone(new RegExp(`${side}HandMiddle1`)),
   }))
-  /** Puts a hand on the target, with the elbow bent downwards if it is close. */
-  const reach = ({ upper, lower, hand }: (typeof arms)[number], target: Vector3, amount: number) => {
+  const legs = (['Left', 'Right'] as const).map((side, i) => ({
+    upper: bone(new RegExp(`${side}UpLeg`)), lower: bone(new RegExp(`${side}Leg`)), hand: bone(new RegExp(`${side}Foot`)), toes: bone(new RegExp(`${side}ToeBase`)),
+    out: i === 0 ? 1 : -1,
+  }))
+  type Limb = { upper: Object3D; lower: Object3D; hand: Object3D }
+  /** Puts a hand or foot on the target. If it is close, the elbow or knee bends towards `bent`. */
+  const reach = ({ upper, lower, hand }: Limb, target: Vector3, amount: number, bent = new Vector3(0, -1, 0)) => {
     const [shoulder, elbow, wrist] = [placeOf(upper), placeOf(lower), placeOf(hand)]
     const [a, b] = [shoulder.distanceTo(elbow), elbow.distanceTo(wrist)]
     const way = target.clone().sub(shoulder)
     const distance = Math.min(way.length(), (a + b) * 0.999)
     way.normalize()
     const along = (a * a - b * b + distance * distance) / (2 * distance)
-    const down = new Vector3(0, -1, 0).addScaledVector(way, way.y).normalize()
-    const bend = shoulder.clone().addScaledVector(way, along).addScaledVector(down, Math.sqrt(Math.max(0, a * a - along * along)))
+    const sideways = bent.clone().addScaledVector(way, -way.dot(bent)).normalize()
+    const bend = shoulder.clone().addScaledVector(way, along).addScaledVector(sideways, Math.sqrt(Math.max(0, a * a - along * along)))
     aim(upper, lower, bend, amount)
     aim(lower, hand, target, amount)
   }
@@ -98,22 +106,75 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
     settle()
     body.position.y = -Math.min(...soles.map(lowest))
   }
-  /** The moment in her stride when both shoes are closest to flat on the floor. */
-  const standing = Array.from({ length: 48 }, (_, i) => i / 48 * walk.duration).map(time => {
+  /** Each foot's pose at the point in the walk where its shoe is flattest. */
+  const flatFeet = legs.map(({ hand: foot, toes }, i) => Array.from({ length: 48 }, (_, n) => n / 48 * walk.duration).map(time => {
     mixer.setTime(time)
     settle()
-    const [left, right] = soles.map(lowest)
-    return { time, uneven: Math.abs(left! - right!) }
-  }).reduce((best, next) => next.uneven < best.uneven ? next : best).time
+    const heights = soles[i]!.map(({ skin, vertex }) => skin.localToWorld(skin.getVertexPosition(vertex, spot)).y)
+    return { tipped: Math.max(...heights) - Math.min(...heights), foot: foot.getWorldQuaternion(new Quaternion()), toes: toes.quaternion.clone() }
+  }).reduce((best, next) => next.tipped < best.tipped ? next : best))
 
   const stand = () => {
-    mixer.setTime(standing)
+    mixer.setTime(0)
+    settle()
+    const turned = woman.getWorldQuaternion(new Quaternion())
+    const [ahead, left] = [new Vector3(0, 0, 1).applyQuaternion(turned), new Vector3(1, 0, 0).applyQuaternion(turned)]
+    const hips = placeOf(legs[0]!.upper).add(placeOf(legs[1]!.upper)).multiplyScalar(0.5)
+    legs.forEach((leg, i) => {
+      const [hip, knee, ankle] = [placeOf(leg.upper), placeOf(leg.lower), placeOf(leg.hand)]
+      const length = (hip.distanceTo(knee) + knee.distanceTo(ankle)) * 0.995
+      const under = hips.clone().addScaledVector(left, leg.out * STANCE / 2 * woman.scale.x).setY(hips.y - length)
+      reach(leg, under, 1, ahead)
+      leg.hand.quaternion.copy(leg.lower.getWorldQuaternion(new Quaternion()).invert().multiply(turned).multiply(flatFeet[i]!.foot))
+      leg.toes.quaternion.copy(flatFeet[i]!.toes)
+    })
     plant()
     for (const arm of arms) reach(arm, placeOf(arm.upper).add(new Vector3(0.001, -9, 0)), 0.9)
   }
 
+  const pinNametag = () => {
+    stand()
+    settle()
+    const [hit] = new Raycaster(new Vector3(0.048, 0.985, 1), new Vector3(0, 0, -1)).intersectObject(body, true)
+    if (!hit?.face) throw new Error('The nametag missed her')
+    const tag = new Group()
+    const { width, height } = NAMETAG
+    const edge = new Mesh(new BoxGeometry(width + 0.004, height + 0.004, 0.003), new MeshBasicMaterial({ color: '#77736c' }))
+    const card = new Mesh(new BoxGeometry(width, height, 0.003), new MeshBasicMaterial({ color: '#ffffff' }))
+    card.position.z = 0.001
+    tag.add(edge, card)
+    tag.position.copy(hit.point).add(new Vector3(0, 0, 0.003))
+    tag.lookAt(tag.position.clone().add(new Vector3(0.12, 0.1, 1)))
+    woman.add(tag)
+    settle()
+    bone(/Spine2/).attach(tag)
+  }
+  pinNametag()
+
+  return { woman, mixer, arms, reach, face, plant, stand }
+}
+
+/** The clerk who stays behind the counter. */
+export const cashier = async (counter: Vector3) => {
+  const { woman, stand, face } = await person()
+  woman.position.copy(counter)
+  return {
+    body: woman,
+    update(player: Player) {
+      stand()
+      face(player.feet)
+    },
+  }
+}
+
+/** The clerk who appears behind you at the pan. The counter is out of sight there, so you never see both. */
+export const panHolder = async (spots: { beside: Vector3; pan: Vector3; grip: () => Vector3 }) => {
+  const { woman, mixer, arms, reach, face, plant, stand } = await person()
+  woman.visible = false
+
   /** Swings a hand up from her side and over to the handle. */
-  const reachOver = (arm: (typeof arms)[number], amount: number) => {
+  const reachOver = (amount: number) => {
+    const arm = arms[0]!
     const from = placeOf(arm.hand)
     const grip = spots.grip()
     const hold = grip.clone().addScaledVector(grip.clone().sub(spots.pan).normalize(), 0.05)
@@ -123,7 +184,7 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
     aim(arm.hand, arm.knuckle, spots.pan, amount)
   }
 
-  let doing: Doing = { kind: 'minding the shop' }
+  let doing: Doing = { kind: 'nowhere to be seen' }
   let [tilt, size, reached] = [0, 1, 0]
   const grow = (seconds: number) => {
     size += (GROWN - size) * (1 - Math.exp(-2.4 * seconds))
@@ -135,11 +196,10 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
     get isLifting() { return tilt > 0.05 },
     /** Whether the pan is up. */
     get isDone() { return tilt > 0.5 },
-    /** Puts her back behind the counter, four feet tall. */
-    goHome() {
-      doing = { kind: 'minding the shop' }
+    leave() {
+      doing = { kind: 'nowhere to be seen' }
       ;[tilt, size, reached] = [0, 1, 0]
-      woman.position.copy(spots.counter)
+      woman.visible = false
       woman.scale.setScalar(size)
     },
     /** How far she has turned the pan, from 0 to 1. */
@@ -150,12 +210,11 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
 
       doing = match(doing)
         .returnType<Doing>()
-        .with({ kind: 'minding the shop' }, now => {
-          stand()
-          face(player.feet)
+        .with({ kind: 'nowhere to be seen' }, now => {
           if (!isLooking) return now
           const left = new Vector3(ahead.z, 0, -ahead.x)
           woman.position.copy(flat(player.feet)).addScaledVector(ahead, -SHOULDER.behind).addScaledVector(left, SHOULDER.left)
+          woman.visible = true
           return { kind: 'standing behind you', for: 0 }
         })
         .with({ kind: 'standing behind you' }, now => {
@@ -180,7 +239,7 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
           face(player.feet)
           if (reached === 1) tilt += (1 - tilt) * (1 - Math.exp(-1.3 * seconds))
           reached = Math.min(1, reached + seconds / SECONDS_TO_REACH)
-          reachOver(arms[0]!, MathUtils.smootherstep(reached, 0, 1))
+          reachOver(MathUtils.smootherstep(reached, 0, 1))
           return now
         })
         .exhaustive()
