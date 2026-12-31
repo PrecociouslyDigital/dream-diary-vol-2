@@ -90,7 +90,7 @@ const wait = (story: Story, seconds: number, metresWalked: number) => {
 
 test('the dreamer gets lost, remembers the phone, and wakes up after putting it away', () => {
   assert.deepEqual(wait(BEGINNING, 10, 5).lines, [])
-  assert.equal(step(BEGINNING, { wantsPhone: true }).story.kind, 'walking')
+  assert.ok(isPhoneUp(step(BEGINNING, { wantsPhone: true }).story))
   const { story, lines } = wait(BEGINNING, 10, 40)
   assert.deepEqual(lines, ["I don't know how to get there.", 'I should check google maps.'])
   const up = step(story, { wantsPhone: true }).story
@@ -104,7 +104,7 @@ test('someone who stands still gets lost too', () => {
 })
 
 const TABS: readonly Tab[] = MODES.map((_, i) => ({ left: i * 160, width: 133 }))
-const settle = (app: App) => { for (let i = 0; i < 300; i++) app = tick(app, 1 / 60); return app }
+const settle = (app: App) => { for (let i = 0; i < 300; i++) app = tick(app, 1 / 60, { metresWalked: 0, roll: () => 0.5 }); return app }
 const press = (app: App, ...points: Point[]) => points.reduce((now, point) => tap(now, TABS, point), app)
 const DOTS = { x: CARD.iconsX, y: CARD.from }
 const item = (i: number) => ({ x: MENU.left + 60, y: MENU.first + i * MENU.gap })
@@ -129,7 +129,7 @@ test('the ferry switch works, and its page closes', () => {
 test('reversing twice changes nothing', () => {
   const swap = { x: CARD.iconsX, y: CARD.to }
   assert.deepEqual([press(OPENED, swap).from, press(OPENED, swap).to], ['there', 'you'])
-  assert.deepEqual(press(OPENED, swap, swap), OPENED)
+  assert.deepEqual([press(OPENED, swap, swap).from, press(OPENED, swap, swap).to], [OPENED.from, OPENED.to])
 })
 
 test('every search result is There', () => {

@@ -1,6 +1,7 @@
 import { mdiArrowLeft, mdiChevronRight, mdiClockOutline, mdiClose, mdiCoffee, mdiDotsVertical, mdiMapMarkerOutline, mdiMapMarkerPlusOutline, mdiMicrophone, mdiNavigationVariantOutline, mdiPineTree, mdiShareVariantOutline, mdiSilverwareForkKnife, mdiSubwayVariant, mdiSwapVertical, mdiTuneVertical, mdiWifi } from '@mdi/js'
 import { match } from 'ts-pattern'
 import { ARROW, BUTTONS, CARD, drag, furthest, letGo, MENU, MENU_ITEMS, OPENED, OPTIONS, SCREEN, scrolled, SEARCH, SHEET, sheetTop, STRIP, tap, tick, TOAST, turn, type App, type Point, type Tab } from './app.ts'
+import { flat, onScreen, TILT, viewOf, type Spot } from './map.ts'
 import { HERE, miles, minutes, MODES, route, THERE, type Icon, type Mode, type Place } from './routes.ts'
 
 export const FONT = 'Google Sans Flex Variable'
@@ -12,21 +13,15 @@ const INK = {
   white: '#e8eaed', grey: '#a9adb2', link: '#a8c7fa', pin: '#e94235', name: '#b4c3d6', place: '#7fb59a',
 } as const
 
-const TILT = 29 * Math.PI / 180
-const AVENUE = 262
-const BLOCK = 67
-const MIDDLE = { x: 455, y: 800 }
-const CENTRE: Place = [(HERE[0] + THERE[0]) / 2, (HERE[1] + THERE[1]) / 2]
-/** Where a place is on the screen. Manhattan's avenues lean a little east of north. */
-const spot = ([avenue, street]: Place) => {
-  const [east, north] = [(avenue - CENTRE[0]) * AVENUE, (street - CENTRE[1]) * BLOCK]
-  return { x: MIDDLE.x + east * Math.cos(TILT) + north * Math.sin(TILT), y: MIDDLE.y + east * Math.sin(TILT) - north * Math.cos(TILT) }
-}
-
 type Context = CanvasRenderingContext2D
-const trace = (c: Context, places: readonly Place[]) => {
+/** Turns a place into a spot on the screen, for the current view. */
+type Project = (place: Place) => Spot
+const trace = (c: Context, spot: Project, places: readonly Place[]) => {
   c.beginPath()
   for (const place of places) { const { x, y } = spot(place); c.lineTo(x, y) }
+}
+const disc = (c: Context, { x, y }: Spot, rings: readonly (readonly [radius: number, colour: string])[]) => {
+  for (const [radius, colour] of rings) { c.fillStyle = colour; c.beginPath(); c.arc(x, y, radius, 0, Math.PI * 2); c.fill() }
 }
 const icon = (c: Context, path: string, x: number, y: number, size: number, colour: string) => {
   c.save()
@@ -45,8 +40,8 @@ const ink = (path: string) => {
   const c = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }).getContext('2d')!
   icon(c, path, SIZE / 2, SIZE / 2, SIZE, '#000')
   const pixels = c.getImageData(0, 0, SIZE, SIZE).data
-  const drawn = Array.from({ length: SIZE }, (_, x) => x).filter(x => Array.from({ length: SIZE }, (_, y) => pixels[(y * SIZE + x) * 4 + 3]!).some(alpha => alpha > 90))
-  const found = { left: drawn[0]! / SIZE, width: (drawn.at(-1)! + 1 - drawn[0]!) / SIZE }
+  const inked = Array.from({ length: SIZE }, (_, x) => x).filter(x => Array.from({ length: SIZE }, (_, y) => pixels[(y * SIZE + x) * 4 + 3]!).some(alpha => alpha > 90))
+  const found = { left: inked[0]! / SIZE, width: (inked.at(-1)! + 1 - inked[0]!) / SIZE }
   inks.set(path, found)
   return found
 }
@@ -67,7 +62,7 @@ const [WEST, EAST, SOUTH, NORTH] = [-6, 9, -16, 24]
 const AVENUES = ['West End Ave', 'Broadway', 'Amsterdam Ave', 'Columbus Ave', 'Central Park West']
 const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
 
-const label = (c: Context, text: string, place: Place, isUpright: boolean) => {
+const label = (c: Context, spot: Project, text: string, place: Place, isUpright: boolean) => {
   const { x, y } = spot(place)
   c.save()
   c.translate(x, y)
@@ -84,9 +79,9 @@ const label = (c: Context, text: string, place: Place, isUpright: boolean) => {
 }
 
 /** Everything on the map that stays the same whichever way you go. */
-const drawCity = (c: Context) => {
-  const area = (places: readonly Place[], colour: string) => { trace(c, places); c.closePath(); c.fillStyle = colour; c.fill() }
-  const road = (places: readonly Place[], width: number, colour: string) => { trace(c, places); c.lineWidth = width; c.strokeStyle = colour; c.stroke() }
+const drawCity = (c: Context, spot: Project, zoom: number) => {
+  const area = (places: readonly Place[], colour: string) => { trace(c, spot, places); c.closePath(); c.fillStyle = colour; c.fill() }
+  const road = (places: readonly Place[], width: number, colour: string) => { trace(c, spot, places); c.lineWidth = width * Math.sqrt(zoom); c.strokeStyle = colour; c.stroke() }
   c.lineCap = c.lineJoin = 'round'
   c.fillStyle = INK.land
   c.fillRect(0, 0, SCREEN.width, SCREEN.height)
@@ -99,8 +94,8 @@ const drawCity = (c: Context) => {
   road([[2.35, -16], [2.5, -4], [2.3, 1], [2.55, 4], [2.35, 9], [2.6, NORTH]], 5, INK.path)
   road([[2.06, 1], [2.7, 2.4], [3.4, 1.2]], 4, INK.path)
   area([[2.5, -2.6], [2.7, -1], [2.95, -1.6], [3.0, -3.4], [2.72, -3.9]], INK.water)
-  AVENUES.forEach((name, i) => { for (const street of [-4.5, 5.2, 12]) label(c, name, [i - 2, street - (i % 2) * 1.7], true) })
-  for (const street of [-5, -3, 2, 5, 9]) label(c, `W ${ordinal(76 + street)} St`, [street % 2 === 0 ? 0.5 : -0.5, street], false)
+  AVENUES.forEach((name, i) => { for (const street of [-4.5, 5.2, 12]) label(c, spot, name, [i - 2, street - (i % 2) * 1.7], true) })
+  for (const street of [-5, -3, 2, 5, 9]) label(c, spot, `W ${ordinal(76 + street)} St`, [street % 2 === 0 ? 0.5 : -0.5, street], false)
   const park = spot([2.45, 5.4])
   write(c, 'Central', park.x, park.y, { size: 34, colour: INK.place, weight: 500, align: 'center' })
   write(c, 'Park', park.x, park.y + 38, { size: 34, colour: INK.place, weight: 500, align: 'center' })
@@ -115,22 +110,24 @@ const drawCity = (c: Context) => {
   }
 }
 
-const drawRoute = (c: Context, mode: Mode, { from, to, lookup }: App) => {
+const drawRoute = (c: Context, spot: Project, zoom: number, mode: Mode, { from, to, lookup, fix }: App) => {
   const places = lookup > 0 ? [] : route(mode, from, to)
   c.lineCap = c.lineJoin = 'round'
-  trace(c, places)
+  trace(c, spot, places)
   if (mode.isOnFoot) {
     c.setLineDash([0.1, 25])
     for (const [width, colour] of [[22, INK.routeEdge], [15, INK.route]] as const) { c.lineWidth = width; c.strokeStyle = colour; c.stroke() }
     c.setLineDash([])
   } else for (const [width, colour] of [[24, INK.routeEdge], [17, INK.route]] as const) { c.lineWidth = width; c.strokeStyle = colour; c.stroke() }
 
-  const here = spot(HERE)
-  for (const [radius, colour] of [[25, '#ffffff'], [19, '#0d53ff']] as const) { c.fillStyle = colour; c.beginPath(); c.arc(here.x, here.y, radius, 0, Math.PI * 2); c.fill() }
-  if (from === 'there') {
-    const start = spot(THERE)
-    for (const [radius, colour] of [[22, '#5f6368'], [16, '#ffffff']] as const) { c.fillStyle = colour; c.beginPath(); c.arc(start.x, start.y, radius, 0, Math.PI * 2); c.fill() }
-  }
+  const real = spot(HERE)
+  const here = { x: real.x + fix.x * zoom, y: real.y + fix.y * zoom }
+  disc(c, here, [[fix.radius * zoom, '#4c8dff33']])
+  c.lineWidth = 2.5
+  c.strokeStyle = '#6ea3ff99'
+  c.stroke()
+  disc(c, here, [[25, '#ffffff'], [19, '#0d53ff']])
+  if (from === 'there') disc(c, spot(THERE), [[22, '#5f6368'], [16, '#ffffff']])
   const there = spot(to === 'there' ? THERE : HERE)
   c.fillStyle = INK.pin
   c.beginPath()
@@ -221,7 +218,7 @@ const drawIcon = (c: Context, { paths, isRushing }: Icon, left: number, y: numbe
 }
 
 const drawSheet = (c: Context, tabs: readonly Tab[], app: App) => {
-  const { chosen, scroll, lookup } = app
+  const { chosen, scroll, lookup, isRetiming } = app
   const mode = MODES[chosen] ?? MODES[0]
   c.save()
   c.translate(0, sheetTop(app) - SHEET.down)
@@ -250,7 +247,7 @@ const drawSheet = (c: Context, tabs: readonly Tab[], app: App) => {
     const [tab, colour] = [tabs[i]!, i === chosen ? INK.accent : INK.grey]
     const left = STRIP.left + tab.left - scroll
     drawIcon(c, mode.icon, left, line, colour)
-    if (lookup === 0) write(c, time(mode, app), left + iconWidth(mode.icon) + STRIP.near, line + 11, { size: TIME, colour, weight: 500 })
+    if (!isRetiming) write(c, time(mode, app), left + iconWidth(mode.icon) + STRIP.near, line + 11, { size: TIME, colour, weight: 500 })
     if (i === chosen) pill(c, left, STRIP.bottom - 7, tab.width, 14, 7, INK.accent)
   })
   const more = furthest(tabs) - scroll
@@ -295,9 +292,11 @@ const drawSheet = (c: Context, tabs: readonly Tab[], app: App) => {
   pill(c, 335, 1908, 226, 8, 4, INK.white)
 }
 
-const drawDirections = (c: Context, city: HTMLCanvasElement, tabs: readonly Tab[], app: App) => {
-  c.drawImage(city, 0, 0)
-  drawRoute(c, MODES[app.chosen] ?? MODES[0], app)
+const drawDirections = (c: Context, tabs: readonly Tab[], app: App) => {
+  const view = viewOf(app.flight)
+  const spot: Project = place => onScreen(flat(place), view)
+  drawCity(c, spot, view.zoom)
+  drawRoute(c, spot, view.zoom, MODES[app.chosen] ?? MODES[0], app)
   drawCard(c, app)
   drawSheet(c, tabs, app)
   if (app.page.kind === 'directions' && app.page.isMenuOpen) drawMenu(c)
@@ -383,17 +382,18 @@ export const drawPlaceholders = () => {
   return canvas
 }
 
+/** Seconds between pictures. Sending each one to the graphics card takes a while. */
+const FRAME = 1 / 32
+
 /** The phone's screen, redrawn only when something on it changes. */
 export const buildScreen = () => {
   const canvas = document.createElement('canvas')
   Object.assign(canvas, { width: SCREEN.width, height: SCREEN.height })
   const context = canvas.getContext('2d')!
-  const city = document.createElement('canvas')
-  Object.assign(city, { width: SCREEN.width, height: SCREEN.height })
-  drawCity(city.getContext('2d')!)
   const tabs = layTabs(context)
   let app = OPENED
   let drawn: App | undefined
+  let sinceDrawn = 0
   return {
     canvas,
     reset() { app = OPENED },
@@ -409,12 +409,15 @@ export const buildScreen = () => {
     drag(from: Point, by: Point) { app = drag(app, tabs, from, by) },
     letGo() { app = letGo(app) },
     /** Returns whether the picture changed. */
-    update(seconds: number): boolean {
-      app = tick(app, seconds)
+    update(seconds: number, metresWalked: number): boolean {
+      app = tick(app, seconds, { metresWalked, roll: Math.random })
+      sinceDrawn += seconds
+      if (drawn && sinceDrawn < FRAME) return false
       if (drawn && (Object.keys(app) as (keyof App)[]).every(key => app[key] === drawn![key])) return false
       drawn = app
+      sinceDrawn = 0
       match(app.page)
-        .with({ kind: 'directions' }, () => drawDirections(context, city, tabs, app))
+        .with({ kind: 'directions' }, () => drawDirections(context, tabs, app))
         .with({ kind: 'options' }, () => drawOptions(context, app))
         .with({ kind: 'search' }, page => drawSearch(context, page.for))
         .exhaustive()

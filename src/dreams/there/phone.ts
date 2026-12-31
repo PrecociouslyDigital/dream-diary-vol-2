@@ -119,7 +119,7 @@ export const loadPhone = async () => {
   const screen = buildScreen()
   const picture = texture(screen.canvas)
   const loading = buildLoading(screen)
-  screen.update(0)
+  screen.update(0, 0)
 
   const held = new Group()
   const touch = buildTouch()
@@ -133,6 +133,7 @@ export const loadPhone = async () => {
 
   let finger: { from: Point; slipped: number } | undefined
   let clock = 0
+  let metresWalked = 0
   const carried: Carried = {
     scene,
     /** The phone stays where it is while the dreamer's head turns, so it comes into view from below. */
@@ -144,12 +145,14 @@ export const loadPhone = async () => {
       held.rotation.z = MathUtils.degToRad(Math.sin(clock * 0.9) * 0.4)
       loading.update(clock)
       touch.update(seconds)
-      if (screen.update(seconds)) picture.needsUpdate = true
+      if (glance > 0 && screen.update(seconds, metresWalked)) picture.needsUpdate = true
     },
   }
   carried.update(0, 0)
   return {
     carried,
+    /** The dot on the map moves as the player does. */
+    walkTo(metres: number) { metresWalked = metres },
     /** Passes on what the mouse did. A press that doesn't slide is a tap. */
     handle({ clicks, isPressing, slid, notches }: { clicks: number; isPressing: boolean; slid: { x: number; y: number }; notches: number }) {
       if (clicks > 0) finger = { from: { ...touch.at }, slipped: 0 }

@@ -1,5 +1,6 @@
 import { match, P } from 'ts-pattern'
-import { MODES, type End } from './routes.ts'
+import { fly, frame, landed, locate, UNSURE, viewOf, type Fix, type Flight } from './map.ts'
+import { HERE, MODES, route, type End } from './routes.ts'
 
 /** Everything is in the screen's own pixels, from its top left corner. Positions on the sheet are for when it is down. */
 export const SCREEN = { width: 896, height: 1944, corner: 92 } as const
@@ -18,8 +19,8 @@ export const SEARCH = { backX: 75, barY: 210, first: 472, gap: 149, results: 10 
 
 /** How many seconds the "copied" message stays up. */
 export const TOAST = 2.6
-/** How many seconds it takes to look the trip up again. */
-const LOOKUP = 1.9
+/** How many seconds it takes to look up a trip. Changing only the mode is quicker. */
+const LOOKUP = { opening: 2.6, trip: 1.7, mode: 0.95 }
 
 export type Point = { x: number; y: number }
 export type Tab = { left: number; width: number }
@@ -43,10 +44,16 @@ export type App = {
   /** Seconds left of the message, and of looking up the trip. */
   toast: number
   lookup: number
+  /** Whether every mode's time is being looked up, or only the chosen one's. */
+  isRetiming: boolean
+  flight: Flight
+  fix: Fix
 }
 const DIRECTIONS: Page = { kind: 'directions', isMenuOpen: false }
-export const OPENED: App = { page: DIRECTIONS, from: 'you', to: 'there', chosen: 1, scroll: 0, scrollTo: 0, pull: 0, pullTo: 0, avoidsFerries: false, toast: 0, lookup: 0 }
+export const OPENED: App = { page: DIRECTIONS, from: 'you', to: 'there', chosen: 1, scroll: 0, scrollTo: 0, pull: 0, pullTo: 0, avoidsFerries: false, toast: 0, lookup: LOOKUP.opening, isRetiming: true, flight: landed({ ...frame([HERE]), zoom: 1.75 }), fix: UNSURE }
+const lookUp = (app: App): App => ({ ...app, lookup: LOOKUP.trip, isRetiming: true })
 
+/** How far the row of modes can scroll. */
 export const furthest = (tabs: readonly Tab[]) => {
   const last = tabs.at(-1)
   return last ? Math.max(0, STRIP.left * 2 + last.left + last.width - SCREEN.width) : 0
@@ -57,8 +64,10 @@ const choose = (app: App, tabs: readonly Tab[], wanted: number): App => {
   const chosen = Math.min(Math.max(wanted, 0), MODES.length - 1)
   const { left, width } = tabs[chosen]!
   const end = left + width - (SCREEN.width - STRIP.arrow - STRIP.left * 2)
-  return { ...app, chosen, scrollTo: Math.min(furthest(tabs), Math.max(Math.min(app.scrollTo, left), end)) }
+  const found = chosen === app.chosen ? app : { ...app, lookup: Math.max(app.isRetiming ? app.lookup : 0, LOOKUP.mode) }
+  return { ...found, chosen, scrollTo: Math.min(furthest(tabs), Math.max(Math.min(app.scrollTo, left), end)) }
 }
+/** Where the top of the sheet is on the screen. */
 export const sheetTop = ({ pull }: App) => SHEET.down - Math.min(pull, TRAVEL)
 /** How far what is on the sheet has been scrolled. */
 export const scrolled = ({ pull }: App) => Math.max(0, pull - TRAVEL)
@@ -119,27 +128,34 @@ const under = (app: App, tabs: readonly Tab[], point: Point): Target => match(ap
   .with({ kind: 'search' }, () => isNear(point, SEARCH.backX, SEARCH.barY, 60) ? 'back' : point.y > SEARCH.first - SEARCH.gap / 2 ? 'result' : 'nothing')
   .exhaustive()
 
+/** Taps the screen. */
 export const tap = (app: App, tabs: readonly Tab[], point: Point): App => match(under(app, tabs, point))
   .returnType<App>()
   .with('nothing', () => app)
   .with('menu', () => ({ ...app, page: { kind: 'directions', isMenuOpen: true } }))
   .with('shut menu', 'back', () => ({ ...app, page: DIRECTIONS }))
-  .with('reverse', () => ({ ...app, from: app.to, to: app.from }))
+  .with('reverse', () => lookUp({ ...app, from: app.to, to: app.from }))
   .with('Options', () => ({ ...app, page: { kind: 'options' } }))
   .with('Share directions', () => ({ ...app, page: DIRECTIONS, toast: TOAST }))
-  .with('Refresh', () => ({ ...app, page: DIRECTIONS, lookup: LOOKUP }))
+  .with('Refresh', () => lookUp({ ...app, page: DIRECTIONS }))
   .with('more', () => ({ ...app, scrollTo: furthest(tabs) }))
   .with('ferries', () => ({ ...app, avoidsFerries: !app.avoidsFerries }))
   // Everywhere you can search for is There.
-  .with('result', () => ({ ...app, page: DIRECTIONS, lookup: LOOKUP, ...app.page.kind === 'search' ? { [app.page.for]: 'there' } : {} }))
+  .with('result', () => lookUp({ ...app, page: DIRECTIONS, ...app.page.kind === 'search' ? { [app.page.for]: 'there' } : {} }))
   .with({ search: P.string }, ({ search }) => ({ ...app, page: { kind: 'search', for: search } }))
   .with({ tab: P.number }, ({ tab }) => choose(app, tabs, tab))
   .exhaustive()
 
-export const tick = (app: App, seconds: number): App => {
+export type Walk = { metresWalked: number; roll: () => number }
+
+/** Moves animations, the lookup and the location fix forward in time. */
+export const tick = (app: App, seconds: number, { metresWalked, roll }: Walk): App => {
   const ease = (from: number, to: number) => Math.abs(to - from) < 0.5 ? to : from + (to - from) * (1 - Math.exp(-12 * seconds))
+  const lookup = Math.max(0, app.lookup - seconds)
+  const hasArrived = app.lookup > 0 && lookup === 0
+  const flight = hasArrived ? { from: viewOf(app.flight), to: frame(route(MODES[app.chosen] ?? MODES[0], app.from, app.to)), at: 0 } : fly(app.flight, seconds)
   return {
-    ...app, toast: Math.max(0, app.toast - seconds), lookup: Math.max(0, app.lookup - seconds),
+    ...app, toast: Math.max(0, app.toast - seconds), lookup, isRetiming: app.isRetiming && lookup > 0, flight, fix: locate(app.fix, seconds, metresWalked, roll),
     scroll: ease(app.scroll, app.scrollTo), pull: ease(app.pull, app.pullTo),
   }
 }
