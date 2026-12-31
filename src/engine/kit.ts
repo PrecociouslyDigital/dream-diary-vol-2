@@ -1,0 +1,118 @@
+import {
+  Box3, BoxGeometry, BufferGeometry, CatmullRomCurve3, Euler, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshStandardMaterial,
+  Object3D, Quaternion, TubeGeometry, Vector3, type Material,
+} from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { Metres } from './dream.ts'
+
+/** `turn` is in degrees. */
+export type Placement = { at: Metres; turn?: Metres; scale?: number }
+
+export const matrix = ({ at, turn = [0, 0, 0], scale = 1 }: Placement) => {
+  const [x, y, z] = turn.map(MathUtils.degToRad) as [number, number, number]
+  return new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(x, y, z, 'YXZ')), new Vector3(scale, scale, scale))
+}
+
+/** A box whose UVs are in metres, so tiling materials keep their real size on it. */
+export const block = (width: number, height: number, depth: number): BufferGeometry => {
+  const geometry = new BoxGeometry(width, height, depth)
+  const uv = geometry.getAttribute('uv')
+  const faces = [[depth, height], [depth, height], [width, depth], [width, depth], [width, height], [width, height]] as const
+  faces.forEach(([u, v], face) => {
+    for (let i = face * 4; i < face * 4 + 4; i++) uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v)
+  })
+  return geometry
+}
+
+/** Collects static geometry and draws it with one call per material. */
+export class Batch {
+  readonly #parts = new Map<Material, BufferGeometry[]>()
+
+  add(material: Material, geometry: BufferGeometry, placement: Placement) {
+    const parts = this.#parts.get(material) ?? []
+    parts.push((geometry.index ? geometry.toNonIndexed() : geometry.clone()).applyMatrix4(matrix(placement)))
+    this.#parts.set(material, parts)
+  }
+
+  build(): Group {
+    const group = new Group()
+    for (const [material, parts] of this.#parts) {
+      const mesh = new Mesh(mergeGeometries(parts), material)
+      mesh.castShadow = mesh.receiveShadow = true
+      group.add(mesh)
+    }
+    return group
+  }
+}
+
+/** Many copies of one model, with one draw call per mesh in it. */
+export const scatter = (model: Object3D, placements: readonly Placement[]): Group => {
+  const group = new Group()
+  model.updateMatrixWorld(true)
+  model.traverse(part => {
+    if (!(part instanceof Mesh)) return
+    const copies = new InstancedMesh(part.geometry, part.material, placements.length)
+    placements.forEach((p, i) => copies.setMatrixAt(i, matrix(p).multiply(part.matrixWorld)))
+    copies.castShadow = copies.receiveShadow = true
+    copies.computeBoundingSphere()
+    group.add(copies)
+  })
+  return group
+}
+
+/** Seeded random numbers, so a scene looks the same on every visit. */
+export const dice = (seed: number) => {
+  let state = seed
+  const roll = () => {
+    state = (state + 0x6d2b79f5) | 0
+    let t = Math.imul(state ^ (state >>> 15), 1 | state)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  return {
+    roll,
+    between: (min: number, max: number) => min + roll() * (max - min),
+    chance: (probability: number) => roll() < probability,
+    pick: <const T extends readonly [unknown, ...unknown[]]>(options: T): T[number] => options[Math.floor(roll() * options.length)] ?? options[0],
+  }
+}
+
+/** Moves one named object out of a model that holds several, onto its own origin. */
+export const variant = (model: Object3D, name: string): Object3D => {
+  const found = model.getObjectByName(name)
+  if (!found) throw new Error(`No "${name}" in this model`)
+  const box = new Box3().setFromObject(found)
+  const holder = new Group()
+  found.position.sub(new Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2))
+  holder.add(found)
+  return holder
+}
+
+/** Makes a sign give off light. */
+export const glow = (model: Object3D, strength: number): Object3D => {
+  model.traverse(part => {
+    if (!(part instanceof Mesh)) return
+    const lit = (material: Material) => {
+      if (!(material instanceof MeshStandardMaterial)) return material
+      const copy = material.clone()
+      if (!copy.emissiveMap && copy.emissive.getHex() === 0) {
+        copy.emissiveMap = copy.map
+        copy.emissive.set(copy.map ? 'white' : copy.color)
+      }
+      copy.emissiveIntensity = strength
+      return copy
+    }
+    part.material = Array.isArray(part.material) ? part.material.map(lit) : lit(part.material)
+  })
+  return model
+}
+
+/** A tube that hangs between two points, such as a cable. */
+export const cable = (from: Metres, to: Metres, sag: number, radius: number): BufferGeometry => {
+  const [a, b] = [new Vector3(...from), new Vector3(...to)]
+  const points = Array.from({ length: 13 }, (_, i) => {
+    const t = i / 12
+    return a.clone().lerp(b, t).add(new Vector3(0, -4 * sag * t * (1 - t), 0))
+  })
+  return new TubeGeometry(new CatmullRomCurve3(points), 16, radius, 4)
+}

@@ -1,0 +1,57 @@
+import {
+  EquirectangularReflectionMapping, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader,
+  type DataTexture, type Group, type MeshStandardMaterialParameters, type Texture,
+} from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import { manifest, type MaterialId, type ModelId, type SkyId } from '../../assets.manifest.ts'
+import type { MaterialMap } from '../../tools/sources.ts'
+import maps from './material-maps.json'
+
+const textures = new TextureLoader()
+const gltf = new GLTFLoader().register(parser => {
+  // Decode through <img>, because some hosts' security policies block fetching blob: URLs.
+  parser.textureLoader = new TextureLoader()
+  return { name: 'images' }
+})
+const hdr = new HDRLoader()
+
+const once = <K extends string, V>(load: (key: K) => Promise<V>) => {
+  const loaded = new Map<K, Promise<V>>()
+  return (key: K) => {
+    const value = loaded.get(key) ?? load(key)
+    loaded.set(key, value)
+    return value
+  }
+}
+
+const loadModel = once(async (id: ModelId): Promise<Group> => (await gltf.loadAsync(`assets/models/${id}.glb`)).scene)
+/** A clone, which still shares geometry and materials with every other clone. */
+export const model = async (id: ModelId): Promise<Group> => (await loadModel(id)).clone()
+
+const loadMap = async (id: MaterialId, map: MaterialMap): Promise<Texture> => {
+  const texture = await textures.loadAsync(`assets/materials/${id}.${map}.webp`)
+  texture.wrapS = texture.wrapT = RepeatWrapping
+  texture.colorSpace = map === 'color' ? SRGBColorSpace : NoColorSpace
+  texture.repeat.setScalar(1 / manifest.materials[id].metres)
+  texture.anisotropy = 8
+  return texture
+}
+
+const SLOTS: Record<MaterialMap, 'map' | 'normalMap' | 'roughnessMap' | 'metalnessMap' | 'alphaMap'> = {
+  color: 'map', normal: 'normalMap', roughness: 'roughnessMap', metalness: 'metalnessMap', opacity: 'alphaMap',
+}
+
+/** A tiling material for geometry whose UVs are in metres. */
+export const material = async (id: MaterialId, tweaks: MeshStandardMaterialParameters = {}): Promise<MeshStandardMaterial> => {
+  const available = maps[id] as MaterialMap[]
+  const slots = await Promise.all(available.map(async map => [SLOTS[map], await loadMap(id, map)] as const))
+  const metalness = available.includes('metalness') ? 1 : 0
+  return new MeshStandardMaterial({ ...Object.fromEntries(slots), metalness, ...tweaks })
+}
+
+export const sky = once(async (id: SkyId): Promise<DataTexture> => {
+  const texture = await hdr.loadAsync(`assets/skies/${id}.hdr`)
+  texture.mapping = EquirectangularReflectionMapping
+  return texture
+})
