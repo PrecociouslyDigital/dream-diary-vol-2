@@ -1,5 +1,6 @@
 import type { Metres } from '../../engine/dream.ts'
 import type { Gate, Solid } from '../../engine/physics.ts'
+import { dice, within, type Placement } from '../../engine/kit.ts'
 import { BAY, planFacade, STOREY, type Facade, type Front } from './facade.ts'
 
 /** The building runs along x with its front at z = 0. The street is at its left end. */
@@ -134,6 +135,24 @@ const stairs = ({ from, to, bottom, z }: Flight): Solid[] => {
   return [ramp(0, -0.07, LANE, 0.1), ...[-1, 1].map(side => ramp(side * LANE / 2, 0.85, 0.04, 0.8, 1))]
 }
 
+/** The potted plant's pot sits off to one side of the model's origin. */
+const POT = { x: 0.046, z: 0.091, width: 0.47, height: 0.84 }
+/** Potted plants along the front of the balconies, clear of the stair landings. */
+export const planPlants = (from: number, count: number): Placement[] => balconies.flatMap(({ y, landings }, i) =>
+  Array.from({ length: count * 2 }, (_, n): Placement[] => {
+    const [bay, side] = [from + Math.floor(n / 2), n % 2]
+    const random = dice((i + 1) * 1000 + likeBay(bay) * 2 + side)
+    const x = BUILDING.left + 0.7 + (bay + side / 2) * BAY
+    if (!random.chance(0.2) || landings.some(([low, high]) => x > low - POT.width && x < high + POT.width)) return []
+    return [{ at: [x, y, BALCONY - 0.34], turn: [0, random.between(0, 360), 0], scale: random.between(0.6, 0.95) }]
+  }).flat())
+export const PLANTS: readonly Placement[] = planPlants(0, BUILDING.bays)
+
+const pot = (plant: Placement): Solid => {
+  const { at, turn = [0, 0, 0], scale = 1 } = within(plant, { at: [POT.x, POT.height / 2, POT.z] })
+  return { centre: at, size: [POT.width * scale, POT.height * scale, POT.width * scale], turn }
+}
+
 const DOORWAY = { width: 0.95, height: 2.1, depth: 1.5 }
 /** The front of the building, with a way through at each shop door. */
 const frontWall = (): Solid[] => Array.from({ length: BUILDING.storeys }, (_, storey) => {
@@ -219,6 +238,7 @@ export const planSolids = (): Solid[] => [
   ...LAMPS.map(({ at }) => post(at, 0.34, 4)),
   ...balconies.flatMap(balcony),
   ...POLES.map(x => post([x, BALCONY], 0.09, TOP)),
+  ...PLANTS.map(pot),
   ...flights.flatMap(stairs),
 ]
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Vector3 } from 'three'
-import { alleysAway, BALCONY, BOLLARDS, BUILDING, facade, flights, isInShop, LOOPS_AT, middle, planFurnishings, planSolids, POLES, REPEAT, RIGHT, ROUNDABOUT, SHOP_DOORS, SIGHT, stretch, STRETCHES, TURN } from '../src/dreams/boardwalk/alley.ts'
+import { alleysAway, BALCONY, BOLLARDS, BUILDING, facade, flights, isInShop, LOOPS_AT, middle, planFurnishings, planSolids, PLANTS, POLES, REPEAT, RIGHT, ROUNDABOUT, SHOP_DOORS, SIGHT, stretch, STRETCHES, TURN } from '../src/dreams/boardwalk/alley.ts'
 import { BAY, STOREY } from '../src/dreams/boardwalk/facade.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
 import { WALK, walk, type Stop } from './walk.ts'
@@ -132,5 +132,19 @@ test('wandering round the roundabout always brings you back to the same alley', 
       turns++
     }
     assert.ok(turns <= 2, `${degrees} degrees round needed ${turns} turns`)
+  }
+})
+
+test('nobody walks through the potted plants, and there is room to pass them', () => {
+  for (const { at: [x, y, z] } of PLANTS.filter(({ at: [x] }) => x > -12 && x < 25)) for (const way of [-1, 1]) {
+    const body = new Body(planSolids(), [x - way * 1.2, y, z])
+    for (let i = 0; i < 60; i++) {
+      body.walk(new Vector3(x - body.feet.x, 0, z - body.feet.z).setLength(WALK), 1 / 30)
+      assert.ok(Math.hypot(body.feet.x - x, body.feet.z - z) > 0.25, `walked through the plant at ${x}, ${y}`)
+    }
+    body.moveTo(new Vector3(x - way * 1.2, y, ALONG))
+    walk(body, [[x + way * 1.2, ALONG]])
+    assert.ok((body.feet.x - x) * way > 1, `stuck beside the plant at ${x}, ${y}: ${report(body)}`)
+    body.dispose()
   }
 })

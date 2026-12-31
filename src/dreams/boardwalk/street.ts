@@ -9,7 +9,7 @@ import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { Batch, block, dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
 import { bakeLight, blendLight } from '../../engine/light.ts'
 import { cityNoise, footstep, hum } from '../../engine/sound.ts'
-import { alleysAway, balconies, BALCONY, BENCHES, BOLLARDS, BUILDING, facade, flights, isInShop, LAMPS, LANE, likeBay, LOOPS_AT, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planFurnishings, planSolids, PLANTERS, PLINTH, POLES, REPEAT, RIGHT, ROUNDABOUT, SHOP_DOORS, SIGHT, stretch, STRETCHES, TOP, TREES, TURN } from './alley.ts'
+import { alleysAway, balconies, BALCONY, BENCHES, BOLLARDS, BUILDING, facade, flights, isInShop, LAMPS, LANE, LOOPS_AT, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planFurnishings, planPlants, planSolids, PLANTERS, PLANTS, PLINTH, POLES, REPEAT, RIGHT, ROUNDABOUT, SHOP_DOORS, SIGHT, stretch, STRETCHES, TOP, TREES, TURN } from './alley.ts'
 import { DRAWN_ONCE } from '../../engine/stage.ts'
 import { buildShutDoor, theShop } from './shop.ts'
 import { DOOR } from './shop-plan.ts'
@@ -379,15 +379,10 @@ const buildRoof = (batch: Batch, m: Materials, middle: number, width: number, to
   }
 }
 
-const placePlants = async (from: number, count: number): Promise<Object3D> => {
-  const spots = Array.from({ length: STOREYS - 1 }, (_, i) => i + 1).flatMap(storey => Array.from({ length: count * 2 }, (_, i): Placement[] => {
-    const [bay, side] = [from + Math.floor(i / 2), i % 2]
-    const random = dice(storey * 1000 + likeBay(bay) * 2 + side)
-    if (!random.chance(0.2)) return []
-    return [{ at: [LEFT + 0.7 + (bay + side / 2) * BAY, storey * STOREY, BALCONY - 0.34], turn: [0, random.between(0, 360), 0], scale: random.between(0.6, 0.95) }]
-  }).flat())
-  return scatter(await model('pottedPlant'), spots)
-}
+const placePlants = async (spots: readonly Placement[]): Promise<Object3D> => scatter(await model('pottedPlant'), spots)
+
+/** Once the player is this far along x, haze hides everything behind them. */
+const HAZED = LOOPS_AT - REPEAT.metres
 
 /** Haze at the edge of sight, ahead of the player and behind. It hides the entrance when they look back. */
 const buildHaze = () => {
@@ -436,7 +431,7 @@ const buildStretches = async (m: Materials, paint: ReturnType<typeof paints>, ha
     rail([from, y, BALCONY], [to, y, BALCONY])
   }
   const one = new Group()
-  one.add(batch.build(), detail.build(), ...hang(awnings), await placePlants(BAYS, REPEAT.bays))
+  one.add(batch.build(LENGTH), detail.build(LENGTH), ...hang(awnings), await placePlants(planPlants(BAYS, REPEAT.bays)))
   const all = new Group()
   for (let i = 0; i < STRETCHES; i++) {
     const copy = one.clone()
@@ -714,7 +709,7 @@ export const street: DreamScene = {
     buildStairs(detail, m)
 
     const [plants, awning, middle, souvenirs, furniture] = await Promise.all([
-      placePlants(0, BAYS), model('awning'), buildMiddle(m.sandstone[1]!, m.joint), theShop(), buildRoundabout(batch, m),
+      placePlants(PLANTS), model('awning'), buildMiddle(m.sandstone[1]!, m.joint), theShop(), buildRoundabout(batch, m),
     ])
     const shutDoor = buildShutDoor()
     const shutDoors = SHOP_DOORS.map(([x, y]) => {
