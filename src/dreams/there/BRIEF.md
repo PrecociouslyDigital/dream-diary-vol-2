@@ -13,17 +13,23 @@ We're walking through manhattan streets when I realize I need to get "there" but
 
 ### The street
 
-- It is a sunny autumn day. The sky is clear and very yellow, but it is before a proper sunset. Shafts of light come through the trees.
-- Every window has its curtains drawn.
+- It is a sunny autumn day under a blue sky. The sun is low, and shafts of light come through the trees.
+- The trees are yellow and orange, with a slightly yellowed green mixed in. The bushes are evergreens, so they stay green.
+- Leaves lie evenly and thinly on the pavement, with bunches in the gutter. There are none on the road. They move when someone walks through them.
+- The houses follow photos the dreamer sent. They have tall double doors of polished wood, and bars that bulge at the bottom on the garden and parlour windows. The stone around the windows is thin and rounded, with a little carving.
+- The pavement is square slabs of smooth concrete with sharp corners, as in Manhattan.
+- Every window has its curtains drawn. They hang in uneven folds, and some show the soft shadow of a plant, a lamp, a cat or some books.
 - There is no way out. The streets repeat in every direction without a seam, so walking away only leads to more brownstones.
-- No cars move, and only a few are parked.
+- No cars move, and only a few are parked. The dreamer did not like how scanned cars looked, so these are modelled by hand.
 - The dreamer is walking with someone, who is only heard as a second set of footsteps.
 - The city is a very quiet, distant roar. A few birds call from the left and right sides of the street, taking turns.
 - The trees have raised roots, which have lifted and tilted the paving around them.
 
 ### The phone
 
-- After a short walk the dreamer says "I don't know how to get there." and "I should check google maps." These are subtitles for now. Tab then takes out the phone.
+- After a short walk the dreamer says "I don't know how to get there." and "I should check google maps." These are subtitles for now. Tab takes out the phone at any time, which cuts the lines short.
+- At first a big circle shows how unsure the phone is of where they are. It shrinks in uneven steps, and wanders a little as they walk.
+- Any change to the trip makes the grey bars pulse again, and the map glides to fit the new route.
 - The destination is "There". The first five modes are in view, with an arrow to the rest. The row has icons and times, and no names.
 - The details under the time are grey bars that pulse. They never finish loading.
 - The settings button opens "Trip options", which has one switch: "Avoid ferries".
@@ -32,6 +38,6 @@ We're walking through manhattan streets when I realize I need to get "there" but
 - The sheet can be pulled up. It only has more grey bars, however far you scroll.
 - The three dots open "Options", "Share directions" and "Refresh". There is no close button. The arrows swap the two ends of the trip.
 - Both ends can be searched for. Every result is There.
-- Tab puts the phone away and ends the dream. In the next dream the dreamer is still looking down at the phone and the old ground. Both slide out of view as they look up.
+- Tab puts the phone away and ends the dream. In the next dream the dreamer is still looking down at the phone and the old ground. The ground fades out at its edges. Both slide out of view as they look up.
 
 It follows Google Maps on Android in its dark theme. The dreamer sent screenshots to match.

@@ -9,7 +9,7 @@ type Model = {
   triangles?: number
   /** Flat-shades the model, so that hard edges don't stop it reaching `triangles`. */
   isFlat?: true
-  textureSize?: 256 | 512 | 1024
+  textureSize?: 256 | 512 | 1024 | 2048
   /** Keeps the animations, and the one skeleton with this index. */
   animated?: { skin: number }
 }
@@ -114,11 +114,17 @@ export const manifest = define({
     plushRay: { source: objaverse('ab8a4df5160f4dd8953beb9e485820b8'), height: 0.1 },
     plushDino: { source: objaverse('ba528ba533d749a6b710b01b48fddac2'), height: 0.3, triangles: 4000 },
 
-    taxi: { source: objaverse('2429a825ff1646568e8e6e1453f9c501'), height: 1.6, triangles: 7000, textureSize: 1024 },
-    coveredCar: { source: objaverse('5818270ead0649498ab6120604b19f7f'), height: 1.45, triangles: 6000, textureSize: 1024 },
-    volvos: { source: objaverse('66697669831b47cea7874fc8c4544e74'), height: 1.45, triangles: 12000 },
-    passat: { source: objaverse('fc814e8979fd4c7aa13c1217c362ada2'), height: 1.43, triangles: 6000 },
-    suv: { source: objaverse('edc994ad28ed438cb365c0e0389ac177'), height: 1.65, triangles: 6000 },
+    // Whole cars for close up, and light ones for a distance.
+    cutlass: { source: objaverse('78f76d386a4341b0b71745bdc50fd5ab'), height: 1.4, turn: [0, 180, 0], textureSize: 2048 },
+    cutlassFar: { source: objaverse('78f76d386a4341b0b71745bdc50fd5ab'), height: 1.4, turn: [0, 180, 0], triangles: 4000, textureSize: 256 },
+    crownVic: { source: objaverse('4796500e717b42949998bb94c00ea200'), height: 1.48, turn: [0, -90, 0], textureSize: 2048 },
+    crownVicFar: { source: objaverse('4796500e717b42949998bb94c00ea200'), height: 1.48, turn: [0, -90, 0], triangles: 4000, textureSize: 256 },
+    sedan: { source: objaverse('000b76f2b03e44e8ab44e1a1614be0f4'), height: 1.75, turn: [0, 180, 0], textureSize: 2048 },
+    sedanFar: { source: objaverse('000b76f2b03e44e8ab44e1a1614be0f4'), height: 1.75, turn: [0, 180, 0], triangles: 4000, textureSize: 256 },
+    taxi: { source: objaverse('2429a825ff1646568e8e6e1453f9c501'), height: 1.6, textureSize: 2048 },
+    taxiFar: { source: objaverse('2429a825ff1646568e8e6e1453f9c501'), height: 1.6, triangles: 4000, textureSize: 256 },
+    lantern: { source: objaverse('f57db125f5e947db91c082d71c868610'), height: 0.42, triangles: 1500, textureSize: 256 },
+    urn: { source: objaverse('c0c7f5fa24704a23b0f3cbdd689b8176'), height: 1 },
     streetLamp: { source: objaverse('4efdeb23f30e49aab10fac0c3064443d'), height: 4.2 },
     hydrant: { source: objaverse('0a9b36d36e904aee8b51e978a7c0acfd'), height: 0.8, triangles: 3000 },
     streetBin: { source: objaverse('c5d23e21daef4fc2a62704149f5f9af6'), height: 0.95 },
@@ -138,7 +144,10 @@ export const manifest = define({
     floorTile: { source: ambientcg('Tiles107'), metres: 1.2 },
     ashlar: { source: polyhaven('sandstone_blocks_08'), metres: 2.6 },
     brick: { source: polyhaven('brick_wall_09'), metres: 1.8 },
-    flags: { source: polyhaven('concrete_pavement_02'), metres: 6 },
+    pouredConcrete: { source: polyhaven('concrete_floor_worn_001'), metres: 3.2 },
+    doorWood: { source: polyhaven('oak_veneer_01'), metres: 0.9 },
+    curtain: { source: polyhaven('hessian_230'), metres: 0.4, textureSize: 512 },
+    castIron: { source: polyhaven('rust_coarse_01'), metres: 0.6, textureSize: 512 },
     plaster: { source: polyhaven('painted_plaster_wall'), metres: 2.5, textureSize: 512 },
   },
   skies: {
@@ -164,6 +173,7 @@ export const manifest = define({
     sparrow: { source: freesound(831661), from: 0.5, seconds: 2.6, above: 900 },
     cardinal: { source: freesound(737543), above: 900 },
     blueJay: { source: freesound(848096), above: 700 },
+    leaves: { source: freesound(683958), from: 0.4, seconds: 0.55, above: 300 },
     pocket: { source: freesound(476804), from: 21.75, seconds: 0.6 },
   },
 })

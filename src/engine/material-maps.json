@@ -69,7 +69,23 @@
     "normal",
     "roughness"
   ],
-  "flags": [
+  "pouredConcrete": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "doorWood": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "curtain": [
+    "color",
+    "metalness",
+    "normal",
+    "roughness"
+  ],
+  "castIron": [
     "color",
     "normal",
     "roughness"
