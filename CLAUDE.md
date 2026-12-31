@@ -26,7 +26,11 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 - `npm run check` type-checks and runs the tests. The tests walk through each place with the real physics, so run them after moving anything solid.
 - `npm run play -- <scene> <keys> <seconds>` plays the game in a real browser. It reports errors, how long frames took in each scene, and the most triangles drawn in one frame. `npm run play -- 'street&at=0,10.2,1.3' KeyW 30` starts at a chosen spot.
 - `npm run dev` starts the game. Press Tab to nudge things: double-click a prop, then drag it. T moves, R turns and G resizes. Every drop is saved to `src/engine/layout.json`.
-- `npm run build` type-checks and builds. On every push to `main`, CI does this, attaches a zip that can be uploaded to itch.io, and deploys to Cloudflare and itch.io. `public/_headers` lists the sites that may embed the game. When you update the Claude artifact by hand, compare its whole file list with `dist`. A build can rename any of the scripts.
+- `npm run build` type-checks and builds. On every push to `main`, CI does this and attaches a zip that can be uploaded to itch.io. `public/_headers` lists the sites that may embed the game. When you update the Claude artifact by hand, compare its whole file list with `dist`. A build can rename any of the scripts.
+
+## Publishing
+
+Pushing does not publish. The dreamer publishes by running the Build workflow on `main` from the repository's Actions tab, which deploys to Cloudflare and itch.io. Only start it yourself when asked.
 
 ## Git
 
