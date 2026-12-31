@@ -3,7 +3,9 @@ import {
   NoiseEffect, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing'
 import { N8AOPostPass } from 'n8ao'
+import { Afterimage } from './afterimage.ts'
 import { DoorwayEffect, type Doorway } from './doorway.ts'
+import { SunbeamsEffect, type Beams } from './sunbeams.ts'
 import { Box2, HalfFloatType, LOD, Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Vector2, Vector3, WebGLRenderer, type Object3D, type Scene, type WebGLRenderTarget } from 'three'
 import { openingOnScreen } from './opening.ts'
 
@@ -19,7 +21,7 @@ export type Mouth = { x: number; height: number; from: number; to: number }
 export const DRAWN_ONCE = 1
 const NOTHING = 31
 
-type View = { scene: Scene; look: Look; repeats?: Repeats; held?: Scene; doorway?: Doorway }
+type View = { scene: Scene; look: Look; repeats?: Repeats; held?: Scene; carried?: { scene: Scene }; doorway?: Doorway; beams?: Beams }
 type Show = { composer: EffectComposer; doorway?: { effect: DoorwayEffect; pass: EffectPass }; copies: { eye: PerspectiveCamera; turn: Matrix4; pass: CopyPass; repeats: Repeats }[] }
 
 /** Leaves shadow redraws to a later pass. This one sees nothing that casts shadows, so it would draw an empty shadow map. */
@@ -50,6 +52,13 @@ export class Stage {
   readonly renderer: WebGLRenderer
   readonly #sky = new PerspectiveCamera()
   readonly #handEye = new PerspectiveCamera(70, 1, 0.05, 10)
+  /** Narrow, so that something close to the eye isn't stretched. */
+  readonly #carryEye = new PerspectiveCamera(40, 1, 0.02, 10)
+  /** Drawn last, straight onto the screen, so that it looks the same in every dream. */
+  carried: Scene | undefined
+  /** Drawn over the dream, under whatever is carried. */
+  afterimage: Afterimage | undefined
+  readonly #afterimage = new Afterimage()
   readonly #shows = new Map<Scene, Show>()
   #current: Show | undefined
 
@@ -69,7 +78,7 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
     this.renderer.setSize(innerWidth, innerHeight)
     for (const { composer } of this.#shows.values()) composer.setSize(innerWidth, innerHeight)
-    for (const eye of [this.camera, this.#handEye]) {
+    for (const eye of [this.camera, this.#handEye, this.#carryEye]) {
       eye.aspect = innerWidth / innerHeight
       eye.updateProjectionMatrix()
     }
@@ -90,7 +99,7 @@ export class Stage {
     this.show(view)
     const changed: { part: Object3D; frustumCulled: boolean; visible: boolean }[] = []
     const levels: LOD[] = []
-    for (const scene of [view.scene, ...view.held ? [view.held] : []]) scene.traverse(part => {
+    for (const scene of [view.scene, ...view.held ? [view.held] : [], ...view.carried ? [view.carried.scene] : []]) scene.traverse(part => {
       changed.push({ part, frustumCulled: part.frustumCulled, visible: part.visible })
       part.frustumCulled = false
       part.visible = true
@@ -100,8 +109,13 @@ export class Stage {
         levels.push(part)
       }
     })
+    const { carried } = this
+    this.carried = view.carried?.scene
+    this.afterimage = view.carried && this.#afterimage
     this.renderer.shadowMap.needsUpdate = true
     this.render(0, true)
+    this.carried = carried
+    this.afterimage = undefined
     for (const { part, frustumCulled, visible } of changed) Object.assign(part, { frustumCulled, visible })
     for (const level of levels) level.autoUpdate = true
     this.renderer.shadowMap.needsUpdate = true
@@ -111,7 +125,7 @@ export class Stage {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
   }
 
-  #build({ scene, look, repeats, held, doorway }: View): Show {
+  #build({ scene, look, repeats, held, doorway, beams }: View): Show {
     const composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType, multisampling: look.film === 'none' ? 4 : 0 })
     const draw = <P extends RenderPass>(pass: P): P => {
       pass.clear = false
@@ -156,6 +170,7 @@ export class Stage {
     occlusion.setQualityMode('Medium')
     occlusion.configuration.halfRes = true
     composer.addPass(occlusion)
+    if (beams) composer.addPass(new EffectPass(this.camera, new SunbeamsEffect(this.camera, beams)))
 
     const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY })
     grain.blendMode.opacity.value = look.grain
@@ -185,6 +200,16 @@ export class Stage {
     return openingOnScreen(this.camera, [[0, from], [0, to], [height, to], [height, from]].map(([y, z]) => new Vector3(x, y, z)), { width: size.x, height: size.y })
   }
 
+  /** Takes a picture of the dream on screen, without anything carried. */
+  remember(): Afterimage {
+    const { carried } = this
+    this.carried = undefined
+    this.render(0)
+    this.carried = carried
+    this.#afterimage.take(this.renderer)
+    return this.#afterimage
+  }
+
   /** Draws one frame. `isWhole` also draws what is out of sight. */
   render(seconds: number, isWhole = false) {
     if (!this.#current) return
@@ -205,5 +230,11 @@ export class Stage {
       eye.projectionMatrixInverse.copy(this.camera.projectionMatrixInverse)
     }
     composer.render(seconds)
+    this.renderer.setRenderTarget(null)
+    this.renderer.autoClear = false
+    if (this.afterimage) this.renderer.render(this.afterimage.scene, this.camera)
+    if (!this.carried) return
+    this.renderer.clearDepth()
+    this.renderer.render(this.carried, this.#carryEye)
   }
 }

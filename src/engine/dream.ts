@@ -1,6 +1,7 @@
 import type { Scene } from 'three'
 import type { SoundId } from '../../assets.manifest.ts'
 import type { Doorway } from './doorway.ts'
+import type { Beams } from './sunbeams.ts'
 import type { Look, Repeats, Stage } from './stage.ts'
 import type { Gait, Player } from './player.ts'
 import type { Gate, Loose, Solid } from './physics.ts'
@@ -12,6 +13,9 @@ export type Shot = { feet: Metres; yaw: number; pitch: number; fov: number }
 
 export type Moment = 'staying' | 'leaving'
 
+/** Something the dreamer looks down at, which can still be there when the dream changes. `glance` runs from 0 when they look ahead to 1 when they look right at it. */
+export type Carried = { scene: Scene; update(seconds: number, glance: number): void }
+
 export type World = {
   scene: Scene
   solids: readonly Solid[]
@@ -22,8 +26,10 @@ export type World = {
   /** Draws the scene again at even turns around an upright line. Anything on the `DRAWN_ONCE` layer is drawn only once. */
   repeats?: Repeats
   doorway?: Doorway
+  beams?: Beams
   /** Drawn over everything else, from a camera that never moves. */
   held?: Scene
+  carried?: Carried
   /** Resets the scene each time the player enters. Scenes that share objects take them back here. */
   begin(): Visit
 }
@@ -37,11 +43,14 @@ export type Visit = {
   handOver?(player: Player): Shot
 }
 
+/** `taps` are keys pressed on the way to the picture, with the second each one is pressed at. */
+export type CloseUp = { shot: Shot; picturedAt: number; taps?: Readonly<Record<number, string>> }
+
 export type DreamScene = {
   name: string
   shot: Shot
   /** Extra pictures, taken with `npm run shoot -- <scene>-<name>`. */
-  closeUps?: Readonly<Record<string, { shot: Shot; picturedAt: number }>>
+  closeUps?: Readonly<Record<string, CloseUp>>
   /** How many seconds into the scene `npm run shoot` takes its picture. */
   picturedAt: number
   load(stage: Stage): Promise<World>

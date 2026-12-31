@@ -116,6 +116,30 @@ export const blendLight = (scene: Scene, { x, z, sun, baked, deep }: Circle) => 
   })
 }
 
+/**
+ * Gives every copy of a repeating scene the shadows of the first copy, so that one shadow map covers all of them.
+ * Each copy has to be moved into place by its own group, with nothing inside it moved or turned.
+ */
+export const shareShadows = (copies: readonly Object3D[], first: Metres) => {
+  const shared = swap(ShaderChunk.shadowmap_vertex, /shadowWorldPosition = worldPosition \+ vec4\( shadowWorldNormal \* directionalLightShadows/,
+    `shadowWorldPosition = worldPosition + vec4( vec3( ${first.map(n => n.toFixed(3)).join()} ) - modelMatrix[ 3 ].xyz, 0 ) + vec4( shadowWorldNormal * directionalLightShadows`)
+  const done = new Set<Material>()
+  for (const copy of copies) copy.traverse(part => {
+    if (!(part instanceof Mesh)) return
+    for (const material of [part.material].flat() as Material[]) {
+      if (done.has(material)) continue
+      done.add(material)
+      const [before, key] = [material.onBeforeCompile, `${material.customProgramCacheKey()} shared shadows`]
+      material.onBeforeCompile = (shader, renderer) => {
+        before.call(material, shader, renderer)
+        shader.vertexShader = shader.vertexShader.replace('#include <shadowmap_vertex>', shared)
+      }
+      material.customProgramCacheKey = () => key
+      material.needsUpdate = true
+    }
+  })
+}
+
 /** Lets shiny things reflect the scene, as seen from one spot. */
 export const captureReflections = ({ renderer }: Stage, scene: Scene, from: Metres, strength: number) => {
   const target = new WebGLCubeRenderTarget(256, { type: HalfFloatType })

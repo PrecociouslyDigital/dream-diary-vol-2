@@ -1,8 +1,8 @@
 import { match } from 'ts-pattern'
 import { namesUsedBy } from './engine/assets.ts'
-import type { Dream, DreamScene, Shot, Visit, World } from './engine/dream.ts'
+import type { Carried, CloseUp, Dream, DreamScene, Shot, Visit, World } from './engine/dream.ts'
 import { startPhysics } from './engine/physics.ts'
-import { Player, watchKeys } from './engine/player.ts'
+import { Player, watchKeys, type Waking } from './engine/player.ts'
 import { leave, nextDream, readProgress } from './engine/progress.ts'
 import { load, save } from './engine/saved.ts'
 import { allowSound, loadSounds, pauseSound } from './engine/sound.ts'
@@ -19,19 +19,26 @@ const query = new URLSearchParams(location.search)
 const stage = new Stage(canvas)
 const keys = watchKeys()
 
-const enter = (world: World, shot: Shot): { player: Player; visit: Visit } => {
+const enter = (world: World, shot: Shot, waking?: Waking): { player: Player; visit: Visit } => {
   const visit = world.begin()
   stage.show(world)
-  const player = new Player(stage.camera, canvas, world, shot, keys)
+  const player = new Player(stage.camera, canvas, world, shot, keys, waking)
   visit.update(0, player)
   return { player, visit }
 }
 
-const takePicture = async (name: string, scene: DreamScene, { shot, picturedAt }: { shot: Shot; picturedAt: number }) => {
+const takePicture = async (name: string, scene: DreamScene, { shot, picturedAt, taps = {} }: CloseUp) => {
   const world = await scene.load(stage)
   const { player, visit } = enter(world, shot)
   stage.renderer.shadowMap.needsUpdate = true
-  for (let t = 0; t < picturedAt; t += STEP) visit.update(STEP, player)
+  const due = Object.entries(taps).map(([second, key]) => ({ second: Number(second), key }))
+  for (let t = 0; t < picturedAt; t += STEP) {
+    for (const { second, key } of due) if (second >= t && second < t + STEP) player.tap(key)
+    if (due.length > 0) player.update(STEP)
+    visit.update(STEP, player)
+    world.carried?.update(STEP, player.glance)
+  }
+  stage.carried = world.carried?.scene
   stage.render(STEP)
   stage.render(STEP)
   canvas.classList.add('awake')
@@ -74,7 +81,22 @@ const pauseWhenLeftAlone = () => {
 type Ending = 'left' | 'skipped'
 let wantsToSkip = false
 
-const live = (visit: Visit, player: Player) => new Promise<Ending>(end => {
+/** What the dreamer was looking down at when the last dream ended. It goes once they have looked up. */
+let kept: Carried | undefined
+const letGo = () => {
+  kept = undefined
+  stage.afterimage = undefined
+}
+const look = (seconds: number, world: World, { glance }: Player) => {
+  if (glance === 0) letGo()
+  const carried = kept ?? world.carried
+  carried?.update(seconds, glance)
+  stage.carried = glance > 0 ? carried?.scene : undefined
+  // Someone looking a little downwards in the next dream would otherwise keep a strip of the old ground.
+  if (stage.afterimage) stage.afterimage.strength = Math.min(1, glance / 0.12)
+}
+
+const live = (world: World, visit: Visit, player: Player) => new Promise<Ending>(end => {
   let last: number | undefined
   const frame = (now: number) => {
     const seconds = frameSeconds(last ?? now, now)
@@ -87,6 +109,7 @@ const live = (visit: Visit, player: Player) => new Promise<Ending>(end => {
     player.update(seconds)
     const moment = isNudging ? 'staying' : visit.update(seconds, player)
     tickSubtitles(seconds)
+    look(seconds, world, player)
     stage.render(seconds)
     if (import.meta.env.DEV) Object.assign(document.documentElement.dataset, {
       feet: player.feet.toArray().map(n => n.toFixed(2)).join(),
@@ -100,7 +123,7 @@ const live = (visit: Visit, player: Player) => new Promise<Ending>(end => {
 const listenForNudging = (world: World, signal: AbortSignal) => {
   let stop: (() => void) | undefined
   if (import.meta.env.DEV) addEventListener('keydown', async e => {
-    if (e.code !== 'Tab') return
+    if (e.code !== 'Backquote') return
     e.preventDefault()
     isNudging = !isNudging
     document.exitPointerLock()
@@ -165,26 +188,35 @@ const prepareAll = async (opening: Dream, shot: Shot): Promise<Map<Dream, Ready>
 }
 
 /** Plays one dream from start to end, or until the player skips it. */
-const dreamThrough = async ({ scenes }: Dream, { worlds, uses }: Ready, from: { scene: number; shot: Shot }) => {
+const dreamThrough = async ({ scenes }: Dream, { worlds, uses }: Ready, from: { scene: number; shot: Shot; waking?: Waking | undefined }): Promise<Waking | undefined> => {
   creditDream(uses)
-  let { shot } = from
+  let { shot, waking } = from
   for (const [i, world] of [...worlds.entries()].slice(from.scene)) {
-    const { player, visit } = enter(world, shot)
+    const { player, visit } = enter(world, shot, waking)
+    if (waking) stage.afterimage?.lay(stage.camera, player.feet)
+    waking = undefined
     stage.renderer.shadowMap.needsUpdate = true
     document.documentElement.dataset['scene'] = scenes[i]!.name
     const listeners = new AbortController()
     listenForNudging(world, listeners.signal)
     const stopSound = visit.startSound?.()
-    const ending = await live(visit, player)
+    const ending = await live(world, visit, player)
     shot = visit.handOver?.(player) ?? scenes[i + 1]?.shot ?? shot
     listeners.abort()
     stopSound?.()
     player.dispose()
     if (ending === 'skipped') {
       hush()
+      letGo()
       break
     }
+    if (world.carried && player.glance > 0) {
+      kept = world.carried
+      stage.afterimage = stage.remember()
+      waking = { fov: stage.camera.fov }
+    }
   }
+  return waking
 }
 
 const play = async () => {
@@ -198,7 +230,7 @@ const play = async () => {
   const scene = Math.max(0, dream.scenes.findIndex(s => s.name === query.get('start')))
   const opening = dream.scenes[scene]!.shot
   const [x, y, z, yaw = 0] = query.get('at')?.split(',').map(Number) ?? []
-  let from = { scene, shot: x !== undefined && y !== undefined && z !== undefined ? { feet: [x, y, z] as const, yaw, pitch: 0, fov: opening.fov } : opening }
+  let from: { scene: number; shot: Shot; waking?: Waking | undefined } = { scene, shot: x !== undefined && y !== undefined && z !== undefined ? { feet: [x, y, z] as const, yaw, pitch: 0, fov: opening.fov } : opening }
 
   const firstClick = new Promise<void>(resolve => document.addEventListener('click', () => resolve(), { once: true }))
   const ready = await prepareAll(dream, scene === 0 ? from.shot : dream.scenes[0].shot)
@@ -217,11 +249,11 @@ const play = async () => {
   })
 
   for (;;) {
-    await dreamThrough(dream, ready.get(dream)!, from)
+    const waking = await dreamThrough(dream, ready.get(dream)!, from)
     progress = leave(names, progress, dream.name)
     save('progress', progress)
     dream = called(nextDream(names, progress))
-    from = { scene: 0, shot: dream.scenes[0].shot }
+    from = { scene: 0, shot: dream.scenes[0].shot, waking }
   }
 }
 
@@ -233,7 +265,7 @@ const [sceneName, closeUp] = view?.split('-') ?? []
 const pictured = dreams.flatMap(d => d.scenes).find(s => s.name === sceneName)
 if (import.meta.env.DEV && query.has('gallery')) await (await import('./engine/gallery.ts')).gallery(stage)
 else if (picture && pictured) {
-  const { shot, picturedAt } = closeUp ? pictured.closeUps![closeUp]! : pictured
-  await takePicture(picture, pictured, { shot, picturedAt: moment === undefined ? picturedAt : Number(moment) })
+  const wanted: CloseUp = closeUp ? pictured.closeUps![closeUp]! : pictured
+  await takePicture(picture, pictured, { ...wanted, picturedAt: moment === undefined ? wanted.picturedAt : Number(moment) })
 }
 else await play()
