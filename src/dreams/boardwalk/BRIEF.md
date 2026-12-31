@@ -63,4 +63,4 @@ The boardwalk is lit flat, like Minecraft. The street is lit realistically. The 
 
 ## The pause menu
 
-It opens on Esc or when the window loses focus, over a dimmed picture. It is white text with no explanations: resume, skip, options and credits. Options holds sfx, music, mouse sensitivity and fullscreen. The credits list every asset, with the ones in the current dream highlighted.
+It opens on Esc or when the window loses focus, over a dimmed picture. It is white text with no explanations, in Verdana like the Source engine's menus: resume, skip, options and credits. Options holds sfx, music, mouse sensitivity and fullscreen. The credits list every asset, with the ones in the current dream highlighted.

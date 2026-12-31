@@ -376,6 +376,14 @@
     "url": "https://polyhaven.com/a/potted_plant_02"
   },
   {
+    "kind": "materials",
+    "name": "rootySoil",
+    "title": "Roots",
+    "author": "Dario Barresi, Dimitrios Savva",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/roots"
+  },
+  {
     "kind": "sounds",
     "name": "moped",
     "title": "scooter pass by medium speed echo off building.flac",

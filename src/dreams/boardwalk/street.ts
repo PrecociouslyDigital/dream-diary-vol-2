@@ -1,6 +1,6 @@
 import {
-  BackSide, BoxGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, Group, MathUtils, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, Scene, SphereGeometry, TorusGeometry, Vector3, type Material, type Object3D,
+  BackSide, BoxGeometry, CatmullRomCurve3, Color, CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, Group, MathUtils, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, Scene, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type Material, type Object3D,
 } from 'three'
 import { match } from 'ts-pattern'
 import { manifest } from '../../../assets.manifest.ts'
@@ -460,10 +460,57 @@ const ringSpot = (degrees: number, out: number, turn: number, scale = 1): Placem
   return { at: [out * Math.cos(radians), KERB, -out * Math.sin(radians)], turn: [0, degrees + turn, 0], scale }
 }
 /** The circle of soil around each tree, trimmed with brick. */
-const BED = { radius: 0.78, trim: 0.2, bricks: 26 }
+const BED = { radius: 1.05, trim: 0.2, bricks: 34 }
+
+/** A tree's flared foot and roots. `trunk` is the trunk's radius and `grain` is the height of one repeat of its bark, in metres. */
+const growRoots = (bark: Material, trunk: number, grain: number, seed: number): Object3D => {
+  const random = dice(seed)
+  const angles: number[] = []
+  for (let angle = random.between(0, 30); angle < 350; angle += random.between(44, 66)) angles.push(angle * Math.PI / 180)
+  const roots = new Batch()
+
+  const [AROUND, RINGS, HEIGHT] = [96, 20, 0.7]
+  const skirt = new CylinderGeometry(1, 1, HEIGHT, AROUND, RINGS, true)
+  const [position, uv] = [skirt.getAttribute('position'), skirt.getAttribute('uv')]
+  for (let i = 0; i < position.count; i++) {
+    const [angle, up] = [Math.atan2(position.getZ(i), position.getX(i)), position.getY(i) + HEIGHT / 2]
+    const ridge = angles.reduce((sum, root) => sum + Math.exp(-(((Math.atan2(Math.sin(angle - root), Math.cos(angle - root))) / 0.3) ** 2)), 0)
+    const fade = 1 - up / HEIGHT
+    // The top dips inside the trunk, and the wobble makes the seam uneven.
+    const lean = 1.03 - 0.16 * up / HEIGHT + 0.035 * Math.sin(angle * 9 + seed) + 0.03 * Math.sin(angle * 17)
+    const out = trunk * (lean + 0.22 * Math.exp(-up / 0.2) * fade + 1.05 * ridge * Math.exp(-up / 0.15) * fade)
+    position.setXYZ(i, Math.cos(angle) * out, up - 0.03, Math.sin(angle) * out)
+    uv.setXY(i, uv.getX(i), up / grain)
+  }
+  skirt.computeVertexNormals()
+  roots.add(bark, skirt, { at: [0, 0, 0] })
+
+  for (const angle of angles) {
+    const [reach, thick, sway] = [random.between(0.8, 0.98) * BED.radius, trunk * random.between(0.42, 0.6), random.between(-0.4, 0.4)]
+    const path = new CatmullRomCurve3([0, 0.3, 0.55, 0.8, 1].map((along, i) => {
+      const [out, turned] = [trunk * 0.9 + along * (reach - trunk * 0.9), angle + sway * along ** 2 + (i % 2 === 0 ? 0.06 : -0.06) * along]
+      return new Vector3(Math.cos(turned) * out, [0.1, 0.03, -0.005, -0.02, -0.05][i]!, Math.sin(turned) * out)
+    }))
+    const [LENGTHS, SIDES] = [24, 12]
+    const root = new TubeGeometry(path, LENGTHS, thick, SIDES)
+    const [spots, bend] = [root.getAttribute('position'), root.getAttribute('uv')]
+    for (let i = 0; i < spots.count; i++) {
+      const along = Math.floor(i / (SIDES + 1)) / LENGTHS
+      const middle = path.getPointAt(along)
+      const knots = 1 + 0.12 * Math.sin(along * 19 + angle * 5)
+      const point = new Vector3().fromBufferAttribute(spots, i).sub(middle).multiplyScalar((1 - 0.8 * along ** 0.8) * knots).add(middle)
+      spots.setXYZ(i, ...point.toArray())
+      // Swap the texture's axes so the bark runs along the root.
+      bend.setXY(i, bend.getY(i) * 0.6, bend.getX(i) * reach / grain)
+    }
+    root.computeVertexNormals()
+    roots.add(bark, root, { at: [0, 0, 0] })
+  }
+  return roots.build()
+}
 
 const plantGarden = async (mortar: Material): Promise<Group> => {
-  const { Tree } = await import('@dgreenheck/ez-tree')
+  const [{ Tree }, rootySoil] = await Promise.all([import('@dgreenheck/ez-tree'), material('rootySoil', { color: '#a08d7a', roughness: 1 })])
   use('ezTree')
   const grow = (preset: string, seed: number) => {
     const tree = new Tree()
@@ -480,7 +527,10 @@ const plantGarden = async (mortar: Material): Promise<Group> => {
     const tree = grow(preset, seed)
     tree.applyMatrix4(matrix(ringSpot(degrees, out, 0, scale)))
     const bed = new Batch()
-    bed.add(soil, new CylinderGeometry(BED.radius, BED.radius, 0.03, 32), { at: [0, 0, 0] })
+    const earth = new CylinderGeometry(BED.radius, BED.radius, 0.03, 32)
+    const uv = earth.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * BED.radius * 2, uv.getY(i) * BED.radius * 2)
+    bed.add(rootySoil, earth, { at: [0, 0, 0] })
     bed.add(mortar, new CylinderGeometry(BED.radius + BED.trim, BED.radius + BED.trim, 0.02, 40), { at: [0, 0, 0] })
     for (let i = 0; i < BED.bricks; i++) {
       const [angle, out] = [i / BED.bricks * 360, BED.radius + BED.trim / 2]
@@ -489,6 +539,7 @@ const plantGarden = async (mortar: Material): Promise<Group> => {
       bed.add(random.pick(bricks), block(BED.trim - 0.012, 0.09, long), { at: [Math.cos(radians) * out, 0.015, -Math.sin(radians) * out], turn: [0, angle, 0] })
     }
     const pit = bed.build()
+    pit.add(growRoots(tree.branchesMesh.material as Material, tree.options.branch.radius[0] * scale, tree.options.branch.length[0] / tree.options.branch.sections[0] * scale, seed))
     pit.applyMatrix4(matrix(ringSpot(degrees, out, 0)))
     garden.add(tree, pit)
   }

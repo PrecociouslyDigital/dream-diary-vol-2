@@ -93,6 +93,7 @@ export const manifest = define({
     granite: { source: ambientcg('Granite002B'), metres: 0.9 },
     sandstone: { source: polyhaven('beige_wall_002'), metres: 2.4 },
     concrete: { source: polyhaven('concrete_wall_008'), metres: 3, textureSize: 512 },
+    rootySoil: { source: polyhaven('roots'), metres: 1.6, textureSize: 512 },
     paving: { source: polyhaven('concrete_pavers_02'), metres: 2 },
     asphalt: { source: polyhaven('asphalt_02'), metres: 3 },
     mesh: { source: ambientcg('MetalWalkway006'), metres: 1.1 },
