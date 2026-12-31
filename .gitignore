@@ -3,3 +3,9 @@ dist
 .cache
 shots
 .wrangler
+
+# devenv and direnv state
+/.devenv*
+/devenv.local.nix
+/devenv.local.yaml
+/.direnv/
