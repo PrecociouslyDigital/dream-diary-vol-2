@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FRESH, leave, nextDream, readProgress, type Progress } from '../src/engine/progress.ts'
+import { FRESH, leave, nextDream, openingDream, readProgress, type Progress } from '../src/engine/progress.ts'
 
 const NAMES = ['a', 'b', 'c', 'd', 'e'] as const
 
@@ -41,4 +41,20 @@ test('progress survives being saved, and nonsense counts as a fresh start', () =
   const progress = leave(NAMES, leave(NAMES, FRESH, 'a'), 'c')
   assert.deepEqual(readProgress(JSON.parse(JSON.stringify(progress))), progress)
   for (const nonsense of [null, 3, 'a', [], {}, { seen: 'a' }]) assert.deepEqual(readProgress(nonsense), FRESH)
+})
+
+test('any dream can open a visit, and the rest follow once each', () => {
+  const openings = NAMES.map((_, i) => openingDream(NAMES, (i + 0.5) / NAMES.length))
+  assert.deepEqual(openings, [...NAMES])
+  for (const roll of [0, 1 - Number.EPSILON]) assert.ok(NAMES.includes(openingDream(NAMES, roll)))
+  for (const opening of openings) {
+    let progress = leave(NAMES, FRESH, opening)
+    const seen = [opening]
+    while (seen.length < NAMES.length) {
+      const dream = nextDream(NAMES, progress)
+      progress = leave(NAMES, progress, dream)
+      seen.push(dream)
+    }
+    assert.deepEqual(seen.toSorted(), [...NAMES])
+  }
 })

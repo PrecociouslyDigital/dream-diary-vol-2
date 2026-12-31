@@ -1,6 +1,6 @@
 # Dream diary
 
-Each dream becomes a short first-person game that runs in a browser. The dreams take turns: when one ends, the next one starts. Ones the player hasn't seen go first.
+Each dream becomes a short first-person game that runs in a browser. Each visit opens on a random dream. After that they take turns: when one ends, the next one starts, and ones the player hasn't seen go first.
 
 ## How a dream gets made
 

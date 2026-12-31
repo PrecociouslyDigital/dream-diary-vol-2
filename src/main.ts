@@ -3,7 +3,7 @@ import { namesUsedBy } from './engine/assets.ts'
 import type { Carried, CloseUp, Dream, DreamScene, Shot, Visit, World } from './engine/dream.ts'
 import { startPhysics } from './engine/physics.ts'
 import { Player, watchKeys, type Waking } from './engine/player.ts'
-import { leave, nextDream, readProgress } from './engine/progress.ts'
+import { leave, nextDream, openingDream, readProgress } from './engine/progress.ts'
 import { load, save } from './engine/saved.ts'
 import { allowSound, loadSounds, pauseSound } from './engine/sound.ts'
 import { Stage } from './engine/stage.ts'
@@ -224,11 +224,13 @@ const play = async () => {
   const called = (name: string) => dreams.find(d => d.name === name)!
   let progress = readProgress(load('progress'))
 
-  // `start=shop` begins at one scene, and `at=x,y,z,yaw` somewhere else in it, to try one spot without walking there.
-  const wanted = dreams.find(d => d.scenes.some(s => s.name === query.get('start')))
-  let dream = wanted ?? called(nextDream(names, progress))
-  const scene = Math.max(0, dream.scenes.findIndex(s => s.name === query.get('start')))
+  // `start=shop` begins at one scene. A page can set `data-start` instead, for sites that drop the query.
+  const start = query.get('start') ?? document.documentElement.dataset['start']
+  const wanted = dreams.find(d => d.scenes.some(s => s.name === start))
+  let dream = wanted ?? called(openingDream(names, Math.random()))
+  const scene = Math.max(0, dream.scenes.findIndex(s => s.name === start))
   const opening = dream.scenes[scene]!.shot
+  // `at=x,y,z,yaw` starts somewhere else in that scene, to try one spot without walking there.
   const [x, y, z, yaw = 0] = query.get('at')?.split(',').map(Number) ?? []
   let from: { scene: number; shot: Shot; waking?: Waking | undefined } = { scene, shot: x !== undefined && y !== undefined && z !== undefined ? { feet: [x, y, z] as const, yaw, pitch: 0, fov: opening.fov } : opening }
 
