@@ -238,7 +238,7 @@ const play = async () => {
     const waking = await dreamThrough(dream, ready.get(dream)!, from)
     progress = leave(names, progress, dream.name)
     save('progress', progress)
-    dream = called(nextDream(names, progress))
+    dream = called(nextDream(names, progress, Math.random()))
     from = { scene: 0, shot: dream.scenes[0].shot, waking }
   }
 }

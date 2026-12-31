@@ -5,11 +5,12 @@ export const FRESH: Progress = { seen: [] }
 /** Any dream can open a visit, whether or not the player has seen it. `roll` is from 0 up to 1. */
 export const openingDream = <Name extends string>(dreams: readonly [Name, ...Name[]], roll: number): Name => dreams[Math.floor(roll * dreams.length)] ?? dreams[0]
 
-/** The dreams take turns, starting after the last one. Ones the player hasn't seen go first. */
-export const nextDream = <Name extends string>(dreams: readonly [Name, ...Name[]], { seen, last }: Progress): Name => {
-  const from = dreams.findIndex(name => name === last) + 1
-  const turns = [...dreams.slice(from), ...dreams.slice(0, from)]
-  return turns.find(name => !seen.includes(name)) ?? turns[0] ?? dreams[0]
+/** Picks from the dreams the player hasn't seen yet, but never the one they just left. `roll` is from 0 up to 1. */
+export const nextDream = <Name extends string>(dreams: readonly [Name, ...Name[]], { seen, last }: Progress, roll: number): Name => {
+  const others = dreams.filter(name => name !== last)
+  const unseen = others.filter(name => !seen.includes(name))
+  const choices = unseen.length > 0 ? unseen : others
+  return choices[Math.floor(roll * choices.length)] ?? dreams[0]
 }
 
 /** Marks a dream as seen. Once every dream has been seen, they all count as new again. */
