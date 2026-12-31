@@ -132,57 +132,41 @@ const listenForNudging = (world: World, signal: AbortSignal) => {
   }, { signal })
 }
 
-const coverWithStill = () => {
-  const still = document.createElement('canvas')
-  still.className = 'still'
-  still.width = canvas.width
-  still.height = canvas.height
-  still.getContext('2d')!.drawImage(canvas, 0, 0)
-  document.body.append(still)
-  still.getBoundingClientRect()
-  still.classList.add('awake')
-  return still
-}
-
 type Ready = { worlds: World[]; uses: ReadonlySet<string> }
 const seeFrom = (world: World, shot: Shot) => enter(world, shot).player.dispose()
 
 /** A dream's scenes load last to first, because the alley borrows the shop's room. */
-const prepare = async ({ scenes, sounds }: Dream, first?: { world: World }): Promise<Ready> => {
+const prepare = async ({ scenes, sounds }: Dream, onScene: () => Promise<void>): Promise<Ready> => {
   const worlds: World[] = []
   const uses = await namesUsedBy(async () => {
-    for (const [i, scene] of [...scenes.entries()].toReversed()) {
-      const world = i === 0 && first ? first.world : await scene.load(stage)
+    for (const scene of scenes.toReversed()) {
+      const world = await scene.load(stage)
       seeFrom(world, scene.shot)
       stage.warm(world)
       worlds.unshift(world)
-      await wait(0)
+      await onScene()
     }
     await loadSounds(sounds)
   })
   return { worlds, uses: new Set([...uses, ...sounds]) }
 }
 
-/** Loads and draws every dream up front behind a still of the first one, so that nothing has to load while someone is playing. */
+/** Loads and draws every dream up front, so that nothing has to load while someone is playing. Then shows the opening one. */
 const prepareAll = async (opening: Dream, shot: Shot): Promise<Map<Dream, Ready>> => {
-  let world: World | undefined
-  const openingUses = await namesUsedBy(async () => { world = await opening.scenes[0].load(stage) })
-  seeFrom(world!, shot)
-  stage.renderer.shadowMap.needsUpdate = true
-  stage.render(STEP)
-  const still = coverWithStill()
-
+  const total = dreams.flatMap(d => d.scenes).length
+  let loaded = 0
+  const fillBar = async () => {
+    document.documentElement.style.setProperty('--loaded', String(++loaded / total))
+    // Gives the browser time to draw the bar.
+    await wait(30)
+  }
   const ready = new Map<Dream, Ready>()
-  for (const dream of dreams) if (dream !== opening) ready.set(dream, await prepare(dream))
-  const { worlds, uses } = await prepare(opening, { world: world! })
-  ready.set(opening, { worlds, uses: new Set([...openingUses, ...uses]) })
+  for (const dream of dreams) ready.set(dream, await prepare(dream, fillBar))
 
-  seeFrom(world!, shot)
+  seeFrom(ready.get(opening)!.worlds[0]!, shot)
   stage.renderer.shadowMap.needsUpdate = true
   stage.render(STEP)
   canvas.classList.add('awake')
-  still.classList.add('ready')
-  still.addEventListener('transitionend', e => { if (e.propertyName === 'opacity') still.remove() })
   return ready
 }
 

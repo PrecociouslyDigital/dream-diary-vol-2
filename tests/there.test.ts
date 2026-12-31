@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Vector3 } from 'three'
-import { BUTTONS, CARD, drag, furthest, letGo, MENU, OPENED, OPTIONS, SCREEN, scrolled, SEARCH, SHEET, sheetTop, STRIP, tap, tick, turn, type App, type Point, type Tab } from '../src/dreams/there/app.ts'
+import { ADD_STOPS, BUTTONS, CARD, cardLines, drag, furthest, letGo, MENU, OPENED, OPTIONS, SCREEN, scrolled, SEARCH, SHEET, sheetTop, STRIP, tap, tick, turn, type App, type Point, type Tab } from '../src/dreams/there/app.ts'
 import { birdCall } from '../src/dreams/there/birds.ts'
 import { copies, kerbs, middleOf, doorAt, FLOORS, PERIOD, planSolids, rows, SIDES, SIGHT, STREET, STOOP, toBlock, TO_KERB, wayBack } from '../src/dreams/there/block.ts'
 import { miles, minutes, MODES, route, THERE } from '../src/dreams/there/routes.ts'
@@ -109,7 +109,9 @@ const press = (app: App, ...points: Point[]) => points.reduce((now, point) => ta
 const DOTS = { x: CARD.iconsX, y: CARD.from }
 const item = (i: number) => ({ x: MENU.left + 60, y: MENU.first + i * MENU.gap })
 const FROM_FIELD = { x: 300, y: CARD.from }
-const TO_FIELD = { x: 300, y: CARD.to }
+const TO_FIELD = { x: 300, y: CARD.from + CARD.gap }
+const ADD = { x: ADD_STOPS.left + 40, y: SHEET.buttons + 60 }
+const RESULT = { x: 300, y: SEARCH.first }
 
 test('the menu opens the options, shares, and refreshes', () => {
   assert.equal(press(OPENED, DOTS, item(0)).page.kind, 'options')
@@ -127,7 +129,7 @@ test('the ferry switch works, and its page closes', () => {
 })
 
 test('reversing twice changes nothing', () => {
-  const swap = { x: CARD.iconsX, y: CARD.to }
+  const swap = { x: CARD.iconsX, y: CARD.from + CARD.gap }
   assert.deepEqual([press(OPENED, swap).from, press(OPENED, swap).to], ['there', 'you'])
   assert.deepEqual([press(OPENED, swap, swap).from, press(OPENED, swap, swap).to], [OPENED.from, OPENED.to])
 })
@@ -137,6 +139,20 @@ test('every search result is There', () => {
     const result = { x: 300, y: SEARCH.first + i * SEARCH.gap }
     assert.equal(press(OPENED, FROM_FIELD, result).from, 'there')
     assert.equal(press(OPENED, TO_FIELD, result).to, 'there')
+  }
+})
+
+test('every stop you add is There, and there is always room for the card', () => {
+  let app = OPENED
+  for (let stops = 1; stops <= 12; stops++) {
+    app = press(settle(app), ADD, RESULT)
+    assert.equal(app.stops, stops)
+    assert.ok(app.lookup > 0)
+    const lines = cardLines(app)
+    assert.ok(lines.at(-1)!.y < SHEET.down - 300)
+    for (const line of lines.slice(1, -1)) assert.match(line.text, stops <= CARD.stops ? /^There$/ : new RegExp(`^${stops} stops$`))
+    const reversed = press(app, { x: CARD.iconsX, y: lines.at(-1)!.y })
+    assert.deepEqual([reversed.from, reversed.to, reversed.stops], ['there', 'you', stops])
   }
 })
 

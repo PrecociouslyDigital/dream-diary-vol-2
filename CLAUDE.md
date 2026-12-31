@@ -14,7 +14,7 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 
 ## Taste
 
-- Write no text in the game: no labels, instructions or explanations. Players already know first-person controls. Lettering that comes with a found model is fine. The exceptions are the pause menu, and lines the dreamer wrote for a character, which `say` shows as subtitles.
+- Write no text in the game: no labels, instructions or explanations. Players already know first-person controls. Lettering that comes with a found model is fine. The exceptions are the loading screen, the pause menu, and lines the dreamer wrote for a character, which `say` shows as subtitles.
 - Kitbash from free libraries before modelling anything by hand.
 - Keep what the dreamer described, however odd. Ask about nothing the dream leaves open; choose something and mention it.
 

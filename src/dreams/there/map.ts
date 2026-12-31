@@ -22,13 +22,14 @@ const MIDDLE = { x: 448, y: (FRAME.top + FRAME.bottom) / 2 }
 /** Where a spot in flat coordinates appears on the screen. */
 export const onScreen = ({ x, y }: Spot, view: View): Spot => ({ x: MIDDLE.x + (x - view.x) * view.zoom, y: MIDDLE.y + (y - view.y) * view.zoom })
 
-/** The view that shows all of these places, as large as they fit. */
-export const frame = (places: readonly [Place, ...Place[]] | readonly Place[]): View => {
+/** The view that shows all of these places, as large as they fit. The card at the top is `extra` pixels taller than usual. */
+export const frame = (places: readonly [Place, ...Place[]] | readonly Place[], extra = 0): View => {
+  const ceiling = FRAME.top + extra
   const spots = places.map(flat)
   const [xs, ys] = [spots.map(s => s.x), spots.map(s => s.y)]
   const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-  const zoom = Math.min((FRAME.right - FRAME.left) / Math.max(1, right - left), (FRAME.bottom - FRAME.top) / Math.max(1, bottom - top), 1.9)
-  return { x: (left + right) / 2 + (448 - (FRAME.left + FRAME.right) / 2) / zoom, y: (top + bottom) / 2, zoom }
+  const zoom = Math.min((FRAME.right - FRAME.left) / Math.max(1, right - left), (FRAME.bottom - ceiling) / Math.max(1, bottom - top), 1.9)
+  return { x: (left + right) / 2 + (448 - (FRAME.left + FRAME.right) / 2) / zoom, y: (top + bottom) / 2 + (MIDDLE.y - (ceiling + FRAME.bottom) / 2) / zoom, zoom }
 }
 
 /** A move from one view to another. `at` runs from 0 to 1. */

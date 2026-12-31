@@ -33,7 +33,8 @@ We're walking through manhattan streets when I realize I need to get "there" but
 - The destination is "There". The first five modes are in view, with an arrow to the rest. The row has icons and times, and no names.
 - The details under the time are grey bars that pulse. They never finish loading.
 - The settings button opens "Trip options", which has one switch: "Avoid ferries".
-- The share button says "Copied to your clipboard".
+- The share button says "Maps copied to your clipboard".
+- "Add stops" opens the same search, and every stop is There too. Past a few stops, the card only counts them. "Start" looks up the route again.
 - The dreamer has to look down at the phone. It is centred in front of them, 15 degrees off the ground, and nobody is holding it.
 - The sheet can be pulled up. It only has more grey bars, however far you scroll.
 - The three dots open "Options", "Share directions" and "Refresh". There is no close button. The arrows swap the two ends of the trip.

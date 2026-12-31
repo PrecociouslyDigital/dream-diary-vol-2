@@ -127,13 +127,17 @@ const solid = ({ side, along, up, out }: Box): Solid => {
   return { centre: at, size: side % 2 === 0 ? [wide, tall, deep] : [deep, tall, wide] }
 }
 
-/** Where the planted bed in front of each house is. It fills the yard on the other side of the stairs. */
-export type Bed = { side: Side; house: House; from: number; to: number }
+/** The planted bed in front of a house, across the yard from the stairs. `from` and `to` bound the soil. `planted` bounds the bushes, leaving room for an urn. */
+export type Bed = { side: Side; house: House; from: number; to: number; planted: readonly [number, number]; urn?: Spot }
+const URN = 0.72
 export const beds: readonly Bed[] = SIDES.flatMap(side => rows[side]!.map((house, i): Bed => {
   const [middle, stairs] = [middleOf(i), STOOP.width / 2 + STOOP.wall + 0.15]
-  return house.door === 1
-    ? { side, house, from: middle - HOUSE.width / 2 + 0.1, to: middle + doorAt(house) - stairs }
-    : { side, house, from: middle + doorAt(house) + stairs, to: middle + HOUSE.width / 2 - 0.1 }
+  const [from, to] = house.door === 1
+    ? [middle - HOUSE.width / 2 + 0.1, middle + doorAt(house) - stairs]
+    : [middle + doorAt(house) + stairs, middle + HOUSE.width / 2 - 0.1]
+  if ((side * HOUSES + i) % 4 !== 1) return { side, house, from, to, planted: [from, to] }
+  const urn: Spot = { side, along: house.door === 1 ? to - URN / 2 : from + URN / 2, out: TO_FENCE - 0.5, up: 0.055 }
+  return { side, house, from, to, urn, planted: house.door === 1 ? [from, to - URN] : [from + URN, to] }
 }))
 
 const CLIMB = FLOORS.parlour / STOOP.run

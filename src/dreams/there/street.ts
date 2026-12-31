@@ -6,7 +6,7 @@ import { castOnce, reflectionsAt, shareShadows } from '../../engine/light.ts'
 import { cityNoise, footstep, listenFrom, NEW_YORK, playAt, playSound } from '../../engine/sound.ts'
 import { hush, say } from '../../engine/subtitles.ts'
 import { birdsong } from './birds.ts'
-import { BLOCK, CARS, copies, doorAt, fences, FLOORS, forSides, fromBlock, HOUSE, kerbs, KERBSTONE, KERB_HEIGHT, middleOf, PERIOD, planSolids, rows, SIDES, SIGHT, STREET, toBlock, TO_FENCE, TO_KERB, wayBack, type Side } from './block.ts'
+import { beds, BLOCK, CARS, copies, doorAt, fences, FLOORS, forSides, fromBlock, HOUSE, kerbs, KERBSTONE, KERB_HEIGHT, middleOf, PERIOD, planSolids, rows, SIDES, SIGHT, STREET, toBlock, TO_FENCE, TO_KERB, wayBack, type Side } from './block.ts'
 import { buildEndWall, buildFence, buildHouse, coloured, type Kit } from './brownstone.ts'
 import { shadowsOnCloth } from './curtains.ts'
 import { plantTrees } from './foliage.ts'
@@ -101,14 +101,14 @@ const parkCars = async (): Promise<Parked> => {
 
 const furnish = async (): Promise<{ whole: Object3D[]; close: Record<Side, Object3D> }> => {
   const [lamp, hydrant, bin, bag, lantern, urn] = await Promise.all([model('streetLamp'), model('hydrant'), model('streetBin'), model('trashBag'), model('lantern'), model('urn')])
-  const spots = SIDES.flatMap(side => rows[side]!.map((house, i) => ({ side, house, door: middleOf(i) + doorAt(house) })))
+  const spots = SIDES.flatMap(side => rows[side]!.map((house, i) => ({ side, door: middleOf(i) + doorAt(house) })))
   return {
     // The arms of the lanterns reach out along z.
     close: forSides(side => scatter(lantern, spots.filter(spot => spot.side === side).flatMap(({ door }) => [-1.21, 1.21].map(by => toBlock({ side, along: door + by, out: 0.19, up: FLOORS.parlour + 1.85, turn: 180 }))))),
     whole: [
       scatter(lamp, kerbs.flatMap(k => k.lamps).map(toBlock)), scatter(hydrant, kerbs.flatMap(k => k.hydrants).map(toBlock)),
       scatter(fillBin(bin), kerbs.flatMap(k => k.bins).map(toBlock)), scatter(bag, kerbs.flatMap(k => k.bags).map(toBlock)),
-      scatter(urn, spots.filter((_, i) => i % 4 === 1).map(({ side, house, door }) => toBlock({ side, along: door - house.door * 1.75, out: TO_FENCE - 0.5 }))),
+      scatter(urn, beds.flatMap(bed => bed.urn ? [toBlock(bed.urn)] : [])),
     ],
   }
 }
@@ -167,6 +167,7 @@ export const brownstones: DreamScene = {
     gutter: { shot: { feet: [-24, 0, -6.2], yaw: -96, pitch: -30, fov: 64 }, picturedAt: 0.05 },
     carved: { shot: { feet: [-19, 0, 4.4], yaw: 173, pitch: 24, fov: 34 }, picturedAt: 0 },
     carvedDoor: { shot: { feet: [-23.5, 0, 4.4], yaw: 172, pitch: 20, fov: 60 }, picturedAt: 0 },
+    urn: { shot: { feet: [-21.6, 0, -6.6], yaw: 28, pitch: -10, fov: 62 }, picturedAt: 0 },
     lantern: { shot: { feet: [-27.4, 1.5, -8.2], yaw: 15, pitch: 14, fov: 60 }, picturedAt: 0 },
     door: { shot: { feet: [-27.9, 0, -7.4], yaw: 22, pitch: 10, fov: 58 }, picturedAt: 0.05 },
     away: { shot: { feet: [0, -0.15, 0], yaw: 96, pitch: 9, fov: 74 }, picturedAt: 0.05 },

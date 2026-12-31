@@ -1,6 +1,6 @@
 import { mdiArrowLeft, mdiChevronRight, mdiClockOutline, mdiClose, mdiCoffee, mdiDotsVertical, mdiMapMarkerOutline, mdiMapMarkerPlusOutline, mdiMicrophone, mdiNavigationVariantOutline, mdiPineTree, mdiShareVariantOutline, mdiSilverwareForkKnife, mdiSubwayVariant, mdiSwapVertical, mdiTuneVertical, mdiWifi } from '@mdi/js'
 import { match } from 'ts-pattern'
-import { ARROW, BUTTONS, CARD, drag, furthest, letGo, MENU, MENU_ITEMS, OPENED, OPTIONS, SCREEN, scrolled, SEARCH, SHEET, sheetTop, STRIP, tap, tick, TOAST, turn, type App, type Point, type Tab } from './app.ts'
+import { ADD_STOPS, ARROW, BUTTONS, CARD, cardLines, drag, furthest, letGo, MENU, MENU_ITEMS, OPENED, OPTIONS, SCREEN, scrolled, SEARCH, SHEET, sheetTop, START, STRIP, tap, tick, TOAST, turn, type App, type Field, type Point, type Tab } from './app.ts'
 import { flat, onScreen, TILT, viewOf, type Spot } from './map.ts'
 import { HERE, miles, minutes, MODES, route, THERE, type Icon, type Mode, type Place } from './routes.ts'
 
@@ -165,20 +165,26 @@ const drawStatus = (c: Context) => {
   pill(c, 774, 54, 31, 30, 9, '#ffffff')
 }
 
-const drawCard = (c: Context, { from, to }: App) => {
+const drawCard = (c: Context, app: App) => {
+  const lines = cardLines(app)
+  const last = lines.at(-1)!.y
   c.save()
   c.shadowColor = '#0009'
   c.shadowBlur = 16
-  pill(c, 42, 160, 812, 200, 26, INK.card)
+  pill(c, 42, 160, 812, last - 111, 26, INK.card)
   c.restore()
-  for (const [radius, colour] of [[18, '#ffffff'], [12, from === 'you' ? '#0d53ff' : '#3c4043']] as const) { c.fillStyle = colour; c.beginPath(); c.arc(94, 210, radius, 0, Math.PI * 2); c.fill() }
-  for (const y of [248, 260, 272]) pill(c, 92.5, y - 1.5, 3, 3, 1.5, INK.grey)
-  icon(c, mdiMapMarkerOutline, 94, 311, 42, '#f28b82')
-  for (const [end, y] of [[from, CARD.from], [to, CARD.to]] as const) write(c, end === 'you' ? 'Your location' : 'There', 131, y + 13, { size: 37, colour: end === 'you' ? INK.link : INK.white })
-  c.fillStyle = INK.line
-  c.fillRect(131, 259, 622, 2)
+  for (const [radius, colour] of [[18, '#ffffff'], [12, app.from === 'you' ? '#0d53ff' : '#3c4043']] as const) { c.fillStyle = colour; c.beginPath(); c.arc(94, 210, radius, 0, Math.PI * 2); c.fill() }
+  for (const { y, field, text } of lines) {
+    write(c, text, 131, y + 13, { size: 37, colour: text === 'Your location' ? INK.link : INK.white })
+    if (field === 'to') continue
+    for (const down of [38, 50, 62]) pill(c, 92.5, y + down - 1.5, 3, 3, 1.5, INK.grey)
+    c.fillStyle = INK.line
+    c.fillRect(131, y + 49, 622, 2)
+    if (field === 'stop') disc(c, { x: 94, y }, [[14, INK.grey], [9, INK.card]])
+  }
+  icon(c, mdiMapMarkerOutline, 94, last, 42, '#f28b82')
   icon(c, mdiDotsVertical, CARD.iconsX, CARD.from, 46, INK.white)
-  icon(c, mdiSwapVertical, CARD.iconsX, CARD.to, 54, INK.white)
+  icon(c, mdiSwapVertical, CARD.iconsX, last, 54, INK.white)
 }
 
 const drawMenu = (c: Context) => {
@@ -283,10 +289,10 @@ const drawSheet = (c: Context, tabs: readonly Tab[], app: App) => {
   c.fillStyle = INK.sheet
   c.fillRect(0, SHEET.buttons, SCREEN.width, SCREEN.height - SHEET.buttons)
   if (sheetTop(app) < SHEET.down - 4) { c.fillStyle = INK.line; c.fillRect(0, SHEET.buttons, SCREEN.width, 2) }
-  pill(c, 42, 1768, 220, 88, 44, INK.accent)
+  pill(c, START.left, 1768, START.width, 88, 44, INK.accent)
   icon(c, mdiNavigationVariantOutline, 92, 1812, 40, '#00252b')
   write(c, 'Start', 126, 1825, { size: 37, colour: '#00252b', weight: 500 })
-  pill(c, 284, 1768, 300, 88, 44, INK.pill)
+  pill(c, ADD_STOPS.left, 1768, ADD_STOPS.width, 88, 44, INK.pill)
   icon(c, mdiMapMarkerPlusOutline, 334, 1812, 42, '#a5eeff')
   write(c, 'Add stops', 370, 1825, { size: 37, colour: '#a5eeff', weight: 500 })
   pill(c, 335, 1908, 226, 8, 4, INK.white)
@@ -316,15 +322,15 @@ const drawOptions = (c: Context, { avoidsFerries }: App) => {
   pill(c, 335, 1908, 226, 8, 4, INK.white)
 }
 
-/** The screen for picking either end of the trip. */
-const drawSearch = (c: Context, end: 'from' | 'to') => {
+const HINTS: Record<Field, string> = { from: 'Choose start location', to: 'Choose destination', stop: 'Choose stop', 'new stop': 'Add stop' }
+const drawSearch = (c: Context, field: Field) => {
   c.fillStyle = INK.sheet
   c.fillRect(0, 0, SCREEN.width, SCREEN.height)
   pill(c, 25, SEARCH.barY - 50, 846, 100, 50, INK.button)
   icon(c, mdiArrowLeft, SEARCH.backX, SEARCH.barY, 48, INK.white)
   c.fillStyle = INK.accent
   c.fillRect(126, SEARCH.barY - 32, 4, 64)
-  write(c, end === 'from' ? 'Choose start location' : 'Choose destination', 132, SEARCH.barY + 16, { size: 45, colour: INK.grey })
+  write(c, HINTS[field], 132, SEARCH.barY + 16, { size: 45, colour: INK.grey })
   icon(c, mdiMicrophone, 820, SEARCH.barY, 48, INK.white)
   write(c, 'Recent', 42, 352, { size: 35, colour: INK.white, weight: 500 })
   for (let i = 0; i < SEARCH.results; i++) {
@@ -342,18 +348,19 @@ const drawSearch = (c: Context, end: 'from' | 'to') => {
   pill(c, 335, 1908, 226, 8, 4, INK.white)
 }
 
-const drawToast = (c: Context, left: number) => {
-  const text = 'Copied to your clipboard'
-  c.save()
-  c.globalAlpha = Math.min(1, left / 0.35, (TOAST - left) / 0.15 + 0.1)
+/** The message that something was copied, and where it goes on the screen. */
+export const drawToast = () => {
+  const text = 'Maps copied to your clipboard'
+  const canvas = Object.assign(document.createElement('canvas'), { width: 680, height: 136 })
+  const c = canvas.getContext('2d')!
   c.font = font(500, 34)
   const width = c.measureText(text).width + 88
   c.shadowColor = '#000a'
   c.shadowBlur = 24
-  pill(c, (SCREEN.width - width) / 2, 1660, width, 88, 44, '#3b3d41')
+  pill(c, (canvas.width - width) / 2, 24, width, 88, 44, '#3b3d41')
   c.shadowBlur = 0
-  write(c, text, SCREEN.width / 2, 1716, { size: 34, colour: '#ffffff', weight: 500, align: 'center' })
-  c.restore()
+  write(c, text, canvas.width / 2, 80, { size: 34, colour: '#ffffff', weight: 500, align: 'center' })
+  return { canvas, y: 1704 }
 }
 
 /** The height of the time at the top of the sheet's contents. */
@@ -404,6 +411,8 @@ export const buildScreen = () => {
       const top = from + Math.max(0, HEADLINE - up)
       return { top, bottom: SHEET.buttons, scrolled: Math.max(0, up - HEADLINE), headline: app.lookup > 0 && up === 0 ? from + 46 : undefined }
     },
+    /** How solid the message is, from 0 to 1. */
+    get toast() { return app.toast > 0 ? Math.min(1, app.toast / 0.35, (TOAST - app.toast) / 0.15) : 0 },
     turn(at: Point, notches: number) { app = turn(app, tabs, at, notches) },
     tap(at: Point) { app = tap(app, tabs, at) },
     drag(from: Point, by: Point) { app = drag(app, tabs, from, by) },
@@ -422,7 +431,6 @@ export const buildScreen = () => {
         .with({ kind: 'search' }, page => drawSearch(context, page.for))
         .exhaustive()
       drawStatus(context)
-      if (app.toast > 0) drawToast(context, app.toast)
       return true
     },
   }

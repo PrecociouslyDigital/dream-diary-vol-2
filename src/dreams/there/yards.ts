@@ -14,7 +14,7 @@ const HEDGE: Clipped = { along: 1, up: 0.72, out: 0.62, cards: 520 }
 const TUFT: Clipped = { along: PLANT * 1.1, up: 0.22, out: 0.2, cards: 46 }
 
 type Bush = { kind: number; spot: Spot }
-const planYard = ({ side, house, from, to }: Bed): { hedges: Spot[]; bushes: Bush[] } => {
+const planYard = ({ side, house, planted: [from, to] }: Bed): { hedges: Spot[]; bushes: Bush[] } => {
   const random = dice(house.seed)
   const wide = to - from
   const row = (every: number, out: () => number, scale: () => number, sway = 0): Spot[] => {
@@ -82,7 +82,7 @@ export const plantYards = async (kits: Record<Side, Kit>): Promise<{ whole: Obje
   const [soil, bushes] = await Promise.all([material('rootySoil', { color: '#7d6c5c', roughness: 1 }), growBushes()])
   for (const { side, from, to } of beds) kits[side].solid.add(soil, block(to - from, 0.06, TO_FENCE - 0.35), toBlock({ side, along: (from + to) / 2, out: (TO_FENCE - 0.35) / 2 + 0.1, up: 0.03 }))
   const yards = beds.map(bed => ({ side: bed.side, ...planYard(bed) }))
-  const core = new Mesh(new RoundedBoxGeometry(HEDGE.along, HEDGE.up * 0.84, HEDGE.out * 0.82, 2, 0.09).translate(0, HEDGE.up / 2, 0), new MeshStandardMaterial({ color: '#18220f', roughness: 1 }))
+  const core = new Mesh(new RoundedBoxGeometry(HEDGE.along * 0.86, HEDGE.up * 0.84, HEDGE.out * 0.82, 2, 0.09).translate(0, HEDGE.up / 2, 0), new MeshStandardMaterial({ color: '#18220f', roughness: 1 }))
   return {
     whole: [scatter(core, yards.flatMap(yard => yard.hedges).map(toBlock))],
     close: forSides(side => {

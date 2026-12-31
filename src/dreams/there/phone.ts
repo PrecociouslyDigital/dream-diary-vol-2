@@ -5,7 +5,7 @@ import {
 import { use } from '../../engine/assets.ts'
 import type { Carried } from '../../engine/dream.ts'
 import { SCREEN, type Point } from './app.ts'
-import { buildScreen, drawPlaceholders, FONT, PLACEHOLDERS } from './screen.ts'
+import { buildScreen, drawPlaceholders, drawToast, FONT, PLACEHOLDERS } from './screen.ts'
 
 /** Metres. */
 const BODY = { width: 0.0755, thick: 0.0082, bezel: 0.0022 }
@@ -61,9 +61,27 @@ const buildLoading = (screen: ReturnType<typeof buildScreen>) => {
   }
 }
 
+/** The message sits over the placeholders. */
+const buildToast = (screen: ReturnType<typeof buildScreen>) => {
+  const { canvas, y } = drawToast()
+  const message = new Mesh(new PlaneGeometry(canvas.width, canvas.height), new MeshBasicMaterial({ map: texture(canvas), transparent: true }))
+  message.position.y = SCREEN.height / 2 - y
+  message.renderOrder = 1
+  const pixels = overScreen(0.0006)
+  pixels.add(message)
+  return {
+    pixels,
+    update() {
+      message.visible = screen.toast > 0
+      message.material.opacity = screen.toast
+    },
+  }
+}
+
 /** A faint dot where the finger is, which the mouse moves around the screen. */
 const buildTouch = () => {
   const dot = new Mesh(new CircleGeometry(30, 32), new MeshBasicMaterial({ color: 'white', transparent: true }))
+  dot.renderOrder = 2
   const pixels = overScreen(0.0008)
   pixels.add(dot)
   const at = { x: 0, y: 0 }
@@ -119,11 +137,12 @@ export const loadPhone = async () => {
   const screen = buildScreen()
   const picture = texture(screen.canvas)
   const loading = buildLoading(screen)
+  const toast = buildToast(screen)
   screen.update(0, 0)
 
   const held = new Group()
   const touch = buildTouch()
-  held.add(buildHandset(picture), loading.pixels, touch.pixels)
+  held.add(buildHandset(picture), loading.pixels, toast.pixels, touch.pixels)
   const scene = new Scene()
   const sun = new DirectionalLight('#ffe9cf', 2.6)
   sun.position.set(0.6, 1, 0.5)
@@ -144,6 +163,7 @@ export const loadPhone = async () => {
       held.position.set(0, Math.sin(clock * 1.3) * 0.0012, -AWAY)
       held.rotation.z = MathUtils.degToRad(Math.sin(clock * 0.9) * 0.4)
       loading.update(clock)
+      toast.update()
       touch.update(seconds)
       if (glance > 0 && screen.update(seconds, metresWalked)) picture.needsUpdate = true
     },
