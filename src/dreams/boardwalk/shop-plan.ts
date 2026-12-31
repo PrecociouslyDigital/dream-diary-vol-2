@@ -1,7 +1,7 @@
 import type { Metres } from '../../engine/dream.ts'
 import type { Placement } from '../../engine/kit.ts'
 import type { Solid } from '../../engine/physics.ts'
-import { UNIT, type Display, type Face, type Item } from './stock.ts'
+import { SHELVES, UNIT, type Display, type Face, type Item } from './stock.ts'
 
 export const CEILING = 2.75
 
@@ -23,7 +23,7 @@ export const lengthOf = ({ from, to }: Wall) => Math.hypot(to[0] - from[0], to[1
 export const turnOf = ({ from, to }: Wall) => Math.atan2(to[0] - from[0], to[1] - from[1]) * 180 / Math.PI + 180
 export const middleOf = ({ from, to }: Wall): Point => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]
 
-export const shelves = (...theme: [Item, ...Item[]]): Display => ({ kind: 'shelves', theme })
+export const shelves = (...theme: [Item, ...Item[]]): Extract<Display, { kind: 'shelves' }> => ({ kind: 'shelves', theme })
 export const hooks = (...rows: [Item, Item, Item]): Display => ({ kind: 'hooks', rows, deck: ['plushBear', 'plushElephant', 'plushDino', 'plushWhale'] })
 export const KITS = hooks('chocolate kit', 'chocolate kit', 'peasCarrot')
 export const PEAS = hooks('peasGreen', 'peasGreen', 'peasCarrot')
@@ -32,9 +32,11 @@ export const LUCKY = shelves('catGold', 'catWhite', 'catOrange', 'globeSnow', 'l
 export const KNICKKNACKS = shelves('dolls', 'dollRed', 'catPainted', 'globeHouse', 'eiffel', 'torii', 'liberty')
 export const SNOW = shelves('globeSnow', 'globeHouse', 'snackTrio', 'dolls')
 
-/** The shelf at the very back. The pan sits on top of it, with its rim just above eye level. */
-export const PAN_SHELF = { x: 0.9, z: -11.9, scale: 0.85 }
-export const PAN: Metres = [PAN_SHELF.x, UNIT.height * PAN_SHELF.scale + 0.1, PAN_SHELF.z + 0.25]
+const BURNER_HEIGHT = 0.1
+/** The shelf at the very back. A box lifts it, so that the pan's rim is just above eye level. */
+export const PAN_SHELF = { x: 0.9, z: -11.9, scale: 0.85, box: 0.265 }
+export const PAN: Metres = [PAN_SHELF.x, PAN_SHELF.box + SHELVES.at(-1)! * PAN_SHELF.scale + BURNER_HEIGHT, PAN_SHELF.z + 0.25]
+export const BURNER: Metres = [PAN[0], PAN[1] - BURNER_HEIGHT, PAN[2]]
 /** Where the shopkeeper stands to turn the pan. */
 export const BESIDE_PAN: Metres = [0.12, 0, -11]
 
@@ -47,9 +49,22 @@ export const ROWS: readonly { left: number; z: number; front: readonly Display[]
 export const FACES: readonly Face[] = ROWS.flatMap(({ left, z, front, back }) => front.flatMap((display, i): Face[] => {
   const unit: Placement = { at: [left + (i + 0.5) * UNIT.length, 0, z], turn: [0, 90, 0] }
   return [{ unit, side: -1, display }, { unit, side: 1, display: back[i]! }]
-})).concat({ unit: { at: [PAN_SHELF.x, 0, PAN_SHELF.z], turn: [0, 90, 0], scale: PAN_SHELF.scale }, side: -1, display: KNICKKNACKS })
+})).concat({ unit: { at: [PAN_SHELF.x, PAN_SHELF.box, PAN_SHELF.z], turn: [0, 90, 0], scale: PAN_SHELF.scale }, side: -1, display: { kind: 'shelves', theme: KNICKKNACKS.theme, isTopClear: true } })
 
-export const COUNTER = { at: [-2.35, 0, -1.9] as Metres, size: [0.6, 0.98, 2.1] as Metres }
+/** The counter turns to meet the side wall, so there is no way behind it. */
+export const COUNTER = { left: -2.65, right: -2.05, back: -2.95, turnsAt: -2.4, height: 0.98 }
+const besideLeftWall = (z: number) => LEFT.from[0] + (LEFT.to[0] - LEFT.from[0]) * z / LEFT.to[1]
+export const COUNTER_TOP: readonly Point[] = [
+  [COUNTER.right, 0], [COUNTER.right, COUNTER.back], [besideLeftWall(COUNTER.back), COUNTER.back],
+  [besideLeftWall(COUNTER.turnsAt), COUNTER.turnsAt], [COUNTER.left, COUNTER.turnsAt], [COUNTER.left, 0],
+]
+
+const CARTON: Metres = [0.386, 0.342, 0.516]
+export const CARTONS: readonly Placement[] = [
+  { at: [3.45, 0, -0.45], turn: [0, 20, 0] }, { at: [3.4, 0.34, -0.45], turn: [0, 65, 0], scale: 0.85 },
+  { at: [1.8, 0, -9.75], turn: [0, 5, 0] }, { at: [1.82, 0.34, -9.78], turn: [0, 40, 0], scale: 0.8 },
+]
+export const GUMBALLS = { at: [3.15, 0, -2.75] as Metres, width: 0.6, height: 1.2 }
 
 export const planSolids = (): Solid[] => [
   { centre: [0, -0.5, 0], size: [60, 1, 60] },
@@ -62,5 +77,11 @@ export const planSolids = (): Solid[] => [
     return { centre: [left + width / 2, UNIT.height / 2, z], size: [width, UNIT.height, UNIT.depth * 2] }
   }),
   { centre: [PAN_SHELF.x, UNIT.height / 2, PAN_SHELF.z], size: [UNIT.length, UNIT.height, UNIT.depth * 2 * PAN_SHELF.scale] },
-  { centre: [COUNTER.at[0], COUNTER.size[1] / 2, COUNTER.at[2]], size: COUNTER.size },
+  { centre: [(COUNTER.left + COUNTER.right) / 2, COUNTER.height / 2, COUNTER.back / 2], size: [COUNTER.right - COUNTER.left, COUNTER.height, -COUNTER.back] },
+  {
+    centre: [(LEFT.from[0] + COUNTER.right) / 2, COUNTER.height / 2, (COUNTER.back + COUNTER.turnsAt) / 2],
+    size: [COUNTER.right - LEFT.from[0], COUNTER.height, COUNTER.turnsAt - COUNTER.back],
+  },
+  ...CARTONS.map(({ at: [x, y, z], turn = [0, 0, 0], scale = 1 }): Solid => ({ centre: [x, y + CARTON[1] * scale / 2, z], size: [CARTON[0] * scale, CARTON[1] * scale, CARTON[2] * scale], turn })),
+  { centre: [GUMBALLS.at[0], GUMBALLS.height / 2, GUMBALLS.at[2]], size: [GUMBALLS.width, GUMBALLS.height, GUMBALLS.width] },
 ]

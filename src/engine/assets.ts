@@ -5,7 +5,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
-import { manifest, type MaterialId, type ModelId, type SkyId } from '../../assets.manifest.ts'
+import { manifest, type MaterialId, type ModelId, type SkyId, type SoundId } from '../../assets.manifest.ts'
 import type { MaterialMap } from '../../tools/sources.ts'
 import maps from './material-maps.json'
 
@@ -17,9 +17,21 @@ const gltf = new GLTFLoader().register(parser => {
 })
 const hdr = new HDRLoader()
 
-const once = <K extends string, V>(load: (key: K) => Promise<V>) => {
+/** Something the credits list. */
+export type CreditId = ModelId | MaterialId | SkyId | SoundId | 'ezTree'
+const used = new Set<CreditId>()
+export const use = (id: CreditId) => { used.add(id) }
+/** The assets asked for while `load` ran. */
+export const namesUsedBy = async (load: () => Promise<unknown>): Promise<ReadonlySet<CreditId>> => {
+  used.clear()
+  await load()
+  return new Set(used)
+}
+
+const once = <K extends CreditId, V>(load: (key: K) => Promise<V>) => {
   const loaded = new Map<K, Promise<V>>()
   return (key: K) => {
+    use(key)
     const value = loaded.get(key) ?? load(key)
     loaded.set(key, value)
     return value
@@ -51,6 +63,7 @@ const SLOTS: Record<MaterialMap, 'map' | 'normalMap' | 'roughnessMap' | 'metalne
 
 /** A tiling material for geometry whose UVs are in metres. */
 export const material = async (id: MaterialId, tweaks: MeshStandardMaterialParameters = {}): Promise<MeshStandardMaterial> => {
+  use(id)
   const available = maps[id] as MaterialMap[]
   const slots = await Promise.all(available.map(async map => [SLOTS[map], await loadMap(id, map)] as const))
   const metalness = available.includes('metalness') ? 1 : 0

@@ -1,5 +1,7 @@
 # Boardwalk
 
+This is one dream told as two in the game. "Pig man" ends when he touches the player. "Souvenirs" is the street and the shop, and ends when the player walks out of the shop.
+
 ## The dream
 
 I was on a Minecraft boardwalk, perfectly straight and wooden, on plains over water. There were shops to the left. To the right were a railing and open water, with patches of land beyond. A pig man started running towards me, getting closer and closer. Then I was no longer in Minecraft.
@@ -23,32 +25,41 @@ It was an alley, seen from below at a slant, in overcast twilight lit by the set
 In the game:
 
 - Stairs are out at the ends of the balconies and swap sides, so the player walks past every shop on a level before going up. They are laid out irregularly.
-- The same shop is behind a door at every dead end, so the player never has to turn back.
+- The first balcony has no shop doors, so the player has to climb. Above it, the same shop is behind a door at every dead end, so the player never has to turn back.
 - The blank building has broad steps up to tall shut doors on its street side. It has no sign.
 - The street is a roundabout with a statue in the middle and five identical alleys. Every way out leads to the same alley, so the only way on is up to the shop. The middle is lopsided, with two trees, a couple of planters, and benches that face the statue.
 - There are no cars.
-- The light in the plaza has no direction, because each alley has its own sun.
+- The ground is brick, with asphalt only on the roundabout. It has no visible seams.
+- The light in the plaza has no direction, because each alley has its own sun. The light changes gradually across the road between them.
 - Walking into the fog at the end of the alley brings the player back out of it.
-- There is quiet city noise. Footsteps are quiet.
+- The city is a faint murmur with single sounds in it, such as a passing moped or a church bell. It must not roar like wind. Footsteps are quiet, at an easy walking pace.
+- The shop already looks fullbright through its door, and its tubes can be heard humming as the player comes close. Nothing changes at the moment of going in.
 
 ### The shop
 
 - It is fullbright, with no light or shadow. The player can see that through the glass door before going in.
 - It has no windows. Once the player is inside, everything outside is a featureless grey.
 - The fluorescent tubes hum. A bell rings once, when the door shuts behind the player.
-- The counter is on the left as you come in. The shelves run across the shop, and some have hooks for bags. The floor is white tile.
+- The counter is on the left as you come in, and turns to meet the wall, so there is no way behind it. The shelves run across the shop, and some have hooks for bags. The floor is white tile.
 - The chocolate Eiffel Tower came as loose pieces in clear bags, with nothing to say what it was.
-- The caramel snack was in a small pan on top of a shelf at the very back, too high to see into. It was mostly chips, with a couple of peeled shrimp, tails on. A goopy, bubbling coat of caramel stuck to them. This is the centrepiece, so its sound and movement matter most.
-- The woman behind the counter is four feet tall. The moment the player looks closely at the pan she is right behind them. She grows to six foot two as she comes round. She keeps facing the player and rolls the pan towards them with one hand.
+- A plastic wet floor sign stands in the way of the first aisle. The player knocks it over.
+- The security camera follows the player.
+- The caramel snack was in a small pan on a burner on the top shelf at the very back, too high to see into. The shelf stands on a box, and nothing else is on its top shelf. It was mostly chips, with a couple of peeled shrimp, tails on. A goopy coat of caramel stuck to them. It should move like a clinging liquid and froth like foam. The chips are thin and translucent, like Lay's. This is the centrepiece, so its sound and movement matter most.
+- The woman behind the counter is four feet tall. The moment the player looks closely at the pan she is right behind them. She grows to six foot two as she comes round. She keeps facing the player and rolls the pan towards them with one hand. She then holds it up for good.
+- She says "Let me know if you need help finding anything" as the player comes in, "Our house special: caramel kettle chip and shrimp" as she appears behind them, and "Stop by again anytime" as they open the door to leave. These are subtitles for now.
 
 The boardwalk is lit flat, like Minecraft. The street is lit realistically. The shop is fullbright.
 
 ## The boardwalk in the full game
 
-- The player gets a while to explore. The pig man then walks out of the fog, from whichever direction the player headed.
+- The player gets a while to explore. The pig man then walks out of the fog, from whichever direction the player headed. He breaks into a run when he is close, or after a while if he isn't, and nobody can outrun him.
 - It should feel like Minecraft. Ctrl or a double tap of W sprints. Shift sneaks. The player can punch, sees block outlines, and can open and close doors.
 - There are no menus, and blocks don't break. Holding the button keeps hitting them. The arm swings and bobs exactly as it does in Minecraft.
 - The player can't hit or hurt the pig man.
 - Footsteps are quiet and dull.
 - The pig man finds his way to the player and opens doors as he walks into them.
 - It should sound like Minecraft. C418 took many of the original sounds from Freesound, so look for those recordings there.
+
+## The pause menu
+
+It opens on Esc or when the window loses focus, over a dimmed picture. It is white text with no explanations: resume, skip, options and credits. Options holds sfx, music, mouse sensitivity and fullscreen. The credits list every asset, with the ones in the current dream highlighted.

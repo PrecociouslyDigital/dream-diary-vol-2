@@ -8,7 +8,7 @@ if (names.length === 0) {
   process.exit(1)
 }
 
-const server = await createServer({ server: { port: 0 }, logLevel: 'error' })
+const server = await createServer({ server: { port: 0, hmr: false, watch: null }, logLevel: 'error' })
 await server.listen()
 const url = server.resolvedUrls!.local[0]!
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })

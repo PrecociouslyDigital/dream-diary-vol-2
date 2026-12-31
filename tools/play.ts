@@ -3,7 +3,7 @@ import { createServer, preview } from 'vite'
 
 const [start = 'boardwalk', keys = 'KeyW', seconds = '20', build] = process.argv.slice(2)
 
-const server = build === 'built' ? await preview({ preview: { port: 0 } }) : await (await createServer({ server: { port: 0 }, logLevel: 'error' })).listen()
+const server = build === 'built' ? await preview({ preview: { port: 0 } }) : await (await createServer({ server: { port: 0, hmr: false, watch: null }, logLevel: 'error' })).listen()
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } })
 const problems: string[] = []

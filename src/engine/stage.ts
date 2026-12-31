@@ -3,6 +3,7 @@ import {
   NoiseEffect, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing'
 import { N8AOPostPass } from 'n8ao'
+import { DoorwayEffect, type Doorway } from './doorway.ts'
 import { HalfFloatType, Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Vector2, WebGLRenderer, type Object3D, type Scene } from 'three'
 
 export type Look =
@@ -14,8 +15,8 @@ export type Repeats = { x: number; z: number; count: number }
 export const DRAWN_ONCE = 1
 const NOTHING = 31
 
-type View = { scene: Scene; look: Look; repeats?: Repeats; held?: Scene }
-type Show = { composer: EffectComposer; copies: { eye: PerspectiveCamera; turn: Matrix4 }[] }
+type View = { scene: Scene; look: Look; repeats?: Repeats; held?: Scene; doorway?: Doorway }
+type Show = { composer: EffectComposer; doorway?: { effect: DoorwayEffect; pass: EffectPass }; copies: { eye: PerspectiveCamera; turn: Matrix4 }[] }
 
 /** Shadow maps only redraw when you set `renderer.shadowMap.needsUpdate`. */
 export class Stage {
@@ -44,6 +45,8 @@ export class Stage {
       eye.aspect = innerWidth / innerHeight
       eye.updateProjectionMatrix()
     }
+    // Resizing wipes the canvas, and nothing else draws while the game is paused.
+    this.render(0)
   }
 
   /** Puts a scene on screen. The first time is slow, unless `warm` has already been called. */
@@ -64,7 +67,7 @@ export class Stage {
       part.visible = true
     })
     this.renderer.shadowMap.needsUpdate = true
-    this.render(0)
+    this.render(0, true)
     for (const { part, frustumCulled, visible } of changed) Object.assign(part, { frustumCulled, visible })
     this.renderer.shadowMap.needsUpdate = true
     this.render(0)
@@ -73,7 +76,7 @@ export class Stage {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
   }
 
-  #build({ scene, look, repeats, held }: View): Show {
+  #build({ scene, look, repeats, held, doorway }: View): Show {
     const composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType, multisampling: look.film === 'none' ? 4 : 0 })
     const draw = (eye: PerspectiveCamera, isFirst: boolean) => {
       const pass = new RenderPass(scene, eye)
@@ -130,14 +133,19 @@ export class Stage {
     composer.addPass(new EffectPass(this.camera,
       new ChromaticAberrationEffect({ offset: new Vector2(look.fringe, look.fringe * 0.5), radialModulation: true, modulationOffset: 0.3 }),
     ))
+    const through = doorway && new DoorwayEffect(scene, this.camera, doorway)
+    const seeThrough = through && new EffectPass(this.camera, through)
+    if (seeThrough) composer.addPass(seeThrough)
     composer.addPass(new EffectPass(this.camera, new SMAAEffect()))
-    return { composer, copies }
+    return { composer, copies, ...through && seeThrough ? { doorway: { effect: through, pass: seeThrough } } : {} }
   }
 
-  render(seconds: number) {
+  /** `isWhole` also draws what is too far off to matter. */
+  render(seconds: number, isWhole = false) {
     if (!this.#current) return
-    const { composer, copies } = this.#current
+    const { composer, copies, doorway } = this.#current
     this.camera.updateMatrixWorld()
+    if (doorway) doorway.pass.enabled = isWhole || doorway.effect.clearness > 0
     const still = { eye: this.#sky, turn: new Matrix4() }
     for (const { eye, turn } of [still, ...copies]) {
       eye.matrixAutoUpdate = false

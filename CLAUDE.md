@@ -1,6 +1,6 @@
 # Dream diary
 
-Each dream becomes a short first-person game that runs in a browser.
+Each dream becomes a short first-person game that runs in a browser. The dreams take turns: when one ends, the next one starts. Ones the player hasn't seen go first.
 
 ## How a dream gets made
 
@@ -14,7 +14,7 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 
 ## Taste
 
-- Write no text in the game: no labels, instructions, menus or subtitles. Players already know first-person controls. Lettering that comes with a found model is fine.
+- Write no text in the game: no labels, instructions or explanations. Players already know first-person controls. Lettering that comes with a found model is fine. The exceptions are the pause menu, and lines the dreamer wrote for a character, which `say` shows as subtitles.
 - Kitbash from free libraries before modelling anything by hand.
 - Keep what the dreamer described, however odd. Ask about nothing the dream leaves open; choose something and mention it.
 
@@ -26,7 +26,7 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 - `npm run check` type-checks and runs the tests. The tests walk through each place with the real physics, so run them after moving anything solid.
 - `npm run play -- <scene> <keys> <seconds>` plays the game in a real browser. It reports errors and how long frames took in each scene. `npm run play -- 'street&at=0,10.2,1.3' KeyW 30` starts at a chosen spot.
 - `npm run dev` starts the game. Press Tab to nudge things: double-click a prop, then drag it. T moves, R turns and G resizes. Every drop is saved to `src/engine/layout.json`.
-- `npm run build` type-checks and builds. CI does this on every push to `main`, and attaches a zip that can be uploaded to itch.io.
+- `npm run build` type-checks and builds. On every push to `main`, CI does this, attaches a zip that can be uploaded to itch.io, and deploys to Cloudflare. `public/_headers` lists the sites that may embed the game.
 
 ## Git
 
@@ -35,9 +35,11 @@ This is a personal project, so work directly on `main`. Commit and push at each 
 ## Adding things
 
 - **An asset**: search, look at the contact sheet, add it to `assets.manifest.ts`, run `npm run assets`, then check it in the gallery. Many Objaverse models arrive lying down or at a strange size. Fix those with `turn` and `height` in the manifest. Sounds come from Freesound and need `ffmpeg`.
-- **A dream**: add a folder in `src/dreams/` that exports a `Dream`. Each scene opens on its shot.
+- **A dream**: add a folder in `src/dreams/` that exports a `Dream`, then list it in `src/dreams/index.ts`. Each scene opens on its shot. A scene's `begin` runs every time someone enters it, so reset everything there. Give each dream something that ends it, by returning `'leaving'` from its last scene. List its sounds in `sounds`, so they load early and show up in the credits.
 - **A dream's details**: write them in `BRIEF.md` in the dream's folder. Include the dream in the dreamer's words, which shots are approved, and what they said about the full game.
 - **A prop the dreamer may want to move**: add it with `place`, which gives it a name.
+- **A prop that gets knocked over**: list it in the scene's `loose`. The wet floor sign in the shop is one.
+- **A sound that repeats**: cut it with `seconds` and `isLoop` in the manifest, which hides the join.
 
 Only use CC0 and CC-BY assets. Avoid models of characters and brands that belong to someone else. Freesound sometimes refuses searches, so leave gaps between them. Objaverse downloads come from Hugging Face, which limits anonymous requests, so the environment needs a Hugging Face token.
 

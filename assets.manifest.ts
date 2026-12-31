@@ -21,6 +21,10 @@ type Sound = {
   seconds?: number
   /** Low-pass cutoff in hertz, to dull a sound. */
   below?: number
+  /** High-pass cutoff in hertz, to remove wind and rumble. */
+  above?: number
+  /** Blends the end into the start, so that it repeats without a gap. Needs `seconds`. */
+  isLoop?: true
   /** Playback speed. It shifts the pitch too: 0.5 is an octave lower. */
   speed?: number
 }
@@ -30,6 +34,9 @@ const ambientcg = (id: string) => ({ from: 'ambientcg', id }) as const
 const objaverse = (uid: string) => ({ from: 'objaverse', uid }) as const
 
 const freesound = (id: number) => ({ from: 'freesound', id }) as const
+
+/** Loops play from this many seconds in to this many seconds before the end. The asset tool pads them to match. */
+export const LOOP_MARGIN = 0.15
 
 const define = <M extends string, T extends string, S extends string, N extends string>(manifest: {
   models: Record<M, Model>; materials: Record<T, Material>; skies: Record<S, Sky>; sounds: Record<N, Sound>
@@ -105,6 +112,13 @@ export const manifest = define({
     blockHit: { source: freesound(76186), seconds: 0.16, below: 700, speed: 0.6 },
     simmer: { source: freesound(628595) },
     bubbles: { source: freesound(259658) },
+    // Far-off street sounds.
+    parisNight: { source: freesound(745894), from: 96, seconds: 44, above: 240, isLoop: true },
+    moped: { source: freesound(450698), below: 3200, above: 120 },
+    car: { source: freesound(553259), below: 2600, above: 120 },
+    carHorn: { source: freesound(235363), from: 1, seconds: 3, below: 1500, above: 200 },
+    churchBell: { source: freesound(252789), below: 2200, above: 120 },
+    clatter: { source: freesound(697092) },
   },
 })
 

@@ -1,19 +1,21 @@
 import {
-  Box3, BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, Shape,
+  Box3, BoxGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, Shape,
   PointLight, ShapeGeometry, SphereGeometry, Vector2, Vector3, Object3D,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { match } from 'ts-pattern'
 import { material, model } from '../../engine/assets.ts'
 import type { DreamScene, Metres } from '../../engine/dream.ts'
-import { Batch, block, dice, fullbright, scatter, slice, within, type Placement } from '../../engine/kit.ts'
+import { Batch, block, cut, dice, fullbright, glazed, scatter, slice, within, type Placement } from '../../engine/kit.ts'
 import { place } from '../../engine/layout.ts'
+import type { Loose } from '../../engine/physics.ts'
+import { say } from '../../engine/subtitles.ts'
 import { captureReflections } from '../../engine/light.ts'
-import { hum, loopSound, popBubble, ringBell } from '../../engine/sound.ts'
+import { hum, loopSound, playSound, popBubble, ringBell } from '../../engine/sound.ts'
 import { caramelMess } from './caramel.ts'
 import { clerk } from './clerk.ts'
 import { chocolateKit, PACK } from './snacks.ts'
-import { BESIDE_PAN, CEILING, CORNERS, COUNTER, DOOR, FACES, lengthOf, middleOf, PAN, planSolids, RIGHT, turnOf, WALLS, type Point } from './shop-plan.ts'
+import { BESIDE_PAN, BURNER, CARTONS, CEILING, CORNERS, COUNTER, COUNTER_TOP, DOOR, FACES, GUMBALLS, lengthOf, middleOf, PAN, PAN_SHELF, planSolids, RIGHT, turnOf, WALLS, type Point } from './shop-plan.ts'
 import { HOOKS, SHELVES, stock, UNIT, type Display, type Goods, type Item } from './stock.ts'
 
 const OUTSIDE = '#8d8f90'
@@ -89,6 +91,7 @@ const buildDoor = () => {
   return {
     hinge,
     jingle() { ringBell(); shaking = 1 },
+    get isOpening() { return open > 0.3 },
     /** Whether the door has just swung shut. */
     update(seconds: number, feet: Vector3): boolean {
       const before = open
@@ -115,7 +118,7 @@ export const buildShutDoor = (): Mesh => {
 }
 
 const buildTubes = () => {
-  const housing = new MeshStandardMaterial({ color: '#cfd1c8', roughness: 0.5 })
+  const housing = new MeshBasicMaterial({ color: '#a89a80' })
   const group = new Group()
   const lamps = TUBES.map(({ at, strength }) => {
     const lit = new MeshBasicMaterial({ color: FLUORESCENT.clone().multiplyScalar(strength) })
@@ -138,9 +141,23 @@ const buildTubes = () => {
 
 const buildCounter = (batch: Batch) => {
   const [laminate, front] = [new MeshStandardMaterial({ color: '#b98f5e', roughness: 0.45 }), new MeshStandardMaterial({ color: '#d6d1bf', roughness: 0.6 })]
-  const { at, size } = COUNTER
-  batch.add(laminate, block(size[0], 0.04, size[2]), { at: [at[0], size[1] - 0.02, at[2]] })
-  batch.add(front, block(size[0] - 0.06, size[1] - 0.04, size[2] - 0.06), { at: [at[0], (size[1] - 0.04) / 2, at[2]] })
+  const slab = (points: readonly Point[], height: number) => new ExtrudeGeometry(new Shape(points.map(([x, z]) => new Vector2(x, -z))), { depth: height, bevelEnabled: false }).rotateX(-Math.PI / 2)
+  const TOP = 0.04
+  batch.add(laminate, slab(COUNTER_TOP, TOP), { at: [0, COUNTER.height - TOP, 0] })
+  // The top overhangs the body on the shopper's side.
+  const body = COUNTER_TOP.map(([x, z]): Point => [x === COUNTER.right ? x - 0.03 : x, z === COUNTER.back ? z + 0.03 : z])
+  batch.add(front, slab(body, COUNTER.height - TOP), { at: [0, 0, 0] })
+}
+
+/** The box that lifts the pan's shelf. */
+const buildBox = (batch: Batch) => {
+  const wood = new MeshStandardMaterial({ color: '#8a6a45', roughness: 0.8 })
+  const batten = new MeshStandardMaterial({ color: '#745737', roughness: 0.8 })
+  const { x, z, scale, box } = PAN_SHELF
+  const [width, front] = [UNIT.length * scale + 0.06, z + UNIT.depth * scale + 0.01]
+  batch.add(wood, block(width, box, front - z), { at: [x, box / 2, (front + z) / 2] })
+  for (const up of [0.03, box - 0.03]) batch.add(batten, block(width + 0.02, 0.05, 0.02), { at: [x, up, front + 0.005] })
+  for (const side of [-1, 1]) batch.add(batten, block(0.05, box, 0.022), { at: [x + side * (width / 2 - 0.02), box / 2, front + 0.006] })
 }
 
 const enamel = new MeshStandardMaterial({ color: '#b7b5a6', roughness: 0.5 })
@@ -198,7 +215,7 @@ const stockShop = async (): Promise<Object3D[]> => {
   return [scatter(buildHook(), hooks), ...[...goods].map(([item, placements]) => scatter(models.get(item)!, placements))]
 }
 
-const DISH = { bowl: 0.128, floor: 0.012, rim: { height: 0.045, radius: 0.096 }, handle: 0.33, scale: 1.55 }
+const DISH = { bowl: 0.128, floor: 0.0062, rim: { height: 0.045, radius: 0.096 }, handle: 0.33, scale: 1.55 }
 /** She rolls the pan this far by its handle, in radians. It stays on the burner, resting on its edge. */
 const ROLL = 1.05
 /** Which way the pan rolls, in degrees. The handle sticks out at a right angle to this. */
@@ -208,7 +225,7 @@ const buildPan = async () => {
   const [pan, burner] = await Promise.all([model('pan'), model('burner')])
   let loudness = 0
   let loops: ReturnType<typeof loopSound>[] = []
-  const { food, cook } = caramelMess(size => { if (loudness > 0.05) popBubble(size, 0.14 * loudness) })
+  const { food, cook } = caramelMess(size => { if (loudness > 0.05) popBubble(size, 0.12 * loudness) })
   food.position.y = DISH.floor
   const handled = new Group()
   pan.position.z = -DISH.bowl
@@ -221,7 +238,7 @@ const buildPan = async () => {
   dish.scale.setScalar(DISH.scale)
   return {
     pan: place('pan', dish, { at: PAN, turn: [0, TOWARDS_PLAYER, 0] }),
-    burner: place('burner', burner, { at: [PAN[0], PAN[1] - 0.1, PAN[2]] }),
+    burner: place('burner', burner, { at: BURNER }),
     startSound() {
       loops = [loopSound('simmer'), loopSound('bubbles')]
       return () => { for (const loop of loops) loop.stop(); loops = []; loudness = 0 }
@@ -236,14 +253,14 @@ const buildPan = async () => {
       const angle = tilt * ROLL
       dish.rotation.x = angle
       dish.position.y = Math.max(0, DISH.rim.radius * Math.sin(angle) - DISH.rim.height * Math.cos(angle)) * DISH.scale
-      cook(seconds, tilt)
+      cook(seconds, angle, tilt)
     },
   }
 }
 
 const buildClutter = async (): Promise<Object3D[]> => {
-  const [register, sign, camera, cards, cartons, gumball, crab, beach, jar] = await Promise.all(
-    (['register', 'wetFloor', 'camera', 'postcards', 'cartons', 'gumball', 'magnetCrab', 'magnetBeach', 'catGold'] as const).map(model))
+  const [register, cards, cartons, gumball, crab, beach, jar] = await Promise.all(
+    (['register', 'postcards', 'cartons', 'gumball', 'magnetCrab', 'magnetBeach', 'catGold'] as const).map(model))
   const random = dice(6)
   const onRight = (z: number): Metres => [CORNERS.frontRight[0] + (CORNERS.backRight[0] - CORNERS.frontRight[0]) * (z / -12) - 0.08, 0, z]
   const facing: Metres = [0, turnOf(RIGHT) + 90, 0]
@@ -256,36 +273,91 @@ const buildClutter = async (): Promise<Object3D[]> => {
   magnetBoard.add(steel, scatter(crab!, magnets(0)), scatter(beach!, magnets(1)))
   const up = ([x, , z]: Metres, y: number): Metres => [x, y, z]
   return [
-    place('register', register!, { at: [COUNTER.at[0], COUNTER.size[1], COUNTER.at[2] + 0.45], turn: [0, -90, 0], scale: 0.85 }),
-    place('counter cat', jar!, { at: [COUNTER.at[0] + 0.12, COUNTER.size[1], COUNTER.at[2] - 0.7], turn: [0, 80, 0], scale: 1.3 }),
-    place('wet floor sign', sign!, { at: [-2.35, 0, -4.6], turn: [0, 24, 0] }),
-    place('security camera', camera!, { at: [-3.9, CEILING - 0.42, -0.5], turn: [0, 120, 0] }),
+    place('register', register!, { at: [-2.35, COUNTER.height, -1.45], turn: [0, -90, 0], scale: 0.85 }),
+    place('counter cat', jar!, { at: [-2.23, COUNTER.height, -2.6], turn: [0, 80, 0], scale: 1.3 }),
     place('postcards', cards!, { at: up(onRight(-1.5), 1.55), turn: facing, scale: 1.4 }),
     place('magnets', magnetBoard, { at: up(onRight(-1.5), 0.75), turn: facing }),
-    place('gumball machine', gumball!, { at: [3.15, 0, -2.75], turn: [0, -80, 0] }),
-    scatter(cartons!, [
-      { at: [3.45, 0, -0.45], turn: [0, 20, 0] }, { at: [3.4, 0.34, -0.45], turn: [0, 65, 0], scale: 0.85 },
-      { at: [1.8, 0, -9.75], turn: [0, 5, 0] }, { at: [1.82, 0.34, -9.78], turn: [0, 40, 0], scale: 0.8 },
-    ]),
+    place('gumball machine', glazed(gumball!, (u, v) => u < 0.46 && v < 0.955), { at: GUMBALLS.at, turn: [0, -80, 0] }),
+    scatter(cartons!, CARTONS),
   ]
 }
 
 const at = (x: number, z: number) => new Vector3(x, 0, z)
-/** Anyone this far from the middle of the shop has walked off into the grey. */
-const LOST = 15
+/** A security camera that turns to watch the shopper. */
+const buildCamera = async () => {
+  const JOINT = 0.11
+  const whole = await model('camera')
+  const [mount, head] = [cut(whole, 'y', -1, JOINT), cut(whole, 'y', JOINT, 1)]
+  head.position.y = -JOINT
+  const neck = new Group()
+  neck.position.y = JOINT
+  neck.add(head)
+  const hanging = new Group()
+  hanging.rotation.z = Math.PI
+  hanging.add(mount, neck)
+  const body = place('security camera', hanging, { at: [-3.7, CEILING, -0.75] })
+  let [pan, tilt] = [Math.PI / 2, 0]
+  return {
+    body,
+    /** Motors turn it, so it lags a little behind. */
+    watch(seconds: number, eye: Vector3) {
+      const way = eye.clone().sub(body.position)
+      const turn = Math.atan2(way.x, way.z) - pan
+      const most = 1.1 * seconds
+      pan += MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -most, most)
+      tilt += MathUtils.clamp(Math.atan2(-way.y - JOINT, Math.hypot(way.x, way.z)) - tilt, -most, most)
+      body.rotation.y = pan
+      // It hangs upside down, so tipping up the model tips the lens down.
+      neck.rotation.x = -tilt
+    },
+  }
+}
+
+const LINES = {
+  hello: 'Let me know if you need help finding anything',
+  special: 'Our house special: caramel kettle chip and shrimp',
+  goodbye: 'Stop by again anytime',
+}
+
+/** Stepping this far out through the door leaves the shop. */
+const LEFT_BEHIND = 3
+
+/** The wet floor sign. It clatters over when someone walks into it. */
+const buildSign = async () => {
+  const sign = place('wet floor sign', await model('wetFloor'), { at: [-2.35, 0, -4.6], turn: [0, 24, 0] })
+  const [standing, facing] = [sign.position.clone(), sign.quaternion.clone()]
+  let [quiet, now] = [0, 0]
+  return {
+    sign,
+    standUp() {
+      sign.position.copy(standing)
+      sign.quaternion.copy(facing)
+    },
+    rest(seconds: number) { now += seconds },
+    loose: {
+      prop: sign, kilograms: 0.9,
+      onKnock(speed: number) {
+        if (now < quiet) return
+        quiet = now + 0.07
+        void playSound('clatter', Math.min(0.55, speed * 0.22))
+      },
+    } satisfies Loose,
+  }
+}
 
 const buildRoom = async () => {
   const [batch, fine] = [new Batch(), new Batch()]
   const surfaces = await buildShell(batch)
   buildCounter(batch)
+  buildBox(batch)
   buildHookSides(fine)
   const { group: tubes, lamps } = buildTubes()
   const door = buildDoor()
-  const [units, goods, pan, clutter] = await Promise.all([shelfSides(), stockShop(), buildPan(), buildClutter()])
+  const [units, goods, pan, clutter, wet, camera] = await Promise.all([shelfSides(), stockShop(), buildPan(), buildClutter(), buildSign(), buildCamera()])
   const woman = await clerk({ counter: at(-3.05, -1.9), beside: new Vector3(...BESIDE_PAN), pan: new Vector3(...PAN), grip: pan.grip })
 
   const room = new Group()
-  for (const part of [batch.build(), door.hinge, units, fine.build(), ...goods, pan.burner, ...clutter, woman.body, ...surfaces]) room.add(fullbright(part))
+  for (const part of [batch.build(), door.hinge, units, fine.build(), ...goods, pan.burner, ...clutter, wet.sign, camera.body, woman.body, ...surfaces]) room.add(fullbright(part))
   room.add(tubes, pan.pan)
 
   const flicker = lamps[FLICKERING]!
@@ -296,6 +368,12 @@ const buildRoom = async () => {
     door,
     pan,
     woman,
+    wet,
+    camera,
+    reset() {
+      wet.standUp()
+      woman.goHome()
+    },
     flicker(seconds: number) {
       time += seconds
       if (time < next) return
@@ -314,13 +392,18 @@ export const shop: DreamScene = {
   picturedAt: 1,
   closeUps: {
     pan: { shot: { feet: [1, 0, -10.72], yaw: 4, pitch: 0, fov: 66 }, picturedAt: 8 },
+    caramel: { shot: { feet: [0.98, 0, -10.95], yaw: 7, pitch: 4, fov: 30 }, picturedAt: 9 },
     clerk: { shot: { feet: [1.05, 0, -10.75], yaw: 38, pitch: -6, fov: 84 }, picturedAt: 8 },
+    feet: { shot: { feet: [1.2, 0, -10.6], yaw: 38, pitch: -44, fov: 84 }, picturedAt: 8 },
     before: { shot: { feet: [0.85, 0, -10], yaw: 0, pitch: 0, fov: 72 }, picturedAt: 1 },
     counter: { shot: { feet: [0.2, 0, -1.6], yaw: 84, pitch: -4, fov: 72 }, picturedAt: 1 },
+    camera: { shot: { feet: [-1.9, 0, -3.4], yaw: 146, pitch: 17, fov: 34 }, picturedAt: 5 },
+    sign: { shot: { feet: [-1.2, 0, -3], yaw: 38, pitch: -28, fov: 72 }, picturedAt: 1 },
+    gumballs: { shot: { feet: [1.9, 0, -2.2], yaw: -112, pitch: -22, fov: 60 }, picturedAt: 1 },
     outside: { shot: { feet: [0.75, 0, -0.8], yaw: 172, pitch: 0, fov: 78 }, picturedAt: 2 },
   },
   async load(stage) {
-    const { room, door, pan, woman, flicker } = await theShop()
+    const { room, door, pan, woman, wet, camera, flicker, reset } = await theShop()
     const scene = new Scene()
     scene.background = new Color(OUTSIDE)
 
@@ -329,31 +412,49 @@ export const shop: DreamScene = {
     glint.position.set(0.5, CEILING - 0.1, -10.4)
     scene.add(glint)
 
-    const arrive = () => {
+    const moveIn = () => {
       room.position.set(0, 0, 0)
       scene.add(room)
     }
-    arrive()
-    let hasRung = false
+    moveIn()
     captureReflections(stage, scene, [PAN[0], 2.2, -9.6], 1)
     return {
       scene,
-      arrive,
       solids: planSolids(),
+      loose: [wet.loose],
       look: { film: 'none' },
-      startSound() {
-        const quiet = [hum(), pan.startSound()]
-        return () => { for (const stop of quiet) stop() }
-      },
-      update(seconds, player) {
-        flicker(seconds)
-        if (door.update(seconds, player.feet) && !hasRung) {
-          hasRung = true
-          door.jingle()
+      begin() {
+        moveIn()
+        reset()
+        let hasRung = false
+        const said = new Set<string>()
+        const sayOnce = (line: string) => {
+          if (said.has(line)) return
+          said.add(line)
+          say(line)
         }
-        pan.listen(Math.hypot(player.feet.x - PAN[0], player.feet.z - PAN[2]))
-        pan.update(seconds, MathUtils.smoothstep(woman.update(seconds, player), 0, 1))
-        return Math.hypot(player.feet.x, player.feet.z + 6) > LOST ? 'leaving' : 'staying'
+        return {
+          startSound() {
+            const [tubes, quiet] = [hum(), pan.startSound()]
+            tubes.setNearness(1)
+            return () => { tubes.stop(); quiet() }
+          },
+          update(seconds, player) {
+            flicker(seconds)
+            if (seconds > 0) sayOnce(LINES.hello)
+            wet.rest(seconds)
+            camera.watch(seconds, player.eye.position)
+            if (door.update(seconds, player.feet) && !hasRung) {
+              hasRung = true
+              door.jingle()
+            }
+            if (hasRung && door.isOpening) sayOnce(LINES.goodbye)
+            pan.listen(Math.hypot(player.feet.x - PAN[0], player.feet.z - PAN[2]))
+            pan.update(seconds, MathUtils.smoothstep(woman.update(seconds, player), 0, 1))
+            if (woman.isWithYou) sayOnce(LINES.special)
+            return player.feet.z > LEFT_BEHIND ? 'leaving' : 'staying'
+          },
+        }
       },
     }
   },

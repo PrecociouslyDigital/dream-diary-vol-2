@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, BufferGeometry, CatmullRomCurve3, Euler, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  Box3, BoxGeometry, BufferGeometry, CatmullRomCurve3, Euler, FrontSide, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   Object3D, Quaternion, TubeGeometry, Vector3, type Material,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -116,8 +116,8 @@ export const cable = (from: Metres, to: Metres, sag: number, radius: number): Bu
   return new TubeGeometry(new CatmullRomCurve3(points), 16, radius, 4)
 }
 
-/** The part of a model between two points along one axis, stood on its own origin. */
-export const slice = (model: Object3D, axis: 'x' | 'y' | 'z', from: number, to: number): Group => {
+/** The part of a model between two points along one axis, left where it was. */
+export const cut = (model: Object3D, axis: 'x' | 'y' | 'z', from: number, to: number): Group => {
   const group = new Group()
   model.updateMatrixWorld(true)
   model.traverse(part => {
@@ -132,6 +132,12 @@ export const slice = (model: Object3D, axis: 'x' | 'y' | 'z', from: number, to: 
     }
     group.add(new Mesh(whole.setIndex(kept).toNonIndexed(), part.material))
   })
+  return group
+}
+
+/** The same as `cut`, but stood on its own origin. */
+export const slice = (model: Object3D, axis: 'x' | 'y' | 'z', from: number, to: number): Group => {
+  const group = cut(model, axis, from, to)
   const box = new Box3().setFromObject(group)
   const base = new Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2)
   for (const piece of group.children) if (piece instanceof Mesh) piece.geometry.translate(-base.x, -base.y, -base.z)
@@ -144,6 +150,31 @@ export const within = (outer: Placement, inner: Placement): Placement => {
   const [ox, oy, oz] = outer.turn ?? [0, 0, 0]
   const [ix, iy, iz] = inner.turn ?? [0, 0, 0]
   return { at: [at.x, at.y, at.z], turn: [ox + ix, oy + iy, oz + iz], scale: (outer.scale ?? 1) * (inner.scale ?? 1) }
+}
+
+/**
+ * Swaps the painted glass in a model for clear glass and makes the rest of that piece solid.
+ * This stops the frame of a glass dome from showing through itself.
+ * `isGlass` picks out the glass by its place on the texture.
+ */
+export const glazed = (model: Object3D, isGlass: (u: number, v: number) => boolean): Object3D => {
+  const pieces: Mesh<BufferGeometry, MeshStandardMaterial>[] = []
+  model.traverse(part => { if (part instanceof Mesh && part.material instanceof MeshStandardMaterial && part.material.transparent) pieces.push(part) })
+  for (const piece of pieces) {
+    const whole = piece.geometry.index ? piece.geometry.toNonIndexed() : piece.geometry
+    const uv = whole.getAttribute('uv')
+    const [glass, frame]: [number[], number[]] = [[], []]
+    for (let i = 0; i < uv.count; i += 3) {
+      const [u, v] = [(uv.getX(i) + uv.getX(i + 1) + uv.getX(i + 2)) / 3, (uv.getY(i) + uv.getY(i + 1) + uv.getY(i + 2)) / 3]
+      ;(isGlass(u, v) ? glass : frame).push(i, i + 1, i + 2)
+    }
+    const pane = new Mesh(whole.clone().setIndex(glass), new MeshStandardMaterial({ color: '#f4fbff', transparent: true, opacity: 0.1, roughness: 0.05, side: FrontSide, depthWrite: false }))
+    pane.renderOrder = 1
+    piece.geometry = whole.clone().setIndex(frame)
+    piece.material = Object.assign(piece.material.clone(), { transparent: false, depthWrite: true, alphaTest: 0.4 })
+    piece.add(pane)
+  }
+  return model
 }
 
 /** Swaps the model's materials for flat ones that ignore light and shadow. */

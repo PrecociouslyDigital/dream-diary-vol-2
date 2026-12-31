@@ -8,7 +8,7 @@ import { dedup, dequantize, flatten, join, metalRough, prune, simplify, textureC
 import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer'
 import sharp from 'sharp'
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
-import { manifest } from '../assets.manifest.ts'
+import { LOOP_MARGIN, manifest } from '../assets.manifest.ts'
 import { fetchMaterial, fetchModel, fetchSky, fetchSound, type Credit, type SoundSource } from './sources.ts'
 
 const OUT = 'public/assets'
@@ -96,14 +96,17 @@ for (const kind of ['models', 'materials', 'skies', 'sounds'] as const) for (con
   if (!(file.split('.')[0]! in manifest[kind])) await rm(`${OUT}/${kind}/${file}`)
 }
 
-const credits: Credit[] = []
+type Kind = 'models' | 'materials' | 'skies' | 'sounds' | 'libraries'
+const credits: (Omit<Credit, 'license'> & { license: Credit['license'] | 'MIT'; kind: Kind; name: string })[] = [
+  { kind: 'libraries', name: 'ezTree', title: 'EZ-Tree', author: 'Daniel Greenheck', license: 'MIT', url: 'https://github.com/dgreenheck/ez-tree' },
+]
 const failures: string[] = []
-const attempt = async (name: string, credit: Promise<Credit>) => {
-  try { credits.push(await credit) } catch (e) { failures.push(`${name}: ${e instanceof Error ? e.message : e}`) }
+const attempt = async (kind: Kind, name: string, credit: Promise<Credit>) => {
+  try { credits.push({ kind, name, ...await credit }) } catch (e) { failures.push(`${name}: ${e instanceof Error ? e.message : e}`) }
 }
 
 for (const [name, model] of Object.entries(manifest.models)) {
-  await attempt(name, cached('models', name, model, async () => {
+  await attempt('models', name, cached('models', name, model, async () => {
     const { files, credit } = await fetchModel(model.source)
     const doc = await read(files)
     doc.setLogger({ debug() {}, info() {}, warn() {}, error: console.error })
@@ -133,7 +136,7 @@ for (const [name, model] of Object.entries(manifest.models)) {
   }))
 }
 for (const [name, material] of Object.entries(manifest.materials)) {
-  await attempt(name, cached('materials', name, material, async () => {
+  await attempt('materials', name, cached('materials', name, material, async () => {
     const { maps, credit } = await fetchMaterial(material.source)
     const size = material.textureSize ?? 1024
     for (const [map, bytes] of maps) await sharp(bytes).resize(size, size).webp({ quality: 85 }).toFile(`${OUT}/materials/${name}.${map}.webp`)
@@ -142,7 +145,7 @@ for (const [name, material] of Object.entries(manifest.materials)) {
   }))
 }
 for (const [name, sky] of Object.entries(manifest.skies)) {
-  await attempt(name, cached('skies', name, sky, async () => {
+  await attempt('skies', name, cached('skies', name, sky, async () => {
     const { hdr, credit } = await fetchSky(sky.source)
     await writeFile(`${OUT}/skies/${name}.hdr`, hdr)
     return credit
@@ -150,17 +153,31 @@ for (const [name, sky] of Object.entries(manifest.skies)) {
 }
 
 const ffmpeg = (...args: string[]) => execFileSync('ffmpeg', ['-hide_banner', '-y', ...args], { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' })
-for (const [name, sound] of Object.entries(manifest.sounds) as [string, { source: SoundSource; from?: number; seconds?: number; below?: number; speed?: number }][]) {
-  await attempt(name, cached('sounds', name, sound, async () => {
+/** Seconds of overlap between the end of a loop and its start. */
+const BLEND = 4
+/** Fades the last seconds into the first ones. It then repeats a little of the start, which `loopSound` steps over. */
+const blendEnds = (seconds: number) => [
+  'asplit[a][b]',
+  `[a]atrim=0:${seconds},afade=t=in:d=${BLEND}:curve=qsin[start]`,
+  `[b]atrim=${seconds}:${seconds + BLEND},asetpts=PTS-STARTPTS,afade=t=out:d=${BLEND}:curve=qsin[end]`,
+  '[start][end]amix=inputs=2:duration=longest:normalize=0,asplit[whole][again]',
+  `[again]atrim=0:${LOOP_MARGIN * 2}[more]`,
+  '[whole][more]concat=n=2:v=0:a=1',
+].join(';')
+
+for (const [name, sound] of Object.entries(manifest.sounds) as [string, { source: SoundSource; from?: number; seconds?: number; below?: number; above?: number; speed?: number; isLoop?: true }][]) {
+  await attempt('sounds', name, cached('sounds', name, sound, async () => {
     const { mp3, credit } = await fetchSound(sound.source)
     const [raw, out] = [`.cache/${name}.mp3`, `${OUT}/sounds/${name}.mp3`]
     await writeFile(raw, mp3)
-    const cut = [...sound.from ? ['-ss', `${sound.from}`] : [], ...sound.seconds ? ['-t', `${sound.seconds}`] : []]
+    const cut = [...sound.from ? ['-ss', `${sound.from}`] : [], ...sound.seconds ? ['-t', `${sound.seconds + (sound.isLoop ? BLEND : 0)}`] : []]
     const trim = 'silenceremove=start_periods=1:start_threshold=-45dB'
     const shape = [
       'aresample=44100', trim,
       ...sound.speed ? [`asetrate=${44100 * sound.speed}`, 'aresample=44100'] : [],
       ...sound.below ? [`lowpass=f=${sound.below}`, `lowpass=f=${sound.below}`] : [],
+      ...sound.above ? [`highpass=f=${sound.above}`, `highpass=f=${sound.above}`] : [],
+      ...sound.isLoop && sound.seconds ? [blendEnds(sound.seconds)] : [],
     ].join()
     const loudness = spawnSync('ffmpeg', ['-hide_banner', ...cut, '-i', raw, '-af', `${shape},volumedetect`, '-f', 'null', '-'], { encoding: 'utf8' }).stderr
     const peak = Number(/max_volume: (-?[\d.]+) dB/.exec(loudness)?.[1] ?? 0)
@@ -177,7 +194,9 @@ for (const file of (await readdir(`${OUT}/materials`)).sort()) {
 }
 await writeFile('src/engine/material-maps.json', JSON.stringify(materialMaps, null, 2) + '\n')
 
-const line = (c: Credit) => `- [${c.title.replace(/[[\]]/g, '')}](${c.url}) by ${c.author}, ${c.license}`
+await writeFile('src/credits.json', JSON.stringify(credits.toSorted((a, b) => a.title.localeCompare(b.title)), null, 2) + '\n')
+
+const line = (c: (typeof credits)[number]) => `- [${c.title.replace(/[[\]]/g, '')}](${c.url}) by ${c.author}, ${c.license}`
 await writeFile('CREDITS.md', `# Credits\n\nGenerated by \`npm run assets\`.\n\n${credits.map(line).sort().join('\n')}\n`)
 
 if (failures.length > 0) {

@@ -13,7 +13,7 @@ export type Goods = { item: Item; width: number; depth: number; height: number }
 type Theme = readonly [Item, ...Item[]]
 
 export type Display =
-  | { kind: 'shelves'; theme: Theme }
+  | { kind: 'shelves'; theme: Theme; isTopClear?: true }
   /** Bags on metal hooks, one item for each row from the top, above a deck for bigger things. */
   | { kind: 'hooks'; rows: readonly [Item, Item, Item]; deck: Theme }
 
@@ -69,8 +69,9 @@ export const stock = (faces: readonly Face[], sizes: ReadonlyMap<Item, Goods>, s
   for (const { unit, side, display } of faces) {
     const put = ([out, up, along]: Metres, spin: number) => within(unit, { at: [side * out, up, along], turn: [0, side * 90 + spin, 0] })
     match(display)
-      .with({ kind: 'shelves' }, ({ theme }) => SHELVES.forEach((height, i) => {
+      .with({ kind: 'shelves' }, ({ theme, isTopClear }) => SHELVES.forEach((height, i) => {
         const above = SHELVES[i + 1]
+        if (isTopClear && above === undefined) return
         fillShelf(put, theme, height + 0.004, above === undefined ? 0.4 : above - height - 0.02)
       }))
       .with({ kind: 'hooks' }, ({ rows, deck }) => {

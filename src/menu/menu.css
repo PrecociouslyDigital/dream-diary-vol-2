@@ -1,0 +1,28 @@
+.menu {
+  position: fixed; inset: 0; display: flex; gap: 8vw; padding: 12vh 9vw; box-sizing: border-box;
+  background: rgb(0 0 0 / 0.66); color: #fff; font: 300 clamp(18px, 2.3vw, 30px)/1.9 system-ui, sans-serif; animation: dim 0.18s;
+}
+@keyframes dim { from { opacity: 0 } }
+
+.menu nav { margin-top: 16vh; display: flex; flex-direction: column; align-items: flex-start; flex: none }
+.menu button, .menu a { all: unset; cursor: pointer; opacity: 0.72; transition: opacity 0.12s }
+.menu button:hover, .menu a:hover, .menu button:focus-visible, .menu a:focus-visible { opacity: 1; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.3em }
+
+.options { display: flex; flex-direction: column; padding-left: 1.4em; font-size: 0.72em }
+.options label { display: grid; grid-template-columns: 9em 11em; align-items: center }
+.options input[type=checkbox] { appearance: none; justify-self: start; width: 0.9em; height: 0.9em; margin: 0; border: 1px solid #fff; cursor: pointer }
+.options input[type=checkbox]:checked { background: #fff; box-shadow: inset 0 0 0 2px #000 }
+.options input[type=range] { appearance: none; height: 1.6em; margin: 0; background: linear-gradient(#fff, #fff) center / 100% 1px no-repeat; cursor: pointer }
+.options input::-webkit-slider-thumb { appearance: none; width: 0.8em; height: 0.8em; border-radius: 50%; background: #fff }
+.options input::-moz-range-thumb { width: 0.8em; height: 0.8em; border: 0; border-radius: 50%; background: #fff }
+
+.credits { flex: 1; min-width: 0; max-height: 100%; margin: 0; padding: 0 1em 0 0; overflow-y: auto; list-style: none; font-size: 0.5em; scrollbar-width: thin; scrollbar-color: #fff8 transparent }
+.credits li { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 5em; gap: 1.5em; opacity: 0.38 }
+.credits li.here { opacity: 1 }
+.credits li > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.credits a { opacity: 1 }
+
+.subtitle {
+  position: fixed; left: 50%; bottom: 9vh; max-width: 80vw; margin: 0; transform: translateX(-50%); text-align: center; pointer-events: none;
+  color: #fff; font: 400 clamp(16px, 1.9vw, 26px)/1.4 system-ui, sans-serif; text-shadow: 0 0 4px #000, 0 1px 2px #000, 0 0 12px rgb(0 0 0 / 0.7);
+}

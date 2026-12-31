@@ -51,13 +51,17 @@ test('you can walk from the opening shot into every shop door', () => {
   }
 })
 
-test('both ends of every balcony stop at a railing right by a shop door', () => {
+test('both ends of every balcony stop right by a shop door or some stairs', () => {
   for (let storey = 1; storey < BUILDING.storeys; storey++) for (const far of [-100, 100]) {
     const body = new Body(planSolids(), START)
     walk(body, climbTo(storey))
     walk(body, [[far, ALONG]])
-    const door = SHOP_DOORS[nearestDoor(body.feet)]!
-    assert.ok(Math.abs(body.feet.y - door[1]) < 0.1 && Math.abs(body.feet.x - door[0]) < 3, report(body))
+    const { x, y } = body.feet
+    const ways = [
+      ...SHOP_DOORS.map(([along, up]) => ({ along, up })),
+      ...flights.flatMap(({ foot, head, bottom }) => [{ along: middle(foot), up: bottom }, { along: middle(head), up: bottom + STOREY }]),
+    ]
+    assert.ok(ways.some(({ along, up }) => Math.abs(y - up) < 0.1 && Math.abs(x - along) < 3), report(body))
     body.dispose()
   }
 })

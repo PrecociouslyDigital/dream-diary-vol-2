@@ -1,0 +1,5 @@
+import type { Dream } from '../engine/dream.ts'
+import { pigMan, souvenirs } from './boardwalk/index.ts'
+
+/** The order the dreams take turns in. */
+export const dreams: readonly [Dream, ...Dream[]] = [pigMan, souvenirs]

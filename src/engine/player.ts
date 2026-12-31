@@ -1,9 +1,11 @@
 import { MathUtils, Matrix4, Vector3, type PerspectiveCamera } from 'three'
 import type { Shot } from './dream.ts'
-import { Body, type Gate, type Leap, type Solid } from './physics.ts'
+import { settings } from './settings.ts'
+import { Body, type Gate, type Leap, type Loose, type Solid } from './physics.ts'
 
 const EYES = 1.62
-const STRIDE = 1.5
+/** Metres per step. */
+const GENTLE_STRIDE = { walk: 1.4, run: 2 }
 const BLOCKY_BOB = { reach: 0.1, metresPerStep: 1 / 0.6 }
 const DOUBLE_TAP = 300
 
@@ -50,13 +52,15 @@ export class Player {
   #yaw: number
   #pitch: number
   #walked = 0
+  /** Steps taken, including a fraction of the current one. */
+  #paces = 0
 
-  constructor(camera: PerspectiveCamera, canvas: HTMLElement, place: { solids: readonly Solid[]; gates?: readonly Gate[]; gait?: Gait }, shot: Shot, keys: ReadonlySet<string>) {
+  constructor(camera: PerspectiveCamera, canvas: HTMLElement, place: { solids: readonly Solid[]; gates?: readonly Gate[]; loose?: readonly Loose[]; gait?: Gait }, shot: Shot, keys: ReadonlySet<string>) {
     this.#camera = camera
     this.#keys = keys
     this.#gait = place.gait ?? STROLL
     this.#fov = shot.fov
-    this.#body = new Body(place.solids, shot.feet, place.gates)
+    this.#body = new Body(place.solids, shot.feet, place.gates, place.loose)
     this.#yaw = MathUtils.degToRad(shot.yaw)
     this.#pitch = MathUtils.degToRad(shot.pitch)
     camera.fov = shot.fov
@@ -82,8 +86,10 @@ export class Player {
     addEventListener('blur', () => this.#pressed.clear(), { signal })
     addEventListener('mousemove', e => {
       if (document.pointerLockElement !== canvas) return
-      this.#yaw -= e.movementX * 0.0022
-      this.#pitch = MathUtils.clamp(this.#pitch - e.movementY * 0.0022, -1.55, 1.55)
+      // The ends of the slider are four times slower and faster than the middle.
+      const radians = 0.0022 * 4 ** (settings.value['mouse sensitivity'] * 2 - 1)
+      this.#yaw -= e.movementX * radians
+      this.#pitch = MathUtils.clamp(this.#pitch - e.movementY * radians, -1.55, 1.55)
     }, { signal })
   }
 
@@ -106,6 +112,8 @@ export class Player {
   }
   get looking(): Vector3 { return this.#camera.getWorldDirection(new Vector3()) }
   get metresWalked(): number { return this.#walked }
+  /** Whole steps taken. It goes up as a foot lands. */
+  get steps(): number { return Math.floor(this.#paces) }
 
   #isHeld(...codes: string[]) { return codes.some(c => this.#keys.has(c)) }
 
@@ -118,10 +126,10 @@ export class Player {
     this.#camera.position.copy(this.feet).add(new Vector3(0, this.#eyes, 0))
     this.#camera.rotation.set(this.#pitch, this.#yaw, 0)
     if (this.#gait.bob === 'gentle') {
-      this.#camera.position.y += Math.sin(this.#walked / STRIDE * Math.PI * 2) * 0.022
+      this.#camera.position.y += -Math.cos(this.#paces * Math.PI * 2) * 0.022
       return
     }
-    const step = -this.#walked / BLOCKY_BOB.metresPerStep * Math.PI
+    const step = -this.#paces * Math.PI
     const size = this.#bobSize
     this.bob.makeTranslation(Math.sin(step) * size * 0.5, -Math.abs(Math.cos(step) * size), 0)
       .multiply(new Matrix4().makeRotationZ(MathUtils.degToRad(Math.sin(step) * size * 3)))
@@ -149,6 +157,7 @@ export class Player {
     this.#body.walk(this.#velocity, seconds, this.#isHeld('Space') ? leap : undefined)
     const moved = Math.hypot(this.feet.x - before.x, this.feet.z - before.z)
     this.#walked += moved
+    this.#paces += moved / (this.#gait.bob === 'blocky' ? BLOCKY_BOB.metresPerStep : this.isRunning ? GENTLE_STRIDE.run : GENTLE_STRIDE.walk)
     if (seconds > 0) {
       const wantedBob = this.#body.isGrounded ? Math.min(BLOCKY_BOB.reach, moved / seconds / 20) : 0
       this.#bobSize += (wantedBob - this.#bobSize) * (1 - 0.6 ** (seconds * 20))

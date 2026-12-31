@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat'
-import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
+import { Euler, MathUtils, Matrix4, Mesh, Quaternion, Vector3, type Object3D } from 'three'
 import type { Metres } from './dream.ts'
 
 /** A box you can't walk through. Turns are in degrees about x, y and z. */
@@ -14,19 +14,32 @@ const GRAVITY = -18
 /** Something solid that can be moved out of the way, such as a door. */
 export type Gate = { solid: Solid; isOpen: boolean }
 
+/** A prop that gets knocked about. */
+export type Loose = {
+  prop: Object3D
+  kilograms: number
+  /** Hears each knock, with how hard it was in metres a second. */
+  onKnock(speed: number): void
+}
+const QUIETEST_KNOCK = 0.35
+/** Walking into a loose thing also tips it, or it would only slide along. */
+const TRIP = 0.55
+
 export const startPhysics = () => RAPIER.init()
 
 /** A walking capsule that collides with solids. */
 export class Body {
   readonly feet = new Vector3()
-  readonly #world = new RAPIER.World({ x: 0, y: 0, z: 0 })
+  readonly #world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
   readonly #controller = this.#world.createCharacterController(0.02)
-  readonly #collider = this.#world.createCollider(RAPIER.ColliderDesc.capsule(HALF_HEIGHT, RADIUS))
+  readonly #self = this.#world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased())
+  readonly #collider = this.#world.createCollider(RAPIER.ColliderDesc.capsule(HALF_HEIGHT, RADIUS), this.#self)
   readonly #gates: { gate: Gate; collider: RAPIER.Collider }[]
+  readonly #loose: { loose: Loose; body: RAPIER.RigidBody; collider: RAPIER.Collider; height: number }[]
   #falling = 0
   #gravity = GRAVITY
 
-  constructor(solids: readonly Solid[], feet: Metres, gates: readonly Gate[] = []) {
+  constructor(solids: readonly Solid[], feet: Metres, gates: readonly Gate[] = [], loose: readonly Loose[] = []) {
     this.#controller.enableAutostep(0.35, 0.1, false)
     this.#controller.enableSnapToGround(0.35)
     this.#controller.setMaxSlopeClimbAngle(MathUtils.degToRad(50))
@@ -40,40 +53,82 @@ export class Body {
     }
     solids.forEach(build)
     this.#gates = gates.map(gate => ({ gate, collider: build(gate.solid) }))
-    this.feet.set(...feet)
-    this.#collider.setTranslation({ x: feet[0], y: feet[1] + FEET_TO_CENTRE, z: feet[2] })
-    this.#world.step()
+    this.#loose = loose.map(thing => this.#drop(thing))
+    this.moveTo(new Vector3(...feet))
   }
 
   get isGrounded(): boolean { return this.#controller.computedGrounded() }
 
+  #drop(loose: Loose) {
+    const { prop, kilograms } = loose
+    prop.updateWorldMatrix(true, true)
+    const inside = new Matrix4().copy(prop.matrixWorld).invert()
+    const points: number[] = []
+    let height = 0
+    prop.traverse(part => {
+      if (!(part instanceof Mesh)) return
+      const position = part.geometry.getAttribute('position')
+      const toProp = inside.clone().multiply(part.matrixWorld)
+      for (let i = 0; i < position.count; i++) {
+        const point = new Vector3().fromBufferAttribute(position, i).applyMatrix4(toProp)
+        height = Math.max(height, point.y)
+        points.push(...point.toArray())
+      }
+    })
+    const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(points))
+    if (!hull) throw new Error(`"${prop.name}" is too flat to knock over`)
+    const { position: { x, y, z }, quaternion } = prop
+    const body = this.#world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setRotation(quaternion).setAngularDamping(0.4))
+    return { loose, body, height, collider: this.#world.createCollider(hull.setMass(kilograms).setFriction(0.45).setRestitution(0.3), body) }
+  }
+
+  #tick(seconds: number, walking: Vector3) {
+    for (const { loose, body, collider, height } of this.#loose) this.#world.contactPair(this.#collider, collider, contact => {
+      const up = new Vector3(0, 1, 0).applyQuaternion(new Quaternion().copy(body.rotation()))
+      if (contact.numContacts() === 0 || up.y < 0.8 || walking.lengthSq() < 0.01) return
+      const top = new Vector3().copy(body.translation()).addScaledVector(up, height)
+      body.applyImpulseAtPoint(walking.clone().setY(0).multiplyScalar(loose.kilograms * TRIP * seconds / 0.05), top, true)
+    })
+    const before = this.#loose.map(({ body }) => new Vector3().copy(body.linvel()))
+    this.#world.timestep = seconds
+    this.#world.step()
+    this.#loose.forEach(({ loose, body }, i) => {
+      loose.prop.position.copy(body.translation())
+      loose.prop.quaternion.copy(body.rotation())
+      const knock = new Vector3().copy(body.linvel()).sub(before[i]!).add(new Vector3(0, 9.81 * seconds, 0)).length()
+      if (knock > QUIETEST_KNOCK) loose.onKnock(knock)
+    })
+  }
+
   /** Applies its own gravity and ignores `velocity.y`. Leaps only from the ground. */
   walk(velocity: Vector3, seconds: number, leap?: Leap) {
+    if (seconds === 0) return
     for (const { gate, collider } of this.#gates) collider.setEnabled(!gate.isOpen)
     this.#falling = this.isGrounded ? leap?.speed ?? -1 : this.#falling + (this.#gravity) * seconds
     if (this.isGrounded) this.#gravity = leap?.gravity ?? GRAVITY
     const climb = this.isGrounded && !leap ? this.#slopeAlong(velocity) : 0
     this.#controller.computeColliderMovement(this.#collider, {
       x: velocity.x * seconds, y: (climb === 0 ? this.#falling : climb) * seconds, z: velocity.z * seconds,
-    })
+    }, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC)
     const step = this.#controller.computedMovement()
     this.feet.add(step)
-    this.#collider.setTranslation({ x: this.feet.x, y: this.feet.y + FEET_TO_CENTRE, z: this.feet.z })
-    this.#world.step()
+    this.#self.setNextKinematicTranslation({ x: this.feet.x, y: this.feet.y + FEET_TO_CENTRE, z: this.feet.z })
+    this.#tick(seconds, velocity)
   }
 
   /** How fast the ground rises or falls along the way someone is walking. Without this, walking uphill is a crawl. */
   #slopeAlong(velocity: Vector3): number {
     const { x, y, z } = this.#collider.translation()
     const down = new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 })
-    const ground = this.#world.castRayAndGetNormal(down, FEET_TO_CENTRE + 0.5, true, undefined, undefined, this.#collider)
+    const ground = this.#world.castRayAndGetNormal(down, FEET_TO_CENTRE + 0.5, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, this.#collider)
     if (!ground || ground.normal.y < 0.5) return 0
     return -(ground.normal.x * velocity.x + ground.normal.z * velocity.z) / ground.normal.y
   }
 
   moveTo(feet: Vector3) {
     this.feet.copy(feet)
-    this.#collider.setTranslation({ x: feet.x, y: feet.y + FEET_TO_CENTRE, z: feet.z })
+    this.#self.setTranslation({ x: feet.x, y: feet.y + FEET_TO_CENTRE, z: feet.z }, true)
+    this.#world.timestep = 1e-4
     this.#world.step()
   }
 

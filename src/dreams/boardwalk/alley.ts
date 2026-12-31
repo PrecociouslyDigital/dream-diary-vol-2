@@ -29,10 +29,10 @@ const ENDS = { left: 0, right: 9 }
 const RAILED_OFF = BUILDING.left + (ENDS.right + 1) * BAY + 0.3
 
 type ShopSpot = { storey: number; bay: number }
-/** The same shop is behind every one of these doors. There is one at each dead end, so nobody ever has to turn back. */
+/** The same shop is behind every one of these doors. */
 const SHOPS: readonly ShopSpot[] = [
   { storey: 3, bay: 3 },
-  ...Array.from({ length: BUILDING.storeys - 1 }, (_, i) => i + 1).flatMap(storey => [{ storey, bay: ENDS.left }, { storey, bay: ENDS.right }]),
+  ...Array.from({ length: BUILDING.storeys - 2 }, (_, i) => i + 2).flatMap(storey => [{ storey, bay: ENDS.left }, { storey, bay: ENDS.right }]),
 ]
 export const SHOP_DOORS: readonly Metres[] = SHOPS.map(({ storey, bay }) => [BUILDING.left + (bay + 0.5) * BAY, storey * STOREY, 0])
 
@@ -52,7 +52,7 @@ const span = (a: number, b: number): Span => [Math.min(a, b), Math.max(a, b)]
  * `inset` is how far the flight is from the end of the balcony. Flights that rise `out` climb towards that end.
  */
 const STAIRS = [
-  { end: 'right', inset: 1.3, rises: 'out' }, { end: 'left', inset: 0.3, rises: 'out' },
+  { end: 'right', inset: 1.3, rises: 'out' }, { end: 'left', inset: 0.3, rises: 'in' },
   { end: 'right', inset: 3.6, rises: 'in' }, { end: 'left', inset: 2.7, rises: 'out' },
   { end: 'right', inset: 0.2, rises: 'out' }, { end: 'left', inset: 0.9, rises: 'in' },
   { end: 'right', inset: 2.4, rises: 'out' }, { end: 'left', inset: 3.3, rises: 'in' },

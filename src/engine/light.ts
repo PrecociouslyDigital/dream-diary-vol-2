@@ -1,4 +1,4 @@
-import { CubeCamera, DirectionalLight, HalfFloatType, PMREMGenerator, WebGLCubeRenderTarget, type LightShadow, type Object3D, type Scene } from 'three'
+import { CubeCamera, DirectionalLight, HalfFloatType, Mesh, MeshPhongMaterial, MeshStandardMaterial, PMREMGenerator, ShaderChunk, WebGLCubeRenderTarget, type LightShadow, type Material, type Object3D, type Scene } from 'three'
 import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js'
 import type { Metres } from './dream.ts'
 import type { Stage } from './stage.ts'
@@ -34,6 +34,54 @@ export const bakeLight = async ({ renderer }: Stage, scene: Scene, { details, st
     await rest()
   }
   for (const shadow of shadows) shadow.autoUpdate = true
+}
+
+/** The sun is out beyond `outer` metres from a spot, and has faded to nothing by `inner`. */
+type Shade = { x: number; z: number; inner: number; outer: number }
+
+const swap = (text: string, from: RegExp, to: string) => {
+  if (!from.test(text)) throw new Error(`three.js has changed its lights: ${from}`)
+  return text.replace(from, to)
+}
+
+/**
+ * Fades the sun and the baked light from place to place. Plain three.js leaves a hard edge between two bakes.
+ * Here a later bake fades in over `metres` from its edges, on top of the ones before it.
+ */
+export const blendLight = (scene: Scene, metres: number, { x, z, inner, outer }: Shade) => {
+  const number = (n: number) => n.toFixed(3)
+  const sunny = swap(ShaderChunk.lights_fragment_begin, /getDirectionalLightInfo\( directionalLight, directLight \);/, `$&
+		directLight.color *= smoothstep( ${number(inner)}, ${number(outer)}, distance( litSpot.xz, vec2( ${number(x)}, ${number(z)} ) ) );`)
+  const blended = swap(sunny, /int probeGrid = - 1;[\s\S]*?#pragma unroll_loop_end[\s\S]*?#pragma unroll_loop_end/, `
+		vec3 bakedLight = vec3( 0.0 );
+		float isBaked = 0.0;
+		#pragma unroll_loop_start
+		for ( int i = 0; i < NUM_LIGHT_PROBE_GRIDS; i ++ ) {
+			if ( isInsideLightProbeGrid( probeWorldPos, probeWorldNormal, probesMin[ i ], probesMax[ i ], probesResolution[ i ] ) ) {
+				vec2 inset = min( probeWorldPos.xz - probesMin[ i ].xz, probesMax[ i ].xz - probeWorldPos.xz );
+				float cover = max( 1.0 - isBaked, smoothstep( 0.0, ${number(metres)}, min( inset.x, inset.y ) ) );
+				bakedLight = mix( bakedLight, getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], probeWorldPos, probeWorldNormal ), cover );
+				isBaked = 1.0;
+			}
+		}
+		#pragma unroll_loop_end
+		irradiance += bakedLight;`)
+  const lights = `vec3 litSpot = ( ( vec4( - vViewPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;\n${blended}`
+  const done = new Set<Material>()
+  scene.traverse(part => {
+    if (!(part instanceof Mesh)) return
+    for (const material of [part.material].flat() as Material[]) {
+      if (done.has(material) || !(material instanceof MeshStandardMaterial || material instanceof MeshPhongMaterial)) continue
+      done.add(material)
+      const [before, key] = [material.onBeforeCompile, `${material.customProgramCacheKey()} blended`]
+      material.onBeforeCompile = (shader, renderer) => {
+        before.call(material, shader, renderer)
+        shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', lights)
+      }
+      material.customProgramCacheKey = () => key
+      material.needsUpdate = true
+    }
+  })
 }
 
 /** Lets shiny things reflect the scene, as seen from one spot. */

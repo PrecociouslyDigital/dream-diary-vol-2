@@ -1,4 +1,4 @@
-import { AnimationMixer, Group, MathUtils, Quaternion, Vector3, type Object3D } from 'three'
+import { AnimationMixer, Group, MathUtils, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
 import { match } from 'ts-pattern'
 import { actor } from '../../engine/assets.ts'
 import type { Player } from '../../engine/player.ts'
@@ -7,7 +7,7 @@ type Doing =
   | { kind: 'minding the shop' }
   | { kind: 'standing behind you'; for: number }
   | { kind: 'coming round' }
-  | { kind: 'turning the pan' }
+  | { kind: 'holding up the pan' }
 
 const NEAR_PAN = 1.45
 const PACE = 0.9
@@ -29,6 +29,23 @@ const aim = (bone: Object3D, next: Object3D, target: Vector3, amount: number) =>
   const wanted = swing.multiply(bone.getWorldQuaternion(new Quaternion()))
   const local = bone.parent!.getWorldQuaternion(new Quaternion()).invert().multiply(wanted)
   bone.quaternion.slerp(local, amount)
+}
+
+type Sole = { skin: SkinnedMesh; vertex: number }
+const spot = new Vector3()
+/** The points of a model that move with the bones of one foot. */
+const solesOf = (body: Object3D, bones: RegExp): Sole[] => {
+  const found: Sole[] = []
+  body.traverse(skin => {
+    if (!(skin instanceof SkinnedMesh)) return
+    const [joints, weights] = [skin.geometry.getAttribute('skinIndex'), skin.geometry.getAttribute('skinWeight')]
+    const isFoot = skin.skeleton.bones.map(bone => bones.test(bone.name))
+    for (let vertex = 0; vertex < joints.count; vertex++) {
+      const weight = [0, 1, 2, 3].reduce((sum, n) => sum + (isFoot[joints.getComponent(vertex, n)] ? weights.getComponent(vertex, n) : 0), 0)
+      if (weight > 0.5) found.push({ skin, vertex })
+    }
+  })
+  return found
 }
 
 export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vector3; grip: () => Vector3 }) => {
@@ -67,8 +84,26 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
     aim(lower, hand, target, amount)
   }
   const face = (target: Vector3) => { woman.rotation.y = Math.atan2(target.x - woman.position.x, target.z - woman.position.z) }
+  // Bones don't say how thick a shoe is, so this measures the shoes themselves.
+  const soles = (['Left', 'Right'] as const).map(side => solesOf(body, new RegExp(`${side}(Foot|Toe)`)))
+  const lowest = (sole: Sole[]) => Math.min(...sole.map(({ skin, vertex }) => woman.worldToLocal(skin.localToWorld(skin.getVertexPosition(vertex, spot))).y))
+  /** Puts the lower shoe on the floor. */
+  const plant = () => {
+    body.position.y = 0
+    woman.updateWorldMatrix(true, true)
+    body.position.y = -Math.min(...soles.map(lowest))
+  }
+  /** The moment in her stride when both shoes are closest to flat on the floor. */
+  const standing = Array.from({ length: 48 }, (_, i) => i / 48 * walk.duration).map(time => {
+    mixer.setTime(time)
+    woman.updateWorldMatrix(true, true)
+    const [left, right] = soles.map(lowest)
+    return { time, uneven: Math.abs(left! - right!) }
+  }).reduce((best, next) => next.uneven < best.uneven ? next : best).time
+
   const stand = () => {
-    mixer.setTime(0)
+    mixer.setTime(standing)
+    plant()
     for (const arm of arms) reach(arm, placeOf(arm.upper).add(new Vector3(0.001, -9, 0)), 0.9)
   }
 
@@ -85,21 +120,25 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
 
   let doing: Doing = { kind: 'minding the shop' }
   let [tilt, size, reached] = [0, 1, 0]
+  const grow = (seconds: number) => {
+    size += (GROWN - size) * (1 - Math.exp(-2.4 * seconds))
+    woman.scale.setScalar(size)
+  }
   return {
     body: woman,
+    get isWithYou() { return doing.kind !== 'minding the shop' },
+    /** Puts her back behind the counter, four feet tall. */
+    goHome() {
+      doing = { kind: 'minding the shop' }
+      ;[tilt, size, reached] = [0, 1, 0]
+      woman.position.copy(spots.counter)
+      woman.scale.setScalar(size)
+    },
     /** How far she has turned the pan, from 0 to 1. */
     update(seconds: number, player: Player): number {
       const ahead = flat(player.looking).normalize()
       const toPan = flat(spots.pan.clone().sub(player.feet))
       const isLooking = toPan.length() < NEAR_PAN && toPan.normalize().dot(ahead) > 0.6
-      const isSeen = flat(woman.position.clone().sub(player.feet)).normalize().dot(ahead) > 0.3
-      const goHome = (): Doing => {
-        woman.position.copy(spots.counter)
-        size = 1
-        tilt = 0
-        woman.scale.setScalar(size)
-        return { kind: 'minding the shop' }
-      }
 
       doing = match(doing)
         .returnType<Doing>()
@@ -119,28 +158,25 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
         })
         .with({ kind: 'coming round' }, now => {
           const way = flat(spots.beside.clone().sub(woman.position))
-          if (way.length() < 0.05) return { kind: 'turning the pan' }
+          if (way.length() < 0.05) return { kind: 'holding up the pan' }
           face(spots.beside)
-          size += (GROWN - size) * (1 - Math.exp(-2.4 * seconds))
-          woman.scale.setScalar(size)
+          grow(seconds)
           woman.position.addScaledVector(way.clone().normalize(), Math.min(way.length(), PACE * seconds))
           mixer.update(seconds)
+          plant()
           return now
         })
-        .with({ kind: 'turning the pan' }, now => {
-          size += (GROWN - size) * (1 - Math.exp(-2.4 * seconds))
-          woman.scale.setScalar(size)
+        .with({ kind: 'holding up the pan' }, now => {
+          grow(seconds)
           stand()
           face(player.feet)
-          // She takes hold before she turns it, and turns it back before she lets go.
-          const isHolding = reached === 1
-          if (isHolding) tilt += ((isLooking ? 1 : 0) - tilt) * (1 - Math.exp(-1.3 * seconds))
-          if (isLooking || tilt < 0.02) reached = MathUtils.clamp(reached + (isLooking ? seconds : -seconds) / SECONDS_TO_REACH, 0, 1)
+          if (reached === 1) tilt += (1 - tilt) * (1 - Math.exp(-1.3 * seconds))
+          reached = Math.min(1, reached + seconds / SECONDS_TO_REACH)
           reachOver(arms[0]!, MathUtils.smootherstep(reached, 0, 1))
-          return isLooking || reached > 0 || isSeen ? now : goHome()
+          return now
         })
         .exhaustive()
-      return doing.kind === 'turning the pan' ? tilt : 0
+      return tilt
     },
   }
 }

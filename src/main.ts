@@ -1,12 +1,16 @@
 import { match } from 'ts-pattern'
-import { manifest, type SoundId } from '../assets.manifest.ts'
-import type { DreamScene, Shot, World } from './engine/dream.ts'
+import { namesUsedBy } from './engine/assets.ts'
+import type { Dream, DreamScene, Shot, Visit, World } from './engine/dream.ts'
 import { startPhysics } from './engine/physics.ts'
 import { Player, watchKeys } from './engine/player.ts'
-import { allowSound, loadSounds } from './engine/sound.ts'
+import { leave, nextDream, readProgress } from './engine/progress.ts'
+import { load, save } from './engine/saved.ts'
+import { allowSound, loadSounds, pauseSound } from './engine/sound.ts'
 import { Stage } from './engine/stage.ts'
+import { hush, tickSubtitles } from './engine/subtitles.ts'
 import { frameSeconds } from './engine/time.ts'
-import { dream } from './dreams/boardwalk/index.ts'
+import { creditDream, isPaused, pause, showOverlay, unpause } from './menu/menu.tsx'
+import { dreams } from './dreams/index.ts'
 
 const STEP = 1 / 60
 
@@ -15,19 +19,19 @@ const query = new URLSearchParams(location.search)
 const stage = new Stage(canvas)
 const keys = watchKeys()
 
-const enter = (world: World, shot: Shot): Player => {
-  world.arrive?.()
+const enter = (world: World, shot: Shot): { player: Player; visit: Visit } => {
+  const visit = world.begin()
   stage.show(world)
   const player = new Player(stage.camera, canvas, world, shot, keys)
-  world.update(0, player)
-  return player
+  visit.update(0, player)
+  return { player, visit }
 }
 
 const takePicture = async (name: string, scene: DreamScene, { shot, picturedAt }: { shot: Shot; picturedAt: number }) => {
   const world = await scene.load(stage)
-  const player = enter(world, shot)
+  const { player, visit } = enter(world, shot)
   stage.renderer.shadowMap.needsUpdate = true
-  for (let t = 0; t < picturedAt; t += STEP) world.update(STEP, player)
+  for (let t = 0; t < picturedAt; t += STEP) visit.update(STEP, player)
   stage.render(STEP)
   stage.render(STEP)
   canvas.classList.add('awake')
@@ -35,22 +39,57 @@ const takePicture = async (name: string, scene: DreamScene, { shot, picturedAt }
 }
 
 const wait = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds))
-// In full screen, some browsers let a game keep shortcuts like Ctrl+W.
+// In full screen, some browsers let a game keep shortcuts like Ctrl+W, and Esc can then pause without leaving full screen.
 type Keyboard = { lock?(codes: string[]): Promise<void> }
 addEventListener('fullscreenchange', () => {
-  if (document.fullscreenElement) void (navigator as { keyboard?: Keyboard }).keyboard?.lock?.(['KeyW', 'ControlLeft'])
+  if (document.fullscreenElement) void (navigator as { keyboard?: Keyboard }).keyboard?.lock?.(['KeyW', 'ControlLeft', 'Escape'])
 })
 
-const live = (world: World, player: Player, isPaused: () => boolean) => new Promise<void>(leave => {
+let isNudging = false
+
+/** Tries for a while, because browsers refuse for a moment after someone presses Esc. */
+const holdMouse = async () => {
+  for (let tries = 0; tries < 8 && document.pointerLockElement !== canvas; tries++) {
+    try { await canvas.requestPointerLock() } catch { /* It may work on the next try. */ }
+    await wait(200)
+  }
+}
+const resume = async () => {
+  await holdMouse()
+  allowSound()
+  unpause()
+}
+const stopPlaying = () => {
+  if (isNudging) return
+  pause()
+  pauseSound()
+}
+const pauseWhenLeftAlone = () => {
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) stopPlaying() })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlaying() })
+  addEventListener('keydown', e => { if (e.code === 'Escape') document.exitPointerLock() })
+  addEventListener('blur', () => { document.exitPointerLock(); stopPlaying() })
+}
+
+type Ending = 'left' | 'skipped'
+let wantsToSkip = false
+
+const live = (visit: Visit, player: Player) => new Promise<Ending>(end => {
   let last: number | undefined
   const frame = (now: number) => {
     const seconds = frameSeconds(last ?? now, now)
     last = now
+    if (wantsToSkip) {
+      wantsToSkip = false
+      return end('skipped')
+    }
+    if (isPaused()) return void requestAnimationFrame(frame)
     player.update(seconds)
-    const moment = isPaused() ? 'staying' : world.update(seconds, player)
+    const moment = isNudging ? 'staying' : visit.update(seconds, player)
+    tickSubtitles(seconds)
     stage.render(seconds)
     if (import.meta.env.DEV) document.documentElement.dataset['feet'] = player.feet.toArray().map(n => n.toFixed(2)).join()
-    match(moment).with('staying', () => { requestAnimationFrame(frame) }).with('leaving', () => leave()).exhaustive()
+    match(moment).with('staying', () => { requestAnimationFrame(frame) }).with('leaving', () => end('left')).exhaustive()
   }
   frame(performance.now())
 })
@@ -60,11 +99,12 @@ const listenForNudging = (world: World, signal: AbortSignal) => {
   if (import.meta.env.DEV) addEventListener('keydown', async e => {
     if (e.code !== 'Tab') return
     e.preventDefault()
+    isNudging = !isNudging
     document.exitPointerLock()
     const { nudge } = await import('./engine/nudge.ts')
-    if (stop) { stop(); stop = undefined } else stop = nudge(stage, world.scene)
+    stop?.()
+    stop = isNudging ? nudge(stage, world.scene) : undefined
   }, { signal })
-  return () => stop !== undefined
 }
 
 const coverWithStill = () => {
@@ -79,73 +119,105 @@ const coverWithStill = () => {
   return still
 }
 
-/**
- * Loads and draws every scene up front, so that changing scenes is instant.
- * Scenes load last to first, because the alley borrows the shop's room.
- */
-const prepare = async (scenes: readonly DreamScene[], first: Shot): Promise<World[]> => {
-  const [opening, ...later] = scenes
-  const opened = await opening!.load(stage)
-  const seeFrom = (world: World, shot: Shot) => enter(world, shot).dispose()
-  seeFrom(opened, first)
+type Ready = { worlds: World[]; uses: ReadonlySet<string> }
+const seeFrom = (world: World, shot: Shot) => enter(world, shot).player.dispose()
+
+/** A dream's scenes load last to first, because the alley borrows the shop's room. */
+const prepare = async ({ scenes, sounds }: Dream, first?: { world: World }): Promise<Ready> => {
+  const worlds: World[] = []
+  const uses = await namesUsedBy(async () => {
+    for (const [i, scene] of [...scenes.entries()].toReversed()) {
+      const world = i === 0 && first ? first.world : await scene.load(stage)
+      seeFrom(world, scene.shot)
+      stage.warm(world)
+      worlds.unshift(world)
+      await wait(0)
+    }
+    await loadSounds(sounds)
+  })
+  return { worlds, uses: new Set([...uses, ...sounds]) }
+}
+
+/** Loads and draws every dream up front behind a still of the first one, so that nothing has to load while someone is playing. */
+const prepareAll = async (opening: Dream, shot: Shot): Promise<Map<Dream, Ready>> => {
+  let world: World | undefined
+  const openingUses = await namesUsedBy(async () => { world = await opening.scenes[0].load(stage) })
+  seeFrom(world!, shot)
   stage.renderer.shadowMap.needsUpdate = true
   stage.render(STEP)
   const still = coverWithStill()
 
-  const worlds: World[] = []
-  for (const scene of later.toReversed()) {
-    const world = await scene.load(stage)
-    seeFrom(world, scene.shot)
-    stage.warm(world)
-    worlds.unshift(world)
-    await wait(0)
-  }
-  await loadSounds(Object.keys(manifest.sounds) as SoundId[])
-  seeFrom(opened, first)
-  stage.warm(opened)
+  const ready = new Map<Dream, Ready>()
+  for (const dream of dreams) if (dream !== opening) ready.set(dream, await prepare(dream))
+  const { worlds, uses } = await prepare(opening, { world: world! })
+  ready.set(opening, { worlds, uses: new Set([...openingUses, ...uses]) })
+
+  seeFrom(world!, shot)
+  stage.renderer.shadowMap.needsUpdate = true
+  stage.render(STEP)
   canvas.classList.add('awake')
   still.classList.add('ready')
   still.addEventListener('transitionend', e => { if (e.propertyName === 'opacity') still.remove() })
-  return [opened, ...worlds]
+  return ready
 }
 
-const play = async () => {
-  const firstClick = new Promise<void>(resolve => document.addEventListener('click', () => resolve(), { once: true }))
-  let isNudging = () => false
-  document.addEventListener('click', () => { if (!isNudging()) void canvas.requestPointerLock() })
-
-  const scenes = dream.scenes.slice(Math.max(0, dream.scenes.findIndex(s => s.name === query.get('start'))))
-  // `at=x,y,z,yaw` starts you somewhere else in the first scene, to try one spot without walking there.
-  const [x, y, z, yaw = 0] = query.get('at')?.split(',').map(Number) ?? []
-  const opening = scenes[0]!.shot
-  let shot: Shot = x !== undefined && y !== undefined && z !== undefined ? { feet: [x, y, z], yaw, pitch: 0, fov: opening.fov } : opening
-  const worlds = await prepare(scenes, shot)
-  document.documentElement.dataset['scene'] = scenes[0]!.name
-  await firstClick
-  allowSound()
-
-  for (const [i, world] of worlds.entries()) {
-    const player = enter(world, shot)
+/** Plays one dream from start to end, or until the player skips it. */
+const dreamThrough = async ({ scenes }: Dream, { worlds, uses }: Ready, from: { scene: number; shot: Shot }) => {
+  creditDream(uses)
+  let { shot } = from
+  for (const [i, world] of [...worlds.entries()].slice(from.scene)) {
+    const { player, visit } = enter(world, shot)
+    stage.renderer.shadowMap.needsUpdate = true
     document.documentElement.dataset['scene'] = scenes[i]!.name
     const listeners = new AbortController()
-    isNudging = listenForNudging(world, listeners.signal)
-    const stopSound = world.startSound?.()
-    await live(world, player, isNudging)
-    shot = world.handOver?.(player) ?? scenes[i + 1]?.shot ?? shot
+    listenForNudging(world, listeners.signal)
+    const stopSound = visit.startSound?.()
+    const ending = await live(visit, player)
+    shot = visit.handOver?.(player) ?? scenes[i + 1]?.shot ?? shot
     listeners.abort()
     stopSound?.()
     player.dispose()
+    if (ending === 'skipped') break
   }
-  await wakeUp()
+  hush()
 }
 
-const wakeUp = async () => {
-  document.exitPointerLock()
-  document.body.style.background = 'white'
-  canvas.style.transition = 'opacity 4s'
-  canvas.classList.remove('awake')
-  await wait(6000)
-  location.reload()
+const play = async () => {
+  const names = dreams.map(d => d.name) as [string, ...string[]]
+  const called = (name: string) => dreams.find(d => d.name === name)!
+  let progress = readProgress(load('progress'))
+
+  // `start=shop` begins at one scene, and `at=x,y,z,yaw` somewhere else in it, to try one spot without walking there.
+  const wanted = dreams.find(d => d.scenes.some(s => s.name === query.get('start')))
+  let dream = wanted ?? called(nextDream(names, progress))
+  const scene = Math.max(0, dream.scenes.findIndex(s => s.name === query.get('start')))
+  const opening = dream.scenes[scene]!.shot
+  const [x, y, z, yaw = 0] = query.get('at')?.split(',').map(Number) ?? []
+  let from = { scene, shot: x !== undefined && y !== undefined && z !== undefined ? { feet: [x, y, z] as const, yaw, pitch: 0, fov: opening.fov } : opening }
+
+  const firstClick = new Promise<void>(resolve => document.addEventListener('click', () => resolve(), { once: true }))
+  const ready = await prepareAll(dream, scene === 0 ? from.shot : dream.scenes[0].shot)
+  document.documentElement.dataset['scene'] = dream.scenes[scene]!.name
+  await firstClick
+  allowSound()
+  void holdMouse()
+  pauseWhenLeftAlone()
+  canvas.addEventListener('click', () => { if (!isNudging) void canvas.requestPointerLock() })
+  showOverlay({
+    resume: () => void resume(),
+    skip() {
+      wantsToSkip = true
+      void resume()
+    },
+  })
+
+  for (;;) {
+    await dreamThrough(dream, ready.get(dream)!, from)
+    progress = leave(names, progress, dream.name)
+    save('progress', progress)
+    dream = called(nextDream(names, progress))
+    from = { scene: 0, shot: dream.scenes[0].shot }
+  }
 }
 
 await startPhysics()
@@ -153,7 +225,7 @@ const picture = query.get('picture')
 // `scene-closeUp@3.5` takes the picture three and a half seconds in.
 const [view, moment] = picture?.split('@') ?? []
 const [sceneName, closeUp] = view?.split('-') ?? []
-const pictured = dream.scenes.find(s => s.name === sceneName)
+const pictured = dreams.flatMap(d => d.scenes).find(s => s.name === sceneName)
 if (import.meta.env.DEV && query.has('gallery')) await (await import('./engine/gallery.ts')).gallery(stage)
 else if (picture && pictured) {
   const { shot, picturedAt } = closeUp ? pictured.closeUps![closeUp]! : pictured

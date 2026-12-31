@@ -3,11 +3,12 @@ import {
   MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, Scene, SphereGeometry, TorusGeometry, Vector3, type Material, type Object3D,
 } from 'three'
 import { match } from 'ts-pattern'
-import { material, model, sky } from '../../engine/assets.ts'
+import { manifest } from '../../../assets.manifest.ts'
+import { material, model, sky, use } from '../../engine/assets.ts'
 import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { Batch, block, dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
-import { bakeLight } from '../../engine/light.ts'
-import { cityMurmur, footstep } from '../../engine/sound.ts'
+import { bakeLight, blendLight } from '../../engine/light.ts'
+import { cityNoise, footstep, hum } from '../../engine/sound.ts'
 import { alleysAway, balconies, BALCONY, BUILDING, facade, flights, isInShop, LANE, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planSolids, PLINTH, RIGHT, ROUNDABOUT, SHOP_DOORS, TOP, TURN, WHITEOUT } from './alley.ts'
 import { DRAWN_ONCE } from '../../engine/stage.ts'
 import { buildShutDoor, theShop } from './shop.ts'
@@ -211,6 +212,10 @@ const buildFront = (batch: Batch, detail: Batch, m: Materials, paint: ReturnType
     })
     .with({ kind: 'dream shop' }, () => {
       wall({ middle: 0, width: 0.95, bottom: 0, top: 2.1 })
+      // The baked light doesn't reach inside the doorway, so its lining is painted as if lit by the shop.
+      const lining = paint(new Color('#8d8a7c').multiplyScalar(0.32))
+      for (const side of [-1, 1]) batch.add(lining, block(0.012, 2.1, WALL), { at: [x + side * 0.469, y + 1.05, -WALL / 2] })
+      batch.add(lining, block(0.95, 0.012, WALL), { at: [x, y + 2.094, -WALL / 2] })
       batch.add(paint(LIGHT.white.clone().multiplyScalar(7)), block(0.9, 0.05, 0.08), { at: [x, y + 2.3, 0.1] })
       detail.add(m.bronze, block(1, 0.05, 0.16), { at: [x, y + 2.35, 0.06] })
     })
@@ -307,11 +312,14 @@ const buildBlankWall = (batch: Batch, detail: Batch, m: Materials, { from, to, z
     const at: Metres = turn === 180 ? [along, up, z - out] : [z - out, up, along]
     into.add(material, block(w, h, d), { at, turn: [0, turn, 0] })
   }
+  const JOINT = 0.012
+  for (let row = 0; row * slab.height < height; row++) put(m.joint, to - from, JOINT, JOINT, (from + to) / 2, row * slab.height, 0, detail)
   for (let row = 0; row * slab.height < height; row++) for (let left = from - (row % 2) * slab.width / 2; left < to; left += slab.width) {
     const [low, high] = [Math.max(left, from), Math.min(left + slab.width, to)]
-    if (high - low > 0.01) put(random.pick([stones[0]!, stones[1]!, stones[2]!]), high - low - 0.008, slab.height - 0.008, 0.4, (low + high) / 2, (row + 0.5) * slab.height, -0.2, batch)
+    if (high - low < 0.01) continue
+    put(random.pick([stones[0]!, stones[1]!, stones[2]!]), high - low, slab.height, 0.4, (low + high) / 2, (row + 0.5) * slab.height, -0.2, batch)
+    put(m.joint, JOINT, slab.height, JOINT, low, (row + 0.5) * slab.height, 0, detail)
   }
-  put(m.joint, to - from, height, 0.02, (from + to) / 2, height / 2, -0.03, detail)
   put(stones[0]!, to - from, 0.3, 0.5, (from + to) / 2, height + 0.4, -0.2, batch)
 }
 
@@ -376,23 +384,35 @@ const buildHaze = () => {
   return haze
 }
 
-/** One alley's slice of a ring around the middle of the roundabout. */
-const ringSlice = (inner: number, outer: number, height: number) => {
+/**
+ * One alley's slice of a ring around the middle of the roundabout.
+ * A whole number of texture `tile`s goes round each slice, so that neighbouring slices join up.
+ */
+const ringSlice = (inner: number, outer: number, height: number, tile = 1) => {
   const half = TURN * Math.PI / 360
-  const ring = new RingGeometry(inner, outer, 18, 1, -half, half * 2)
+  const ring = new RingGeometry(inner, outer, 36, 6, -half, half * 2)
+  const across = Math.max(1, Math.round(half * (inner + outer) / tile)) * tile
   const [position, uv] = [ring.getAttribute('position'), ring.getAttribute('uv')]
-  for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i), position.getY(i))
+  for (let i = 0; i < position.count; i++) {
+    const [x, y] = [position.getX(i), position.getY(i)]
+    uv.setXY(i, i % 37 / 36 * across, Math.hypot(x, y))
+  }
   return ring.rotateX(-Math.PI / 2).translate(ROUNDABOUT.x, height, ROUNDABOUT.z)
 }
-const KERB = 0.13
+const KERB = 0.06
+/** Radii of the rings of brick. Thin bands of stone divide them. */
+const PAVED = { middle: [0, 2.4, 4, 6, ROUNDABOUT.plaza], outside: [ROUNDABOUT.road, 22, ROUNDABOUT.front + 0.4, ROUNDABOUT.front * 1.3] } as const
+const BAND = 0.16
 
 /** The part of the roundabout that belongs to this alley. The other alleys draw the rest. */
 const buildRoundabout = async (batch: Batch, m: Materials): Promise<Object3D[]> => {
-  const { x, z, plaza, road, front } = ROUNDABOUT
+  const { x, z, plaza, road } = ROUNDABOUT
   const here: Placement = { at: [0, 0, 0] }
-  batch.add(m.paving, ringSlice(0, plaza, KERB), here)
-  batch.add(m.asphalt, ringSlice(plaza, road, 0), here)
-  batch.add(m.paving, ringSlice(road, front * 1.3, KERB), here)
+  batch.add(m.asphalt, ringSlice(plaza, road, 0, manifest.materials.asphalt.metres), here)
+  for (const rings of [PAVED.middle, PAVED.outside]) rings.slice(1).forEach((outer, i) => {
+    batch.add(m.paving, ringSlice(rings[i]!, outer, KERB, manifest.materials.paving.metres), here)
+    if (i > 0) batch.add(m.kerb, ringSlice(rings[i]! - BAND / 2, rings[i]! + BAND / 2, KERB + 0.004), here)
+  })
   const [white, yellow] = [new MeshStandardMaterial({ color: '#cfcfc8', roughness: 0.8 }), new MeshStandardMaterial({ color: '#c9a227', roughness: 0.8 })]
   for (const [radius, out] of [[plaza, 1], [road, -1]] as const) {
     batch.add(m.kerb, ringSlice(radius - 0.12, radius + 0.12, KERB + 0.01), here)
@@ -416,7 +436,7 @@ const buildRoundabout = async (batch: Batch, m: Materials): Promise<Object3D[]> 
     return { at: [x + radius * Math.cos(radians), KERB, z - radius * Math.sin(radians)], turn: [0, degrees + turn, 0], scale }
   }
   return [
-    scatter(bollard, [-1, 0, 1].map((n): Placement => ({ at: [MOUTH + 0.8, 0.02, z + n * 2] })).concat([-34, -27, -20, 20, 27, 34].map(d => around(road + 0.7, d, 0)))),
+    scatter(bollard, [-1, 0, 1].map((n): Placement => ({ at: [MOUTH + 0.8, KERB, z + n * 2] })).concat([-34, -27, -20, 20, 27, 34].map(d => around(road + 0.7, d, 0)))),
     scatter(lamp, [around(road + 1.6, -15, 0), around(road + 1.6, 15, 180)]),
   ]
 }
@@ -450,6 +470,7 @@ const PLANTERS = [{ degrees: 160, out: 6.3, length: 2.4 }, { degrees: 338, out: 
 
 const plantGarden = async (): Promise<Group> => {
   const { Tree } = await import('@dgreenheck/ez-tree')
+  use('ezTree')
   const grow = (preset: string, seed: number) => {
     const tree = new Tree()
     tree.loadPreset(preset)
@@ -516,13 +537,15 @@ const buildOtherSides = (stone: Material): Group => {
 const SUNLIGHT = 3.8
 /** An even sky, for baking the light in the middle of the roundabout. */
 const OVERCAST = new Color(0.62, 0.6, 0.64)
-/** Each alley has its own sun, so the roundabout has none. It fades in as you walk into an alley. */
-const sunlightAt = (x: number) => SUNLIGHT * MathUtils.smoothstep(x, MOUTH, MOUTH + 4)
+/** Each alley has its own sun, so the middle of the roundabout has none. The light fades between the two across the road. */
+const SHADE = { x: ROUNDABOUT.x, z: ROUNDABOUT.z, inner: ROUNDABOUT.plaza, outer: ROUNDABOUT.front + 2 }
+/** The shop's tubes can be heard humming from this many metres away. */
+const HEARD = 8
+/** How far into the alley the roundabout's own light reaches. */
+const SPILL = 12
 
 /** The offset from the shop's floor plan to the alley, for each door. */
 const TO_SHOPS = SHOP_DOORS.map(([x, y]) => new Vector3(x - DOOR.x, y, -0.12))
-
-const STRIDE = 0.78
 
 export const street: DreamScene = {
   name: 'street',
@@ -530,6 +553,8 @@ export const street: DreamScene = {
   picturedAt: 0,
   closeUps: {
     behind: { shot: { feet: [-11.6, 0, 5], yaw: 90, pitch: 4, fov: 78 }, picturedAt: 0 },
+    mouth: { shot: { feet: [-31, 0, 6.5], yaw: -80, pitch: 2, fov: 80 }, picturedAt: 0 },
+    seam: { shot: { feet: [-14, 0, 6.4], yaw: 60, pitch: -28, fov: 80 }, picturedAt: 0 },
     plaza: { shot: { feet: [-36, 0, 14.5], yaw: 38, pitch: 5, fov: 88 }, picturedAt: 4 },
     ministry: { shot: { feet: [-33, 0, 11], yaw: -108, pitch: 9, fov: 82 }, picturedAt: 1 },
     top: { shot: { feet: [-4, 8 * STOREY, 1], yaw: 150, pitch: -4, fov: 86 }, picturedAt: 0 },
@@ -537,6 +562,7 @@ export const street: DreamScene = {
     fog: { shot: { feet: [27, 0, 4.5], yaw: -88, pitch: 4, fov: 78 }, picturedAt: 0 },
     along: { shot: { feet: [-9, 0, 5.4], yaw: -84, pitch: 8, fov: 72 }, picturedAt: 0 },
     door: { shot: { feet: [0.7, 3 * STOREY, 1.45], yaw: 14, pitch: -3, fov: 72 }, picturedAt: 0 },
+    enter: { shot: { feet: [0, 3 * STOREY, 0.1], yaw: 19, pitch: -7, fov: 82 }, picturedAt: 1.5 },
   },
   async load(stage) {
     const scene = new Scene()
@@ -553,10 +579,13 @@ export const street: DreamScene = {
     buildCornice(batch, m, CENTRE, BAYS * BAY, TOP)
     batch.add(m.dark, block(BAYS * BAY + 8, TOP + 0.9, 0.3), { at: [CENTRE - 2, TOP / 2, -14] })
     batch.add(m.dark, block(BAYS * BAY + 8, 0.3, 14), { at: [CENTRE - 2, TOP + 0.6, -7.2] })
-    batch.add(m.asphalt, block(RIGHT - MOUTH, 0.2, OPPOSITE), { at: [(RIGHT + MOUTH) / 2, -0.1, OPPOSITE / 2] })
-    batch.add(m.concrete, block(RIGHT - MOUTH, 0.12, 1.6), { at: [(RIGHT + MOUTH) / 2, 0, 0.8] })
+    const floor = KERB + 0.012
+    batch.add(m.paving, block(RIGHT - MOUTH, 0.2, OPPOSITE + 0.4), { at: [(RIGHT + MOUTH) / 2, floor - 0.1, OPPOSITE / 2 + 0.2] })
+    batch.add(m.concrete, block(RIGHT - MOUTH, 0.12, 1.6), { at: [(RIGHT + MOUTH) / 2, floor - 0.02, 0.8] })
+    // A stone sill hides where the alley's straight brick meets the round brick outside.
+    batch.add(m.concrete, block(0.45, 0.12, OPPOSITE), { at: [MOUTH + 0.1, floor - 0.05, OPPOSITE / 2] })
     buildRoof(batch, m, CENTRE, BAYS * BAY, TOP)
-    buildBlankWall(batch, detail, m, { from: MOUTH, to: RIGHT, z: OPPOSITE, turn: 180, stones: m.sandstone })
+    buildBlankWall(batch, detail, m, { from: MOUTH + 0.4, to: RIGHT, z: OPPOSITE, turn: 180, stones: m.sandstone })
     buildBlankWall(batch, detail, m, { from: OPPOSITE, to: OPPOSITE + 16, z: MOUTH, turn: -90, stones: m.sunnySandstone })
     buildMinistry(batch, detail, m)
     buildBalconies(batch, detail, m)
@@ -578,11 +607,8 @@ export const street: DreamScene = {
       souvenirs.room.position.copy(TO_SHOPS[door]!)
       shutDoors.forEach((shut, i) => { shut.visible = i !== door })
     }
-    const arrive = () => {
-      openShopAt(here)
-      scene.add(souvenirs.room)
-    }
-    arrive()
+    scene.add(souvenirs.room)
+    openShopAt(0)
     const hang = ({ red, green, blue }: Awnings) => [scatter(dyed(awning, '#7a2a24'), red), scatter(dyed(awning, '#2f5240'), green), scatter(dyed(awning, '#2c3f5c'), blue)]
     const neighbour = ({ seed, bays, storeys, at, turn }: typeof CORNER) => {
       const [solid, fine] = [new Batch(), new Batch()]
@@ -611,11 +637,13 @@ export const street: DreamScene = {
     sun.shadow.radius = 3
     scene.add(batch.build(), corner.walls, ...details, sun, sun.target, buildHaze())
 
+    blendLight(scene, SPILL, SHADE)
     await bakeLight(stage, scene, { centre: [(MOUTH + RIGHT) / 2, 22, 4.2], size: [RIGHT - MOUTH, 46, 8.4], probes: [15, 9, 3], bounces: 1, details })
     sun.intensity = 0
     scene.background = OVERCAST
-    await bakeLight(stage, scene, { centre: [-39, 22, ROUNDABOUT.z], size: [42, 46, 46], probes: [5, 5, 5], bounces: 0, details, standIns: buildOtherSides(m.sunnySandstone[1]!) })
+    await bakeLight(stage, scene, { centre: [(MOUTH + SPILL - 60) / 2, 22, ROUNDABOUT.z], size: [MOUTH + SPILL + 60, 46, 46], probes: [6, 5, 5], bounces: 0, details, standIns: buildOtherSides(m.sunnySandstone[1]!) })
     scene.background = sunset
+    sun.intensity = SUNLIGHT
     scene.fog = new Fog(HAZE, 15, 58)
     scene.environment = sunset
     scene.environmentRotation.copy(scene.backgroundRotation)
@@ -623,35 +651,49 @@ export const street: DreamScene = {
 
     const whiteout = buildWhiteout()
     scene.add(whiteout.shell)
-    let stepped = 0
     return {
       scene,
-      arrive,
       solids: planSolids(),
       look: { film: 'video', exposure: 1.9, bloom: 0.25, grain: 0.07, vignette: 0.4, saturation: 0.08, contrast: 0.12, fringe: 0.0006 },
       repeats: { x: ROUNDABOUT.x, z: ROUNDABOUT.z, count: ROUNDABOUT.alleys },
-      startSound: cityMurmur,
-      handOver: ({ feet, pose }) => ({ ...pose, feet: feet.clone().sub(TO_SHOPS[here]!).setY(0).toArray() }),
-      update(seconds, player) {
-        const away = alleysAway(player.feet)
-        if (away !== 0) {
-          player.turnAbout(ROUNDABOUT.x, ROUNDABOUT.z, -away * TURN)
-          middle.rotation.y -= away * TURN * Math.PI / 180
-          scene.backgroundRotation.y -= away * TURN * Math.PI / 180
+      doorway: { room: souvenirs.room, at: () => new Vector3(...SHOP_DOORS[here]!) },
+      begin() {
+        scene.add(souvenirs.room)
+        souvenirs.reset()
+        openShopAt(0)
+        let stepped = 0
+        let noise: { city: ReturnType<typeof cityNoise>; tubes: ReturnType<typeof hum> } | undefined
+        return {
+          startSound() {
+            const [city, tubes] = [cityNoise(), hum()]
+            noise = { city, tubes }
+            return () => { city.stop(); tubes.stop(); noise = undefined }
+          },
+          handOver: ({ feet, pose }) => ({ ...pose, feet: feet.clone().sub(TO_SHOPS[here]!).setY(0).toArray() }),
+          update(seconds, player) {
+            const away = alleysAway(player.feet)
+            if (away !== 0) {
+              player.turnAbout(ROUNDABOUT.x, ROUNDABOUT.z, -away * TURN)
+              middle.rotation.y -= away * TURN * Math.PI / 180
+              for (const turned of [scene.backgroundRotation, scene.environmentRotation]) turned.y -= away * TURN * Math.PI / 180
+            }
+            if (player.feet.x > WHITEOUT.turnsBack) player.turnAbout(WHITEOUT.turnsBack, player.feet.z, 180)
+            whiteout.thicken(player.eye.position)
+            const { feet, steps } = player
+            if (steps !== stepped) {
+              stepped = steps
+              footstep(feet.y > 0.3 ? 'metal' : 'stone')
+            }
+            souvenirs.flicker(seconds)
+            const closest = nearestDoor(feet)
+            if (closest !== here) openShopAt(closest)
+            souvenirs.door.update(seconds, feet.clone().sub(TO_SHOPS[here]!))
+            const toDoor = feet.distanceTo(new Vector3(...SHOP_DOORS[here]!))
+            noise?.tubes.setNearness(MathUtils.smoothstep(HEARD - toDoor, 0, HEARD - 0.5))
+            noise?.city.update(seconds)
+            return isInShop(feet) ? 'leaving' : 'staying'
+          },
         }
-        if (player.feet.x > WHITEOUT.turnsBack) player.turnAbout(WHITEOUT.turnsBack, player.feet.z, 180)
-        whiteout.thicken(player.eye.position)
-        const { feet, metresWalked } = player
-        if (metresWalked - stepped > STRIDE || metresWalked < stepped) {
-          stepped = metresWalked
-          footstep(feet.y > 0.3 ? 'metal' : 'stone')
-        }
-        souvenirs.flicker(seconds)
-        const closest = nearestDoor(feet)
-        if (closest !== here) openShopAt(closest)
-        souvenirs.door.update(seconds, feet.clone().sub(TO_SHOPS[here]!))
-        sun.intensity = sunlightAt(feet.x)
-        return isInShop(feet) ? 'leaving' : 'staying'
       },
     }
   },

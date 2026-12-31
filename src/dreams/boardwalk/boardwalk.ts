@@ -176,7 +176,7 @@ const HOME: Metres = [0.4, FLOOR, 8]
 /** The fog's near and far distances. It closes in while you look around. */
 const FOG_RANGE = { clear: [80, 188], thick: [20, 62] } as const
 const EXPLORING = { atLeast: 26, atMost: 55, metres: 9 }
-const [METRES_PER_STEP, SECONDS_PER_HIT] = [1 / 0.6, 0.2]
+const SECONDS_PER_HIT = 0.2
 const MINECRAFT: Gait = { walk: 4.317, run: 5.612, runBy: 'double tap', creep: { speed: 1.295, eyes: 1.27 }, leap: { speed: 8.4, gravity: -28 }, bob: 'blocky' }
 
 export const boardwalk: DreamScene = {
@@ -199,10 +199,7 @@ export const boardwalk: DreamScene = {
     const outline = buildOutline()
     const hand = buildHand()
     const pig = pigman()
-    pig.body.visible = false
-    for (const door of doors) door.isOpen = false
     scene.add(blocks.build(), buildSky(), doorways.group, outline.lines, pig.body)
-    doorways.show()
 
     const use = (door: Door) => {
       door.isOpen = !door.isOpen
@@ -217,8 +214,6 @@ export const boardwalk: DreamScene = {
       return y === FLOOR && isFence({ x, z }) ? { from: [x + 0.375, y, z + 0.375], to: [x + 0.625, y + 1, z + 0.625] } : undefined
     }
 
-    let [time, stepped, sinceHit] = [0, 0, 1]
-    let hunt: Hunt = { kind: 'not here yet' }
     return {
       scene,
       held: hand.scene,
@@ -226,41 +221,50 @@ export const boardwalk: DreamScene = {
       gates: doors,
       gait: MINECRAFT,
       look: { film: 'none' },
-      update(seconds, player) {
-        time += seconds
-        const thickness = MathUtils.smoothstep(time, 8, EXPLORING.atLeast)
-        fog.near = MathUtils.lerp(FOG_RANGE.clear[0], FOG_RANGE.thick[0], thickness)
-        fog.far = MathUtils.lerp(FOG_RANGE.clear[1], FOG_RANGE.thick[1], thickness)
+      begin() {
+        let [time, stepped, sinceHit] = [0, 0, 1]
+        let hunt: Hunt = { kind: 'not here yet' }
+        pig.body.visible = false
+        for (const door of doors) door.isOpen = false
+        doorways.show()
+        return {
+          update(seconds, player) {
+            time += seconds
+            const thickness = MathUtils.smoothstep(time, 8, EXPLORING.atLeast)
+            fog.near = MathUtils.lerp(FOG_RANGE.clear[0], FOG_RANGE.thick[0], thickness)
+            fog.far = MathUtils.lerp(FOG_RANGE.clear[1], FOG_RANGE.thick[1], thickness)
 
-        const target = lookAtBlock(player.eye.position, player.looking, blockAt)
-        outline.show(target)
-        const aimedDoor = target && doorAt(...target.from.map(Math.floor) as [number, number, number])
-        for (const click of player.takeClicks()) {
-          hand.swing()
-          if (click === 'right' && aimedDoor) use(aimedDoor)
-        }
-        sinceHit += seconds
-        if (player.isPressing('left') && target) {
-          hand.swing()
-          if (sinceHit > SECONDS_PER_HIT) {
-            sinceHit = 0
-            play('blockHit', 0.22)
-          }
-        }
-        hand.update(seconds, player)
-        if (player.metresWalked - stepped > METRES_PER_STEP) {
-          stepped = player.metresWalked
-          if (!player.isCreeping) play('woodStep', 0.1)
-        }
+            const target = lookAtBlock(player.eye.position, player.looking, blockAt)
+            outline.show(target)
+            const aimedDoor = target && doorAt(...target.from.map(Math.floor) as [number, number, number])
+            for (const click of player.takeClicks()) {
+              hand.swing()
+              if (click === 'right' && aimedDoor) use(aimedDoor)
+            }
+            sinceHit += seconds
+            if (player.isPressing('left') && target) {
+              hand.swing()
+              if (sinceHit > SECONDS_PER_HIT) {
+                sinceHit = 0
+                play('blockHit', 0.22)
+              }
+            }
+            hand.update(seconds, player)
+            if (player.steps !== stepped) {
+              stepped = player.steps
+              if (!player.isCreeping) play('woodStep', 0.1)
+            }
 
-        hunt = nextHunt(hunt, { seconds, time, home: HOME, player: player.feet, pig: pig.body.position, explored: player.metresWalked > EXPLORING.metres && time > EXPLORING.atLeast || time > EXPLORING.atMost })
-        if (hunt.kind === 'not here yet') return 'staying'
-        pig.body.visible = true
-        if (hunt.opening) use(hunt.opening)
-        pig.body.position.set(hunt.x, FLOOR, hunt.z)
-        pig.body.rotation.y = hunt.facing
-        pig.run(seconds, hunt.speed)
-        return pig.body.position.distanceTo(player.feet) < 0.85 ? 'leaving' : 'staying'
+            hunt = nextHunt(hunt, { seconds, time, home: HOME, player: player.feet, pig: pig.body.position, explored: player.metresWalked > EXPLORING.metres && time > EXPLORING.atLeast || time > EXPLORING.atMost })
+            if (hunt.kind === 'not here yet') return 'staying'
+            pig.body.visible = true
+            if (hunt.opening) use(hunt.opening)
+            pig.body.position.set(hunt.x, FLOOR, hunt.z)
+            pig.body.rotation.y = hunt.facing
+            pig.run(seconds, hunt.speed)
+            return pig.body.position.distanceTo(player.feet) < 0.85 ? 'leaving' : 'staying'
+          },
+        }
       },
     }
   },

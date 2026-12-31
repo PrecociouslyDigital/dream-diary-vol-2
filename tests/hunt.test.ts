@@ -39,6 +39,21 @@ test('he reaches you wherever you stand', () => {
   }
 })
 
+test('he catches someone who keeps sprinting away from him', () => {
+  const SPRINT = 5.612
+  for (const door of doors) door.isOpen = false
+  // A deck with no end, so that only his speed can save him.
+  const player = new Vector3(0.5, DECK.y, DECK.near - 90)
+  let hunt: Hunt = { kind: 'walking', patience: 14, x: 0.5, z: DECK.near - 24, facing: 0, speed: 2.4, path: [], rethink: 1e9 }
+  let time = 0
+  for (; time < 240; time += STEP) {
+    player.z -= SPRINT * STEP
+    hunt = nextHunt(hunt, { seconds: STEP, time, home: [0, DECK.y, 0], player, pig: player, explored: true })
+    if (hunt.kind !== 'not here yet' && Math.hypot(hunt.x - player.x, hunt.z - player.z) < 0.85) break
+  }
+  assert.ok(time < 180, `still running after ${time} seconds`)
+})
+
 test('something you can see stands at every edge of the floor', () => {
   for (let x = -12; x <= 4; x++) for (let z = DECK.far - 1; z <= DECK.near; z++) {
     if (!isFloor({ x, z })) continue
