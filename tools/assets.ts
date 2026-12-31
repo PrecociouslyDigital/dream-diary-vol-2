@@ -1,3 +1,4 @@
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -8,7 +9,7 @@ import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer'
 import sharp from 'sharp'
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import { manifest } from '../assets.manifest.ts'
-import { fetchMaterial, fetchModel, fetchSky, type Credit } from './sources.ts'
+import { fetchMaterial, fetchModel, fetchSky, fetchSound, type Credit, type SoundSource } from './sources.ts'
 
 const OUT = 'public/assets'
 /** Bump after changing how assets are built, or cached ones won't be rebuilt. */
@@ -64,7 +65,7 @@ const standUp = (doc: Document, turn: readonly [number, number, number], height:
   applyToEveryMesh(doc, new Matrix4().compose(base.multiplyScalar(-scale), new Quaternion(), new Vector3(scale, scale, scale)))
 }
 
-/** Resizes a model through a parent node, which leaves its skeleton alone. The skeleton is what gives its real size. */
+/** `standUp` for models with a skeleton. It measures the joints and scales a parent node, leaving the skeleton alone. */
 const scaleWhole = (doc: Document, height: number | undefined) => {
   const scene = doc.getRoot().listScenes()[0]!
   const joints = doc.getRoot().listSkins().flatMap(s => s.listJoints()).filter(j => /(HeadTop_End|Foot)_\d+$/.test(j.getName())).map(j => j.getWorldTranslation())
@@ -88,10 +89,10 @@ const cached = async (kind: string, name: string, entry: unknown, build: () => P
   return credit
 }
 
-for (const dir of [`${OUT}/models`, `${OUT}/materials`, `${OUT}/skies`, '.cache/built']) await mkdir(dir, { recursive: true })
+for (const dir of [`${OUT}/models`, `${OUT}/materials`, `${OUT}/skies`, `${OUT}/sounds`, '.cache/built']) await mkdir(dir, { recursive: true })
 await MeshoptSimplifier.ready
 
-for (const kind of ['models', 'materials', 'skies'] as const) for (const file of await readdir(`${OUT}/${kind}`)) {
+for (const kind of ['models', 'materials', 'skies', 'sounds'] as const) for (const file of await readdir(`${OUT}/${kind}`)) {
   if (!(file.split('.')[0]! in manifest[kind])) await rm(`${OUT}/${kind}/${file}`)
 }
 
@@ -144,6 +145,22 @@ for (const [name, sky] of Object.entries(manifest.skies)) {
   await attempt(name, cached('skies', name, sky, async () => {
     const { hdr, credit } = await fetchSky(sky.source)
     await writeFile(`${OUT}/skies/${name}.hdr`, hdr)
+    return credit
+  }))
+}
+
+const ffmpeg = (...args: string[]) => execFileSync('ffmpeg', ['-hide_banner', '-y', ...args], { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' })
+for (const [name, sound] of Object.entries(manifest.sounds) as [string, { source: SoundSource; from?: number; seconds?: number }][]) {
+  await attempt(name, cached('sounds', name, sound, async () => {
+    const { mp3, credit } = await fetchSound(sound.source)
+    const [raw, out] = [`.cache/${name}.mp3`, `${OUT}/sounds/${name}.mp3`]
+    await writeFile(raw, mp3)
+    const cut = [...sound.from ? ['-ss', `${sound.from}`] : [], ...sound.seconds ? ['-t', `${sound.seconds}`] : []]
+    const trim = 'silenceremove=start_periods=1:start_threshold=-45dB'
+    const loudness = spawnSync('ffmpeg', ['-hide_banner', ...cut, '-i', raw, '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr
+    const peak = Number(/max_volume: (-?[\d.]+) dB/.exec(loudness)?.[1] ?? 0)
+    ffmpeg(...cut, '-i', raw, '-af', `${trim},volume=${-3 - peak}dB`, '-ac', '1', '-b:a', '96k', '-map_metadata', '-1', out)
+    console.log(`${name.padEnd(15)} ${credit.title} (${credit.license}), peak was ${peak} dB`)
     return credit
   }))
 }

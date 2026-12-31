@@ -15,7 +15,7 @@ const stage = new Stage(canvas)
 
 const enter = (world: World, shot: Shot): Player => {
   stage.show(world.scene, world.look, world.repeats)
-  const player = new Player(stage.camera, canvas, world.solids, shot)
+  const player = new Player(stage.camera, canvas, world, shot)
   world.update(0, player)
   stage.renderer.shadowMap.needsUpdate = true
   return player
@@ -32,6 +32,12 @@ const takePicture = async (name: string, scene: DreamScene, { shot, picturedAt }
 }
 
 const wait = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds))
+// In full screen, some browsers let a game keep shortcuts like Ctrl+W.
+type Keyboard = { lock?(codes: string[]): Promise<void> }
+addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) void (navigator as { keyboard?: Keyboard }).keyboard?.lock?.(['KeyW', 'ControlLeft'])
+})
+
 const cutToBlack = async () => {
   canvas.style.transition = 'none'
   canvas.classList.remove('awake')
@@ -39,7 +45,6 @@ const cutToBlack = async () => {
   canvas.style.transition = ''
 }
 
-/** Runs until something happens other than staying. */
 const live = (world: World, player: Player, isPaused: () => boolean) => new Promise<Exclude<Moment, 'staying'>>(finish => {
   let last = performance.now()
   const frame = (now: number) => {
@@ -71,9 +76,12 @@ const play = async () => {
   let isNudging = () => false
   canvas.addEventListener('click', () => { if (!isNudging()) void canvas.requestPointerLock() })
 
-  const sceneAt = (turn: number) => dream.scenes[turn % dream.scenes.length] ?? dream.scenes[0]
+  const first = Math.max(0, dream.scenes.findIndex(s => s.name === query.get('start')))
+  const sceneAt = (turn: number) => dream.scenes[(first + turn) % dream.scenes.length] ?? dream.scenes[0]
   let loading = sceneAt(0).load(stage)
-  let carried: Shot | undefined
+  // `at=x,y,z,yaw` starts you somewhere else in the first scene, to try one spot without walking there.
+  const [x, y, z, yaw = 0] = query.get('at')?.split(',').map(Number) ?? []
+  let carried: Shot | undefined = x !== undefined && y !== undefined && z !== undefined ? { feet: [x, y, z], yaw, pitch: 0, fov: sceneAt(0).shot.fov } : undefined
   for (let turn = 0; ; turn++) {
     const world = await loading
     let player = enter(world, carried ?? sceneAt(turn).shot)
@@ -81,6 +89,7 @@ const play = async () => {
     isNudging = listenForNudging(world, listeners.signal)
     stage.render(STEP)
     canvas.classList.add('awake')
+    document.documentElement.dataset['scene'] = sceneAt(turn).name
     loading = sceneAt(turn + 1).load(stage)
     if (turn === 0) await firstClick
     allowSound()
@@ -100,7 +109,6 @@ const play = async () => {
   }
 }
 
-/** Everything goes white, like opening your eyes. */
 const wakeUp = async () => {
   document.body.style.background = 'white'
   canvas.style.transition = 'opacity 4s'

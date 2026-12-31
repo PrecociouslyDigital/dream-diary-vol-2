@@ -8,7 +8,11 @@ export type Solid = { centre: Metres; size: Metres; turn?: Metres }
 const RADIUS = 0.28
 const HALF_HEIGHT = 0.57
 const FEET_TO_CENTRE = RADIUS + HALF_HEIGHT
+export type Leap = { speed: number; gravity: number }
 const GRAVITY = -18
+
+/** Something solid that can be moved out of the way, such as a door. */
+export type Gate = { solid: Solid; isOpen: boolean }
 
 export const startPhysics = () => RAPIER.init()
 
@@ -18,27 +22,35 @@ export class Body {
   readonly #world = new RAPIER.World({ x: 0, y: 0, z: 0 })
   readonly #controller = this.#world.createCharacterController(0.02)
   readonly #collider = this.#world.createCollider(RAPIER.ColliderDesc.capsule(HALF_HEIGHT, RADIUS))
+  readonly #gates: { gate: Gate; collider: RAPIER.Collider }[]
   #falling = 0
+  #gravity = GRAVITY
 
-  constructor(solids: readonly Solid[], feet: Metres) {
+  constructor(solids: readonly Solid[], feet: Metres, gates: readonly Gate[] = []) {
     this.#controller.enableAutostep(0.35, 0.1, false)
     this.#controller.enableSnapToGround(0.35)
     this.#controller.setMaxSlopeClimbAngle(MathUtils.degToRad(50))
-    for (const { centre, size, turn = [0, 0, 0] } of solids) {
+    const build = ({ centre, size, turn = [0, 0, 0] }: Solid) => {
       const [x, y, z] = turn.map(MathUtils.degToRad) as [number, number, number]
-      this.#world.createCollider(
+      return this.#world.createCollider(
         RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2)
           .setTranslation(...centre)
           .setRotation(new Quaternion().setFromEuler(new Euler(x, y, z))))
     }
+    solids.forEach(build)
+    this.#gates = gates.map(gate => ({ gate, collider: build(gate.solid) }))
     this.feet.set(...feet)
     this.#collider.setTranslation({ x: feet[0], y: feet[1] + FEET_TO_CENTRE, z: feet[2] })
     this.#world.step()
   }
 
-  /** Applies gravity itself and ignores `velocity.y`. */
-  walk(velocity: Vector3, seconds: number) {
-    this.#falling = this.#controller.computedGrounded() ? -1 : this.#falling + GRAVITY * seconds
+  get isGrounded(): boolean { return this.#controller.computedGrounded() }
+
+  /** Applies its own gravity and ignores `velocity.y`. Leaps only from the ground. */
+  walk(velocity: Vector3, seconds: number, leap?: Leap) {
+    for (const { gate, collider } of this.#gates) collider.setEnabled(!gate.isOpen)
+    this.#falling = this.isGrounded ? leap?.speed ?? -1 : this.#falling + (this.#gravity) * seconds
+    if (this.isGrounded) this.#gravity = leap?.gravity ?? GRAVITY
     this.#controller.computeColliderMovement(this.#collider, {
       x: velocity.x * seconds, y: this.#falling * seconds, z: velocity.z * seconds,
     })

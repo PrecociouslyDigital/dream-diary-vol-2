@@ -82,12 +82,18 @@ export const pigman = () => {
   const legs = [limb([4, 12, 4], leg, -2, 11), limb([4, 12, 4], leg, 2, 11)] as const
   body.add(torso, head, ...arms, ...legs)
 
-  let stride = 0
+  let [stride, hurt] = [0, 0]
+  const skins: MeshBasicMaterial[] = []
+  body.traverse(piece => { if (piece instanceof Mesh) skins.push(...piece.material as MeshBasicMaterial[]) })
   return {
     body,
-    run(seconds: number) {
-      stride += seconds * 11
-      const swing = Math.sin(stride)
+    /** Turns him red for a moment. It only shows while `run` is being called. */
+    flinch() { hurt = 0.4 },
+    run(seconds: number, speed: number) {
+      hurt = Math.max(0, hurt - seconds)
+      for (const skin of skins) skin.color.set(hurt > 0 ? '#ff7a7a' : 'white')
+      stride += seconds * speed * 1.75
+      const swing = Math.sin(stride) * Math.min(1, speed / 5.2)
       legs[0].rotation.x = swing * 0.95
       legs[1].rotation.x = -swing * 0.95
       arms[0].rotation.x = -swing * 1.1

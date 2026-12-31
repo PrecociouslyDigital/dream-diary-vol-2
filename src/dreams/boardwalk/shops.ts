@@ -1,7 +1,7 @@
 import { dice } from '../../engine/kit.ts'
 import type { Blocks, Skin } from './blocks.ts'
 
-type Shop = {
+export type Shop = {
   /** The shop fills z from `from` up to `from + width`. */
   from: number
   width: number
@@ -40,7 +40,14 @@ export const planShops = (far: number, near: number): Shop[] => {
   return shops
 }
 
-const DEPTH = 7
+export const DEPTH = 7
+
+/** Blocks that stand on a shop's floor: a wall of goods along the back, and two crates near the window. */
+export const furniture = ({ from, width }: Pick<Shop, 'from' | 'width'>, front: number): { x: number; z: number }[] => [
+  ...Array.from({ length: width - 2 }, (_, i) => ({ x: front - DEPTH + 1, z: from + 1 + i })),
+  { x: front - 2, z: from + 2 }, { x: front - 2, z: from + width - 3 },
+]
+
 const STOREY = 4
 
 /** Builds a shop with its front on the x = `front` side and its floor level with the deck. */
@@ -64,9 +71,10 @@ export const buildShop = (blocks: Blocks, { from, width, storeys, wall, frame, a
   }
   if (storeys === 2) for (const z of [middle - 2, middle, middle + 2]) blocks.set(front, floor + STOREY + 1, z, 'glass')
 
-  for (let z = from + 1; z < from + width - 1; z++) for (let y = floor; y < floor + 2; y++) blocks.set(back + 1, y, z, 'goods')
+  for (const { x, z } of furniture({ from, width }, front)) {
+    for (let y = floor; y < floor + (x === back + 1 ? 2 : 1); y++) blocks.set(x, y, z, x === back + 1 || z % 2 !== 0 ? 'goods' : 'hay')
+  }
   blocks.set(front - 3, floor + 2, middle, 'lamp')
-  for (const z of [from + 2, from + width - 3]) blocks.set(front - 2, floor, z, z % 2 === 0 ? 'hay' : 'goods')
 
   for (let z = from; z < from + width; z++) {
     const cloth = awning[(z - from) % 2]!

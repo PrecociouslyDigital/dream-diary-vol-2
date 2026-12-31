@@ -1,0 +1,60 @@
+import { MathUtils, type Vector3 } from 'three'
+import type { Metres } from '../../engine/dream.ts'
+import { cellAt, DECK, doors, findPath, type Cell, type Door } from './village.ts'
+
+type Chase = {
+  x: number
+  z: number
+  facing: number
+  speed: number
+  path: readonly Cell[]
+  /** Seconds until he looks for a new way to the player. */
+  rethink: number
+  opening?: Door
+}
+export type Hunt = { kind: 'not here yet' } | ({ kind: 'walking' | 'running' } & Chase)
+
+type Now = { seconds: number; time: number; home: Metres; player: Vector3; pig: Vector3; explored: boolean }
+
+const PACE = { walk: 2.4, run: 4.9, most: 6.4, gain: 0.12 }
+/** He starts beyond the fog, and breaks into a run once he is this close. */
+const [APPEARS, RUNS] = [66, 27]
+const RETHINK = 0.35
+
+const appear = ({ player, home }: Now): Hunt => {
+  const heading = player.z - home[2]
+  const way = heading > 0.5 ? 1 : -1
+  const z = MathUtils.clamp(player.z + way * APPEARS, DECK.far + 1, DECK.near - 1)
+  return { kind: 'walking', x: 0, z, facing: 0, speed: PACE.walk, path: [], rethink: 0 }
+}
+
+const chase = (now: Now, hunt: Hunt & Chase): Hunt => {
+  const { seconds, player } = now
+  const rethink = hunt.rethink - seconds
+  const path = rethink > 0 ? hunt.path : findPath(cellAt(hunt), cellAt(player)).slice(1)
+  const [next, ...later] = path
+  const goal = next && later.length > 0 ? { x: next.x + 0.5, z: next.z + 0.5 } : player
+  const [dx, dz] = [goal.x - hunt.x, goal.z - hunt.z]
+  const gap = Math.hypot(dx, dz)
+
+  const kind = hunt.kind === 'running' || Math.hypot(player.x - hunt.x, player.z - hunt.z) < RUNS ? 'running' : 'walking'
+  const speed = kind === 'walking' ? PACE.walk : Math.min(PACE.most, Math.max(PACE.run, hunt.speed) + PACE.gain * seconds)
+  const step = Math.min(gap, speed * seconds)
+  const door = next && doors.find(d => d.x === next.x && d.z === next.z && !d.isOpen)
+  const turn = Math.atan2(dx, dz)
+  const facing = hunt.facing + Math.atan2(Math.sin(turn - hunt.facing), Math.cos(turn - hunt.facing)) * (1 - Math.exp(-10 * seconds))
+  return {
+    kind, speed, facing,
+    x: hunt.x + (gap > 0 ? dx / gap * step : 0),
+    z: hunt.z + (gap > 0 ? dz / gap * step : 0),
+    path: gap - step < 0.05 ? later : path,
+    rethink: rethink > 0 ? rethink : RETHINK,
+    ...door && gap < 1.2 ? { opening: door } : {},
+  }
+}
+
+/** What the pig man does next. He waits until the player has had a look around. */
+export const nextHunt = (hunt: Hunt, now: Now): Hunt => {
+  if (hunt.kind === 'not here yet') return now.explored ? appear(now) : hunt
+  return chase(now, hunt)
+}

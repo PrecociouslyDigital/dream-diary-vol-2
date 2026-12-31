@@ -107,7 +107,6 @@ export const glow = (model: Object3D, strength: number): Object3D => {
   return model
 }
 
-/** A tube that hangs between two points, such as a cable. */
 export const cable = (from: Metres, to: Metres, sag: number, radius: number): BufferGeometry => {
   const [a, b] = [new Vector3(...from), new Vector3(...to)]
   const points = Array.from({ length: 13 }, (_, i) => {
@@ -147,7 +146,7 @@ export const within = (outer: Placement, inner: Placement): Placement => {
   return { at: [at.x, at.y, at.z], turn: [ox + ix, oy + iy, oz + iz], scale: (outer.scale ?? 1) * (inner.scale ?? 1) }
 }
 
-/** Shows everything in its own flat colour, with no light or shadow. */
+/** Swaps the model's materials for flat ones that ignore light and shadow. */
 export const fullbright = (model: Object3D): Object3D => {
   const flattened = new Map<Material, Material>()
   const flatten = (material: Material): Material => {

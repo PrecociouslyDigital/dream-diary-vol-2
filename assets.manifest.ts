@@ -1,4 +1,4 @@
-import type { MaterialSource, ModelSource, SkySource } from './tools/sources.ts'
+import type { MaterialSource, ModelSource, SkySource, SoundSource } from './tools/sources.ts'
 
 type Model = {
   source: ModelSource
@@ -14,13 +14,17 @@ type Model = {
 /** `metres` is the width of one tile of the texture. */
 type Material = { source: MaterialSource; metres: number; textureSize?: 256 | 512 | 1024 }
 type Sky = { source: SkySource }
+/** `from` and `seconds` cut out part of a longer recording. */
+type Sound = { source: SoundSource; from?: number; seconds?: number }
 
 const polyhaven = (id: string) => ({ from: 'polyhaven', id }) as const
 const ambientcg = (id: string) => ({ from: 'ambientcg', id }) as const
 const objaverse = (uid: string) => ({ from: 'objaverse', uid }) as const
 
-const define = <M extends string, T extends string, S extends string>(manifest: {
-  models: Record<M, Model>; materials: Record<T, Material>; skies: Record<S, Sky>
+const freesound = (id: number) => ({ from: 'freesound', id }) as const
+
+const define = <M extends string, T extends string, S extends string, N extends string>(manifest: {
+  models: Record<M, Model>; materials: Record<T, Material>; skies: Record<S, Sky>; sounds: Record<N, Sound>
 }) => manifest
 
 export const manifest = define({
@@ -29,7 +33,6 @@ export const manifest = define({
     pottedPlant: { source: polyhaven('potted_plant_02'), triangles: 5000, textureSize: 512 },
 
     cab: { source: objaverse('a31187a1168b400594e2a4f21b6cb418'), height: 1.85, triangles: 14000, textureSize: 1024 },
-    littleCar: { source: objaverse('f4eafb342ecb438ba3bff34dbd77cb46'), height: 1.52, triangles: 12000, textureSize: 512 },
     rider: { source: objaverse('ad3fe0536f4f40c5a2de5b5649b2e639'), height: 4.2, triangles: 16000, textureSize: 1024 },
     bollard: { source: objaverse('cb3dfbc282e74ac5bb0c83e1a6df37b9'), height: 1.05, triangles: 1500, textureSize: 256 },
     lampPost: { source: polyhaven('street_lamp_01'), triangles: 5000, textureSize: 512 },
@@ -86,10 +89,20 @@ export const manifest = define({
   },
   skies: {
     sunset: { source: polyhaven('belfast_sunset_puresky') },
-    dusk: { source: polyhaven('qwantani_dusk_2_puresky') },
+  },
+  sounds: {
+    doorOpen: { source: freesound(219499) },
+    doorClose: { source: freesound(126041) },
+    punch: { source: freesound(118513) },
+    woodStep: { source: freesound(76186) },
+    pigHurt: { source: freesound(442906) },
+    pigGrunt: { source: freesound(442907) },
+    simmer: { source: freesound(628595) },
+    bubbles: { source: freesound(259658) },
   },
 })
 
 export type ModelId = keyof typeof manifest.models
 export type MaterialId = keyof typeof manifest.materials
 export type SkyId = keyof typeof manifest.skies
+export type SoundId = keyof typeof manifest.sounds

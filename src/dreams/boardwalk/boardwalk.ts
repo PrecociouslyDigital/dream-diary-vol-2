@@ -1,20 +1,21 @@
 import {
-  BackSide, BoxGeometry, BufferAttribute, Color, Fog, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SphereGeometry,
+  BackSide, BoxGeometry, BufferAttribute, Color, DoubleSide, Fog, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SphereGeometry,
+  type Texture,
 } from 'three'
-import type { DreamScene } from '../../engine/dream.ts'
+import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { dice } from '../../engine/kit.ts'
-import type { Solid } from '../../engine/physics.ts'
-import { Blocks, type Skin } from './blocks.ts'
+import type { Gait } from '../../engine/player.ts'
+import { Blocks, texture, type Skin } from './blocks.ts'
+import { buildArm, buildOutline, lookAtBlock, type Box } from './hands.ts'
+import { nextHunt, type Hunt } from './hunt.ts'
 import { pigman } from './pigman.ts'
-import { buildShop, planShops } from './shops.ts'
+import { buildShop, DEPTH } from './shops.ts'
+import { play } from './sounds.ts'
+import { DECK, doors, planSolids, RAILING, SHOPFRONT, shops, type Door } from './village.ts'
 
-const NEAR = 24
-const FAR = -190
 const [LEFT, RIGHT] = [-90, 130]
 const WATER = 0.875
-const DECK = 2
-const [SHOPFRONT, RAILING] = [-4, 3]
-const FOG = '#b9d2ff'
+const SKY = '#b9d2ff'
 
 const noise = (seed: number) => {
   const lattice = (x: number, z: number) => dice(seed ^ Math.imul(x, 374761393) ^ Math.imul(z, 668265263)).roll()
@@ -51,7 +52,9 @@ const plantTree = (blocks: Blocks, random: ReturnType<typeof dice>, x: number, y
   for (let level = 0; level < trunk; level++) blocks.set(x, y + level, z, 'oakLog')
 }
 
-const buildLand = (): Group => {
+const { near: NEAR, far: FAR, y: FLOOR } = DECK
+
+const layBlocks = (): Blocks => {
   const blocks = new Blocks()
   const random = dice(77)
   const heights = new Map<number, number>()
@@ -95,20 +98,46 @@ const buildLand = (): Group => {
   }
 
   for (let z = FAR; z < NEAR; z++) {
-    for (let x = SHOPFRONT + 1; x <= RAILING; x++) blocks.set(x, DECK - 1, z, 'oak')
-    if (z % 7 === 0) for (let y = -4; y < DECK - 1; y++) for (const x of [SHOPFRONT + 1, RAILING]) blocks.set(x, y, z, 'oakLog')
-    blocks.piece('oak', [RAILING + 0.375, DECK, z + 0.375], [RAILING + 0.625, DECK + 1, z + 0.625])
-    for (const y of [0.375, 0.75]) blocks.piece('oak', [RAILING + 0.44, DECK + y, z - 0.375], [RAILING + 0.56, DECK + y + 0.19, z + 0.375])
+    for (let x = SHOPFRONT - DEPTH; x <= RAILING; x++) blocks.set(x, FLOOR - 1, z, 'oak')
+    if (z % 7 === 0) for (let y = -4; y < FLOOR - 1; y++) blocks.set(RAILING, y, z, 'oakLog')
+    blocks.piece('oak', [RAILING + 0.375, FLOOR, z + 0.375], [RAILING + 0.625, FLOOR + 1, z + 0.625])
+    for (const y of [0.375, 0.75]) blocks.piece('oak', [RAILING + 0.44, FLOOR + y, z - 0.375], [RAILING + 0.56, FLOOR + y + 0.19, z + 0.375])
   }
-  for (const shop of planShops(FAR, NEAR)) buildShop(blocks, shop, SHOPFRONT, DECK)
-  return blocks.build()
+  for (const shop of shops) buildShop(blocks, shop, SHOPFRONT, FLOOR)
+  return blocks
 }
+
+const buildDoors = () => {
+  const [top, bottom] = [texture('doorTop', 71), texture('doorBottom', 72)]
+  const shades = [0.7, 0.7, 1, 0.5, 0.85, 0.85]
+  const paint = (map: Texture) => shades.map(light => new MeshBasicMaterial({ map, color: new Color(light, light, light).convertSRGBToLinear(), alphaTest: 0.5, side: DoubleSide }))
+  const [paints, half] = [[paint(bottom), paint(top)], new BoxGeometry(1, 1, 3 / 16)]
+  const group = new Group()
+  const hinges = doors.map(({ x, z }) => {
+    const hinge = new Group()
+    hinge.position.set(x + 1 - 3 / 32, FLOOR, z)
+    paints.forEach((materials, y) => {
+      const panel = new Mesh(half, materials)
+      panel.position.set(0.5, y + 0.5, 0)
+      hinge.add(panel)
+    })
+    group.add(hinge)
+    return hinge
+  })
+  return {
+    group,
+    show() { doors.forEach(({ isOpen }, i) => { hinges[i]!.rotation.y = isOpen ? Math.PI : -Math.PI / 2 }) },
+  }
+}
+const doorBox = ({ x, z, isOpen }: Door): Box => isOpen
+  ? { from: [x, FLOOR, z], to: [x + 1, FLOOR + 2, z + 3 / 16] }
+  : { from: [x + 13 / 16, FLOOR, z], to: [x + 1, FLOOR + 2, z + 1] }
 
 const buildSky = () => {
   const group = new Group()
   const dome = new SphereGeometry(500, 24, 16)
   const colours: number[] = []
-  const [low, high] = [new Color(FOG), new Color('#78a7ff')]
+  const [low, high] = [new Color(SKY), new Color('#78a7ff')]
   const heights = dome.getAttribute('position')
   for (let i = 0; i < heights.count; i++) colours.push(...low.clone().lerp(high, MathUtils.smoothstep(heights.getY(i) / 500, 0.02, 0.35)).toArray())
   dome.setAttribute('color', new BufferAttribute(new Float32Array(colours), 3))
@@ -130,42 +159,88 @@ const buildSky = () => {
   return group
 }
 
-const MIDDLE = 0
-const START = -122
-const SPEED = 6.2
+const HOME: Metres = [0.4, FLOOR, 8]
+/** The fog's near and far distances. It closes in while you look around. */
+const FOG_RANGE = { clear: [80, 188], thick: [20, 62] } as const
+const EXPLORING = { atLeast: 26, atMost: 55, metres: 9 }
+const MINECRAFT: Gait = { walk: 4.317, run: 5.612, runBy: 'double tap', creep: { speed: 1.295, eyes: 1.27 }, leap: { speed: 8.4, gravity: -28 } }
 
 export const boardwalk: DreamScene = {
   name: 'boardwalk',
-  shot: { feet: [MIDDLE + 0.4, DECK, 8], yaw: -3, pitch: -3, fov: 72 },
-  picturedAt: 19.88,
+  shot: { feet: HOME, yaw: -3, pitch: -3, fov: 72 },
+  picturedAt: 0,
+  closeUps: {
+    chase: { shot: { feet: HOME, yaw: -3, pitch: -3, fov: 72 }, picturedAt: 75 },
+    door: { shot: { feet: [-1.3, FLOOR, 5], yaw: 75, pitch: -14, fov: 72 }, picturedAt: 1 },
+  },
   ending: 'cut',
   async load() {
     const scene = new Scene()
-    scene.fog = new Fog(FOG, 80, 188)
-    scene.add(buildLand(), buildSky())
+    const fog = new Fog(SKY, ...FOG_RANGE.clear)
+    scene.fog = fog
+    const blocks = layBlocks()
+    const doorways = buildDoors()
+    const outline = buildOutline()
+    const hand = buildArm()
     const pig = pigman()
-    pig.body.position.set(MIDDLE, DECK, START)
-    scene.add(pig.body)
+    pig.body.visible = false
+    for (const door of doors) door.isOpen = false
+    scene.add(blocks.build(), buildSky(), doorways.group, outline.lines, hand.arm, pig.body)
+    doorways.show()
 
-    const [length, centre] = [NEAR - FAR, (NEAR + FAR) / 2]
-    const solids: Solid[] = [
-      { centre: [0, DECK - 0.5, centre], size: [12, 1, length] },
-      { centre: [SHOPFRONT + 0.5, DECK + 2, centre], size: [1, 4, length] },
-      { centre: [RAILING + 0.5, DECK + 1, centre], size: [0.25, 2, length] },
-      { centre: [0, DECK + 1, NEAR], size: [12, 2, 0.5] },
-      { centre: [0, DECK + 1, FAR], size: [12, 2, 0.5] },
-    ]
+    const use = (door: Door) => {
+      door.isOpen = !door.isOpen
+      doorways.show()
+      play(door.isOpen ? 'doorOpen' : 'doorClose')
+    }
+    const doorAt = (x: number, y: number, z: number) => y >= FLOOR && y < FLOOR + 2 ? doors.find(d => d.x === x && d.z === z) : undefined
+    const blockAt = (x: number, y: number, z: number): Box | undefined => {
+      const door = doorAt(x, y, z)
+      if (door) return doorBox(door)
+      if (blocks.has(x, y, z)) return { from: [x, y, z], to: [x + 1, y + 1, z + 1] }
+      return x === RAILING && y === FLOOR && z >= FAR && z < NEAR ? { from: [x + 0.375, y, z + 0.375], to: [x + 0.625, y + 1, z + 0.625] } : undefined
+    }
+
+    let [time, stepped] = [0, 0]
+    let hunt: Hunt = { kind: 'not here yet' }
     return {
       scene,
-      solids,
+      solids: planSolids(),
+      gates: doors,
+      gait: MINECRAFT,
       look: { film: 'none' },
       update(seconds, player) {
-        const gap = player.feet.clone().sub(pig.body.position).setY(0)
-        if (gap.length() < 0.75) return 'leaving'
-        pig.body.position.addScaledVector(gap.normalize(), SPEED * seconds)
-        pig.body.rotation.y = Math.atan2(gap.x, gap.z)
-        pig.run(seconds)
-        return 'staying'
+        time += seconds
+        const thickness = MathUtils.smoothstep(time, 8, EXPLORING.atLeast)
+        fog.near = MathUtils.lerp(FOG_RANGE.clear[0], FOG_RANGE.thick[0], thickness)
+        fog.far = MathUtils.lerp(FOG_RANGE.clear[1], FOG_RANGE.thick[1], thickness)
+
+        const target = lookAtBlock(player.eye.position, player.looking, blockAt)
+        outline.show(target)
+        for (const click of player.takeClicks()) {
+          hand.swing()
+          const [x, y, z] = target ? target.from.map(Math.floor) as [number, number, number] : [0, 0, 0]
+          const door = target && doorAt(x, y, z)
+          if (click === 'right' && door) use(door)
+          else if (click === 'left' && pig.body.visible && pig.body.position.distanceTo(player.feet) < 3) {
+            pig.flinch()
+            play('pigHurt')
+          } else if (click === 'left' && target) play('punch')
+        }
+        hand.update(seconds, player.eye, player.metresWalked)
+        if (player.metresWalked - stepped > 1.6) {
+          stepped = player.metresWalked
+          if (!player.isCreeping) play('woodStep', 0.35)
+        }
+
+        hunt = nextHunt(hunt, { seconds, time, home: HOME, player: player.feet, pig: pig.body.position, explored: player.metresWalked > EXPLORING.metres && time > EXPLORING.atLeast || time > EXPLORING.atMost })
+        if (hunt.kind === 'not here yet') return 'staying'
+        pig.body.visible = true
+        if (hunt.opening) use(hunt.opening)
+        pig.body.position.set(hunt.x, FLOOR, hunt.z)
+        pig.body.rotation.y = hunt.facing
+        pig.run(seconds, hunt.speed)
+        return pig.body.position.distanceTo(player.feet) < 0.85 ? 'leaving' : 'staying'
       },
     }
   },

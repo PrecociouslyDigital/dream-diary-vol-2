@@ -30,6 +30,15 @@ const SKINS = {
   acacia: planks([172, 94, 52]),
   oakLog: log([104, 82, 50]),
   spruceLog: log([62, 42, 24]),
+  doorTop: (x, y, r) => {
+    const isFrame = x < 2 || x > 13 || y < 2 || y > 12 || x === 7 || x === 8 || y === 7
+    return isFrame ? shade([150, 116, 66], (x === 1 || x === 14 || y === 1) ? 0.72 : r.between(0.92, 1.05)) : 'clear'
+  },
+  doorBottom: (x, y, r) => {
+    if (y === 2 && x === 12) return [70, 70, 74]
+    const isGroove = x === 1 || x === 14 || ((x === 4 || x === 11) && y > 2 && y < 13) || ((y === 3 || y === 12) && x > 3 && x < 12)
+    return shade([150, 116, 66], isGroove ? 0.72 : r.between(0.92, 1.05))
+  },
   leaves: (_x, _y, r) => r.chance(0.24) ? 'clear' : shade([70, 122, 38], r.between(0.55, 1.15)),
   water: (x, y, r) => shade([58, 98, 214], 0.94 + 0.12 * Math.sin((x + Math.sin(y * 0.8) * 2) * 0.8) * Math.sin(y * 1.2) + r.between(-0.02, 0.02)),
   blades: (x, y, r) => (y > 15 - (4 + ((x * 11) % 9)) && x % 2 === (y < 9 ? 1 : 0)) || (y > 11 && r.chance(0.6)) ? shade(GRASS, r.between(0.7, 1.05)) : 'clear',
@@ -52,9 +61,9 @@ const SKINS = {
   woolOrange: wool([240, 118, 20]),
 } satisfies Record<string, Paint>
 export type Skin = keyof typeof SKINS
-const SEE_THROUGH: ReadonlySet<Skin> = new Set(['glass', 'leaves', 'water'])
+const SEE_THROUGH: ReadonlySet<Skin> = new Set(['glass', 'leaves', 'water', 'doorTop'])
 
-const texture = (skin: Skin, seed: number): Texture => {
+export const texture = (skin: Skin, seed: number): Texture => {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 16
   const context = canvas.getContext('2d')!
@@ -93,6 +102,7 @@ export class Blocks {
   readonly #faces = new Map<Skin, { position: number[]; uv: number[]; colour: number[] }>()
 
   set(x: number, y: number, z: number, skin: Skin) { this.#cubes.set(`${x},${y},${z}`, skin) }
+  has(x: number, y: number, z: number): boolean { return this.#cubes.has(`${x},${y},${z}`) }
   clear(x: number, y: number, z: number) { this.#cubes.delete(`${x},${y},${z}`) }
   #solid(x: number, y: number, z: number) {
     const skin = this.#cubes.get(`${x},${y},${z}`)

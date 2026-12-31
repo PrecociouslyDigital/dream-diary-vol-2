@@ -1,7 +1,7 @@
 import type { Scene } from 'three'
 import type { Look, Repeats, Stage } from './stage.ts'
-import type { Player } from './player.ts'
-import type { Solid } from './physics.ts'
+import type { Gait, Player } from './player.ts'
+import type { Gate, Solid } from './physics.ts'
 
 export type Metres = readonly [x: number, y: number, z: number]
 
@@ -14,8 +14,10 @@ export type Moment = 'staying' | 'leaving' | 'again'
 export type World = {
   scene: Scene
   solids: readonly Solid[]
+  gates?: readonly Gate[]
+  gait?: Gait
   look: Look
-  /** Draws the scene again at even turns around an upright line. Anything on layer 1 is drawn only once. */
+  /** Draws the scene again at even turns around an upright line. Anything on the `DRAWN_ONCE` layer is drawn only once. */
   repeats?: Repeats
   update(seconds: number, player: Player): Moment
   /** Starts the sounds that play for as long as the player is here, and returns a way to stop them. */
@@ -27,7 +29,7 @@ export type World = {
 export type DreamScene = {
   name: string
   shot: Shot
-  /** More pictures worth taking, such as a close-up. */
+  /** Extra pictures, taken with `npm run shoot -- <scene>-<name>`. */
   closeUps?: Readonly<Record<string, { shot: Shot; picturedAt: number }>>
   /** How many seconds into the scene `npm run shoot` takes its picture. */
   picturedAt: number

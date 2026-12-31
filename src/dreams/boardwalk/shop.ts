@@ -8,11 +8,11 @@ import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { Batch, block, dice, fullbright, scatter, slice, within, type Placement } from '../../engine/kit.ts'
 import { place } from '../../engine/layout.ts'
 import { captureReflections } from '../../engine/light.ts'
-import { hum, ringBell } from '../../engine/sound.ts'
+import { hum, loopSound, popBubble, ringBell } from '../../engine/sound.ts'
 import { caramelMess } from './caramel.ts'
 import { clerk } from './clerk.ts'
 import { chocolateKit, PACK } from './snacks.ts'
-import { CEILING, CORNERS, COUNTER, CRATE, DOOR, FACES, lengthOf, middleOf, PAN, planSolids, RIGHT, turnOf, WALLS, type Point } from './shop-plan.ts'
+import { BESIDE_PAN, CEILING, CORNERS, COUNTER, DOOR, FACES, lengthOf, middleOf, PAN, planSolids, RIGHT, turnOf, WALLS, type Point } from './shop-plan.ts'
 import { HOOKS, SHELVES, stock, UNIT, type Display, type Goods, type Item } from './stock.ts'
 
 const OUTSIDE = '#8d8f90'
@@ -189,7 +189,9 @@ const TOWARDS_PLAYER = 32
 
 const buildPan = async () => {
   const [pan, burner] = await Promise.all([model('pan'), model('burner')])
-  const { food, cook } = caramelMess()
+  let loudness = 0
+  let loops: ReturnType<typeof loopSound>[] = []
+  const { food, cook } = caramelMess(size => { if (loudness > 0.05) popBubble(size, 0.14 * loudness) })
   food.position.y = DISH.floor
   const handled = new Group()
   pan.position.z = -DISH.bowl
@@ -203,6 +205,15 @@ const buildPan = async () => {
   return {
     pan: place('pan', dish, { at: PAN, turn: [0, TOWARDS_PLAYER, 0] }),
     burner: place('burner', burner, { at: [PAN[0], PAN[1] - 0.1, PAN[2]] }),
+    startSound() {
+      loops = [loopSound('simmer'), loopSound('bubbles')]
+      return () => { for (const loop of loops) loop.stop(); loops = []; loudness = 0 }
+    },
+    /** The pan gets louder as you come closer. */
+    listen(metresAway: number) {
+      loudness = 1 / (1 + (metresAway / 1.3) ** 2)
+      loops.forEach((loop, i) => loop.setVolume(loudness * (i === 0 ? 0.5 : 0.4)))
+    },
     grip: () => grip.getWorldPosition(new Vector3()),
     update(seconds: number, tilt: number) {
       const angle = tilt * ROLL
@@ -242,12 +253,6 @@ const buildClutter = async (): Promise<Object3D[]> => {
   ]
 }
 
-const buildCrate = async () => {
-  const crate = await model('crate')
-  const top = new Box3().setFromObject(crate).max.y
-  return { top, crate: place('crate', crate, { at: CRATE, turn: [0, 12, 0] }) }
-}
-
 const at = (x: number, z: number) => new Vector3(x, 0, z)
 const LOST = 9
 
@@ -258,11 +263,11 @@ const buildRoom = async () => {
   buildHookSides(fine)
   const { group: tubes, lamps } = buildTubes()
   const door = buildDoor()
-  const [units, goods, pan, clutter, crate] = await Promise.all([shelfSides(), stockShop(), buildPan(), buildClutter(), buildCrate()])
-  const woman = await clerk({ counter: at(-3.05, -1.9), crate: new Vector3(CRATE[0], crate.top, CRATE[2]), pan: new Vector3(...PAN), grip: pan.grip })
+  const [units, goods, pan, clutter] = await Promise.all([shelfSides(), stockShop(), buildPan(), buildClutter()])
+  const woman = await clerk({ counter: at(-3.05, -1.9), beside: new Vector3(...BESIDE_PAN), pan: new Vector3(...PAN), grip: pan.grip })
 
   const room = new Group()
-  for (const part of [batch.build(), door.hinge, units, fine.build(), ...goods, pan.burner, ...clutter, crate.crate, woman.body, ...surfaces]) room.add(fullbright(part))
+  for (const part of [batch.build(), door.hinge, units, fine.build(), ...goods, pan.burner, ...clutter, woman.body, ...surfaces]) room.add(fullbright(part))
   room.add(tubes, pan.pan)
 
   const flicker = lamps[FLICKERING]!
@@ -302,7 +307,7 @@ export const shop: DreamScene = {
     const scene = new Scene()
     scene.background = new Color(OUTSIDE)
 
-    // Only the pan has shiny materials, so this is the light that makes the caramel look wet.
+    // Only the pan reacts to light. This one makes the caramel look wet.
     const glint = new PointLight(FLUORESCENT, 5)
     glint.position.set(0.5, CEILING - 0.1, -10.4)
     scene.add(glint)
@@ -312,7 +317,10 @@ export const shop: DreamScene = {
       scene,
       solids: planSolids(),
       look: { film: 'none' },
-      startSound: hum,
+      startSound() {
+        const quiet = [hum(), pan.startSound()]
+        return () => { for (const stop of quiet) stop() }
+      },
       update(seconds, player) {
         if (!isOpen) {
           isOpen = true
@@ -322,6 +330,7 @@ export const shop: DreamScene = {
         }
         flicker(seconds)
         door.update(seconds, player.feet)
+        pan.listen(Math.hypot(player.feet.x - PAN[0], player.feet.z - PAN[2]))
         pan.update(seconds, MathUtils.smoothstep(woman.update(seconds, player), 0, 1))
         return player.feet.z > LOST ? 'leaving' : 'staying'
       },

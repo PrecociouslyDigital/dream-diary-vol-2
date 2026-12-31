@@ -8,7 +8,7 @@ I was in the normal world, looking up at a brick building at least eight storeys
 
 ## The shots
 
-1. The boardwalk. Approved.
+1. The boardwalk. Approved, before the fog and the player's arm were added.
 2. Looking up at the shopping district. The alley and its fog looked good.
 3. Just inside the shop.
 
@@ -19,7 +19,8 @@ It was an alley, seen from below at a slant, in overcast twilight lit by the set
 In the game:
 
 - Stairs are at alternating ends, so the player walks past every shop on a level before going up.
-- The street is a roundabout with a statue in the middle and five identical alleys. Every way out leads to the same alley, so the only way on is up to the shop.
+- The blank building has broad steps up to tall shut doors on its street side. It has no sign.
+- The street is a roundabout with a statue in the middle and five identical alleys. Every way out leads to the same alley, so the only way on is up to the shop. The middle is lopsided, with two trees, a couple of planters, and benches that face the statue.
 - A car with no driver comes round about every 30 seconds, and brakes for the player.
 - There is quiet city noise, and the car has its own sound. Footsteps are quiet.
 
@@ -31,7 +32,7 @@ In the game:
 - The counter is on the left as you come in. The shelves run across the shop, and some have hooks for bags. The floor is white tile.
 - The chocolate Eiffel Tower came as loose pieces in clear bags, with nothing to say what it was.
 - The caramel snack was in a small pan on top of a shelf at the very back, too high to see into. It was mostly chips, with a couple of peeled shrimp, tails on. A goopy, bubbling coat of caramel stuck to them. This is the centrepiece, so its sound and movement matter most.
-- The woman behind the counter is four feet tall. The moment the player looks closely at the pan she is right behind them. She stands on a crate and rolls the pan towards them by its handle.
+- The woman behind the counter is four feet tall. The moment the player looks closely at the pan she is right behind them. She grows to six foot two as she comes round. She keeps facing the player and rolls the pan towards them with one hand.
 
 The boardwalk is lit flat, like Minecraft. The street is lit realistically. The shop is fullbright.
 

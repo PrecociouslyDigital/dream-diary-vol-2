@@ -1,3 +1,5 @@
+import type { SoundId } from '../../assets.manifest.ts'
+
 let shared: AudioContext | undefined
 /** Browsers keep this silent until the player clicks. */
 const audio = () => shared ??= new AudioContext()
@@ -39,7 +41,6 @@ export const hum = (volume = 0.02) => {
 }
 
 let noise: AudioBuffer | undefined
-/** Four seconds of rumbling noise, which loops. */
 const rumble = () => {
   if (noise) return noise
   const context = audio()
@@ -92,7 +93,6 @@ export const carNoise = () => {
 }
 
 export type Ground = 'stone' | 'metal'
-/** One quiet step. */
 export const footstep = (ground: Ground) => {
   const context = audio()
   const now = context.currentTime
@@ -107,4 +107,53 @@ export const footstep = (ground: Ground) => {
   thud(ground === 'stone' ? 340 : 210, 0.22, 0.09, 0.8)
   if (ground === 'stone') thud(2100, 0.09, 0.05, 0.7)
   else for (const ring of [840, 1310, 2270]) thud(ring, 0.3, 0.28, 34)
+}
+
+const recordings = new Map<SoundId, Promise<AudioBuffer>>()
+const recording = (id: SoundId) => {
+  const known = recordings.get(id) ?? fetch(`assets/sounds/${id}.mp3`).then(r => r.arrayBuffer()).then(bytes => audio().decodeAudioData(bytes))
+  recordings.set(id, known)
+  return known
+}
+
+/** Plays a recording once, at a slightly different pitch each time. */
+export const playSound = async (id: SoundId, volume = 1) => {
+  const context = audio()
+  const source = new AudioBufferSourceNode(context, { buffer: await recording(id), playbackRate: 0.92 + Math.random() * 0.16 })
+  source.connect(new GainNode(context, { gain: volume })).connect(context.destination)
+  source.start()
+}
+
+/** Loops a recording, silent until you call `setVolume`. */
+export const loopSound = (id: SoundId) => {
+  const context = audio()
+  const out = new GainNode(context, { gain: 0 })
+  out.connect(context.destination)
+  let source: AudioBufferSourceNode | undefined
+  let isOver = false
+  void recording(id).then(buffer => {
+    if (isOver) return
+    source = new AudioBufferSourceNode(context, { buffer, loop: true })
+    source.connect(out)
+    source.start()
+  })
+  return {
+    setVolume(volume: number) { out.gain.setTargetAtTime(volume, context.currentTime, 0.15) },
+    stop() { isOver = true; source?.stop() },
+  }
+}
+
+/** `size` runs from 0 to 1. Bigger bubbles pop lower. */
+export const popBubble = (size: number, volume: number) => {
+  const context = audio()
+  const now = context.currentTime
+  const pitch = 190 + 260 * (1 - size) + Math.random() * 60
+  const tone = new OscillatorNode(context, { frequency: pitch })
+  tone.frequency.exponentialRampToValueAtTime(pitch * 2.3, now + 0.07)
+  const fade = new GainNode(context, { gain: 0 })
+  fade.gain.linearRampToValueAtTime(volume, now + 0.008)
+  fade.gain.exponentialRampToValueAtTime(0.0001, now + 0.11)
+  tone.connect(fade).connect(context.destination)
+  tone.start(now)
+  tone.stop(now + 0.12)
 }

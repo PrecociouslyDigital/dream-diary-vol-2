@@ -22,7 +22,7 @@ export type Face = { unit: Placement; side: 1 | -1; display: Display }
 export type Hook = Placement
 export type Stock = { goods: ReadonlyMap<Item, Placement[]>; hooks: Hook[] }
 
-/** Fills the shop the way a bored clerk would: in rows, a little crooked, with some gaps. */
+/** Stocks the shop in rows, a little crooked, with some gaps. */
 export const stock = (faces: readonly Face[], sizes: ReadonlyMap<Item, Goods>, seed: number): Stock => {
   const random = dice(seed)
   const goods = new Map<Item, Placement[]>()

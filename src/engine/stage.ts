@@ -10,13 +10,15 @@ export type Look =
   | { film: 'none' }
   | { film: 'video'; exposure: number; bloom: number; grain: number; vignette: number; saturation: number; contrast: number; fringe: number }
 
-/** Shadow maps only redraw when you set `renderer.shadowMap.needsUpdate`. */
 export type Repeats = { x: number; z: number; count: number }
 export const DRAWN_ONCE = 1
+const NOTHING = 31
 
+/** Shadow maps only redraw when you set `renderer.shadowMap.needsUpdate`. */
 export class Stage {
   readonly camera = new PerspectiveCamera(70, 1, 0.05, 600)
   readonly renderer: WebGLRenderer
+  readonly #sky = new PerspectiveCamera()
   #composer: EffectComposer | undefined
   #copies: { eye: PerspectiveCamera; turn: Matrix4 }[] = []
 
@@ -41,22 +43,28 @@ export class Stage {
   show(scene: Scene, look: Look, repeats?: Repeats) {
     this.#composer?.dispose()
     this.#composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType })
-    this.camera.layers.enable(DRAWN_ONCE)
-    this.#composer.addPass(new RenderPass(scene, this.camera))
+    const composer = this.#composer
+    const draw = (eye: PerspectiveCamera, isFirst: boolean) => {
+      const pass = new RenderPass(scene, eye)
+      pass.clear = isFirst
+      pass.ignoreBackground = !isFirst
+      pass.skipShadowMapUpdate = isFirst
+      composer.addPass(pass)
+    }
+    // The sky goes first, then the copies, then the real thing, so that glass always has something behind it.
+    this.#sky.layers.set(NOTHING)
+    draw(this.#sky, true)
     // Turning the eye one way looks the same as turning the world the other way.
     this.#copies = repeats === undefined ? [] : Array.from({ length: repeats.count - 1 }, (_, i) => {
       const eye = new PerspectiveCamera()
-      eye.matrixAutoUpdate = false
-      const pass = new RenderPass(scene, eye)
-      pass.clear = false
-      pass.ignoreBackground = true
-      pass.skipShadowMapUpdate = true
-      this.#composer!.addPass(pass)
+      draw(eye, false)
       const turn = new Matrix4().makeTranslation(repeats.x, 0, repeats.z)
         .multiply(new Matrix4().makeRotationY((i + 1) / repeats.count * Math.PI * 2))
         .multiply(new Matrix4().makeTranslation(-repeats.x, 0, -repeats.z))
       return { eye, turn }
     })
+    this.camera.layers.enable(DRAWN_ONCE)
+    draw(this.camera, false)
     if (look.film === 'none') return
 
     const occlusion = new N8AOPostPass(scene, this.camera, innerWidth, innerHeight)
@@ -86,7 +94,9 @@ export class Stage {
 
   render(seconds: number) {
     this.camera.updateMatrixWorld()
-    for (const { eye, turn } of this.#copies) {
+    const still = { eye: this.#sky, turn: new Matrix4() }
+    for (const { eye, turn } of [still, ...this.#copies]) {
+      eye.matrixAutoUpdate = false
       eye.matrix.copy(turn).multiply(this.camera.matrixWorld)
       eye.matrixWorldNeedsUpdate = true
       eye.projectionMatrix.copy(this.camera.projectionMatrix)

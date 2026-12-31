@@ -16,6 +16,7 @@ export type MaterialSource =
   | { from: 'polyhaven'; id: string }
   | { from: 'ambientcg'; id: string }
 export type SkySource = { from: 'polyhaven'; id: string }
+export type SoundSource = { from: 'freesound'; id: number }
 
 export type Hit = { ref: string; title: string; triangles: number; license: License; thumbnail: string }
 export type MaterialMap = 'color' | 'normal' | 'roughness' | 'metalness' | 'opacity'
@@ -106,6 +107,20 @@ export const fetchSky = async (source: SkySource): Download<{ hdr: Buffer }> => 
   const file = (await polyhavenFiles(source.id))['hdri']?.['1k']?.['hdr']
   if (!file) throw new Error(`${source.id} has no 1k HDR`)
   return { hdr: await download(file.url), credit: await polyhavenCredit(source.id) }
+}
+
+/** Freesound's own downloads need an account, so this takes the high quality preview. */
+export const fetchSound = async ({ id }: SoundSource): Download<{ mp3: Buffer }> => {
+  const url = `https://freesound.org/s/${id}/`
+  const page = (await download(url)).toString()
+  const preview = /data-mp3="([^"]+)-lq\.mp3"/.exec(page)?.[1]
+  const [title, author] = /<title>Freesound - (.+) by (.+?)<\/title>/.exec(page)?.slice(1) ?? []
+  if (!preview || !title || !author) throw new Error(`Couldn't read ${url}`)
+  const license = match(/creativecommons\.org\/([a-z]+\/[a-z-]+)/.exec(page)?.[1])
+    .with('publicdomain/zero', () => 'CC0' as const)
+    .with('licenses/by', () => 'CC-BY' as const)
+    .otherwise(other => { throw new Error(`We only use CC0 and CC-BY assets, and this one is "${other}"`) })
+  return { mp3: await download(`${preview}-hq.mp3`), credit: { title, author, license, url } }
 }
 
 const searchPolyhaven = async (query: string, type: 'models' | 'textures' | 'hdris'): Promise<Hit[]> => {

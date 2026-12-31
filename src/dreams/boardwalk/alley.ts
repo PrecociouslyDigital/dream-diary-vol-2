@@ -115,6 +115,13 @@ const fronts = (): Solid[] => [-1, 0, 1].flatMap(n => {
   return [side(-FRONTAGE, -OPPOSITE / 2), side(OPPOSITE / 2, FRONTAGE)]
 })
 
+/** The entrance of the government building, on its side by the roundabout. */
+export const MINISTRY = { z: 15.4, width: 9, steps: 8, rise: 0.17, tread: 0.4 }
+export const ministrySteps = (): Solid[] => Array.from({ length: MINISTRY.steps }, (_, i) => {
+  const out = (MINISTRY.steps - i) * MINISTRY.tread
+  return { centre: [MOUTH - out / 2, (i + 0.5) * MINISTRY.rise, MINISTRY.z], size: [out, MINISTRY.rise, MINISTRY.width + (MINISTRY.steps - i) * 0.3] }
+})
+
 export const PLINTH = { size: 2.6, height: 2.2 }
 
 export const planSolids = (): Solid[] => [
@@ -123,12 +130,12 @@ export const planSolids = (): Solid[] => [
   { centre: [(MOUTH + RIGHT) / 2, 5, OPPOSITE + 0.5], size: [RIGHT - MOUTH, 10, 1] },
   { centre: [RIGHT + 0.5, 5, 5], size: [1, 10, 20] },
   ...fronts(),
+  ...ministrySteps(),
   { centre: [ROUNDABOUT.x, PLINTH.height / 2, ROUNDABOUT.z], size: [PLINTH.size, PLINTH.height, PLINTH.size] },
   ...balconies.flatMap(balcony),
   ...flights.flatMap(stairs),
 ]
 
-/** Whether someone has walked in through the shop door. */
 export const isInShop = ({ x, y, z }: { x: number; y: number; z: number }) =>
   Math.abs(x - SHOP_DOOR[0]) < 0.6 && Math.abs(y - SHOP_DOOR[1]) < 0.5 && z < -0.5
 

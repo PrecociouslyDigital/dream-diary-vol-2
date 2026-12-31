@@ -8,7 +8,7 @@ import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { Batch, block, dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
 import { bakeLight } from '../../engine/light.ts'
 import { carNoise, cityMurmur, footstep } from '../../engine/sound.ts'
-import { alleysAway, balconies, BALCONY, BUILDING, facade, flights, isInShop, LANE, MOUTH, OPPOSITE, OUTER, planSolids, PLINTH, RIGHT, ROUNDABOUT, SHOP_DOOR, TOP, TURN } from './alley.ts'
+import { alleysAway, balconies, BALCONY, BUILDING, facade, flights, isInShop, LANE, MINISTRY, ministrySteps, MOUTH, OPPOSITE, OUTER, planSolids, PLINTH, RIGHT, ROUNDABOUT, SHOP_DOOR, TOP, TURN } from './alley.ts'
 import { DRAWN_ONCE } from '../../engine/stage.ts'
 import { theShop } from './shop.ts'
 import { DOOR } from './shop-plan.ts'
@@ -21,7 +21,7 @@ const WALL = 0.35
 /** The house on the corner, where the alley's building meets the roundabout. */
 const CORNER = { seed: 4, bays: 4, storeys: 6, at: [MOUTH, 0, -8], turn: [0, -90, 0] } as const satisfies { seed: number; bays: number; storeys: number; at: Metres; turn: Metres }
 
-/** Whatever faces the shops across the alley has no windows, doors or ornament. */
+/** The government building's walls have no windows or ornament. */
 const BLANK = { height: 23, slab: { width: 2.4, height: 1.15 } }
 
 const SUN = new Vector3(-0.86, 0.36, 0.36).normalize()
@@ -38,18 +38,22 @@ const LIGHT: Record<Tint, Color> = {
 const loadMaterials = async () => {
   const [granite, sandstone, concrete, asphalt, paving] = await Promise.all([
     material('granite', { color: '#a5a29d', roughness: 0.85 }), material('sandstone', { color: '#e2c193', roughness: 0.95 }),
-    material('concrete', { color: '#c9c3b6' }), material('asphalt', { color: '#8a8780', roughness: 0.6 }), material('paving', { color: '#b5b1a8' }),
+    material('concrete', { color: '#c9c3b6' }), material('asphalt', { color: '#8a8780', roughnessMap: null, roughness: 1 }), material('paving', { color: '#b5b1a8' }),
   ])
   const see = { transparent: true, alphaTest: 0.01, side: DoubleSide, metalness: 0.35, roughness: 0.5, map: null } as const
   const [mesh, railing] = await Promise.all([material('mesh', { ...see, color: '#846440' }), material('meshFine', { ...see, color: '#765634' })])
   return {
     stone: granite, dark: Object.assign(granite.clone(), { color: new Color('#837f79') }),
     sandstone: ['#e2c193', '#d9b688', '#e8cba0'].map(color => Object.assign(sandstone.clone(), { color: new Color(color).multiplyScalar(2.1) })),
+    // The side by the roundabout is in full sun, so it needs a darker stone to look the same.
+    sunnySandstone: ['#d8b88c', '#cfae82', '#dcbf95'].map(color => Object.assign(sandstone.clone(), { color: new Color(color).multiplyScalar(0.8) })),
     concrete, asphalt, paving, mesh, railing,
     bronze: new MeshStandardMaterial({ color: '#7a5a36', metalness: 0.45, roughness: 0.4 }),
+    oldBronze: new MeshStandardMaterial({ color: '#3f2f1e', metalness: 0.35, roughness: 0.55 }),
     joinery: new MeshStandardMaterial({ color: '#d3cbb8', roughness: 0.6 }),
     zinc: new MeshStandardMaterial({ color: '#5f6a70', roughness: 0.5, metalness: 0.3 }),
     glass: new MeshStandardMaterial({ color: '#59666a', transparent: true, opacity: 0.38, roughness: 0.05, metalness: 0.4, depthWrite: false }),
+    kerb: new MeshStandardMaterial({ color: '#8f8c84', roughness: 1 }),
     joint: new MeshStandardMaterial({ color: '#35322f', roughness: 1 }),
     night: new MeshStandardMaterial({ color: '#0c1014', roughness: 0.12, metalness: 0.6 }),
   }
@@ -296,8 +300,8 @@ const buildCornice = (batch: Batch, m: Materials, middle: number, width: number,
   for (let x = -width / 2 + 0.3; x < width / 2; x += 0.8) batch.add(m.concrete, block(0.2, 0.34, 0.42), { at: [middle + x, top + 0.46, 0.2] })
 }
 
-/** A plain wall of big sandstone flags, like the back of a ministry. */
-const buildBlankWall = (batch: Batch, detail: Batch, m: Materials, { from, to, z, turn }: { from: number; to: number; z: number; turn: number }) => {
+/** A plain wall of big sandstone flags. */
+const buildBlankWall = (batch: Batch, detail: Batch, m: Materials, { from, to, z, turn, stones }: { from: number; to: number; z: number; turn: number; stones: readonly Material[] }) => {
   const random = dice(from)
   const { slab, height } = BLANK
   const put = (material: Material, w: number, h: number, d: number, along: number, up: number, out: number, into: Batch) => {
@@ -306,10 +310,42 @@ const buildBlankWall = (batch: Batch, detail: Batch, m: Materials, { from, to, z
   }
   for (let row = 0; row * slab.height < height; row++) for (let left = from - (row % 2) * slab.width / 2; left < to; left += slab.width) {
     const [low, high] = [Math.max(left, from), Math.min(left + slab.width, to)]
-    if (high - low > 0.01) put(random.pick([m.sandstone[0]!, m.sandstone[1]!, m.sandstone[2]!]), high - low - 0.008, slab.height - 0.008, 0.4, (low + high) / 2, (row + 0.5) * slab.height, -0.2, batch)
+    if (high - low > 0.01) put(random.pick([stones[0]!, stones[1]!, stones[2]!]), high - low - 0.008, slab.height - 0.008, 0.4, (low + high) / 2, (row + 0.5) * slab.height, -0.2, batch)
   }
   put(m.joint, to - from, height, 0.02, (from + to) / 2, height / 2, -0.03, detail)
-  put(m.sandstone[0]!, to - from, 0.3, 0.5, (from + to) / 2, height + 0.4, -0.2, batch)
+  put(stones[0]!, to - from, 0.3, 0.5, (from + to) / 2, height + 0.4, -0.2, batch)
+}
+
+/** Broad steps up to tall bronze doors that are always shut. */
+const buildMinistry = (batch: Batch, detail: Batch, m: Materials) => {
+  const [stone, dark] = [m.sunnySandstone[2]!, m.sunnySandstone[1]!]
+  for (const { centre, size } of ministrySteps()) batch.add(stone, block(...size), { at: centre })
+  const floor = MINISTRY.steps * MINISTRY.rise
+  const put = (material: Material, wide: number, tall: number, deep: number, along: number, up: number, out: number, into = batch) =>
+    into.add(material, block(deep, tall, wide), { at: [MOUTH - out, floor + up, MINISTRY.z + along] })
+  for (const side of [-1, 1]) {
+    put(dark, 1.3, 1.5, 2.6, side * (MINISTRY.width / 2 + 1.1), 0.75 - floor, 1.3)
+    put(stone, 1.5, 0.18, 2.8, side * (MINISTRY.width / 2 + 1.1), 1.59 - floor, 1.4)
+    for (const along of [1.95, 3.7]) {
+      put(stone, 0.95, 9.4, 0.5, side * along, 4.7, 0.25)
+      put(dark, 1.15, 0.4, 0.62, side * along, 0.2, 0.31)
+      put(dark, 1.15, 0.3, 0.62, side * along, 9.3, 0.31)
+    }
+  }
+  put(stone, 9.4, 1.5, 0.75, 0, 10.2, 0.37)
+  put(dark, 9.9, 0.32, 1.15, 0, 11.1, 0.57)
+  put(stone, 8.4, 0.8, 0.5, 0, 11.6, 0.25)
+  put(m.night, 2.9, 6.4, 0.1, 0, 3.2, 0.03)
+  for (const side of [-1, 1]) {
+    put(m.oldBronze, 1.3, 6, 0.12, side * 0.67, 3, 0.1)
+    for (let panel = 0; panel < 5; panel++) {
+      put(m.oldBronze, 0.98, 0.94, 0.06, side * 0.67, 0.68 + panel * 1.16, 0.19, detail)
+      put(m.oldBronze, 0.62, 0.58, 0.05, side * 0.67, 0.68 + panel * 1.16, 0.24, detail)
+    }
+    put(m.oldBronze, 0.05, 0.9, 0.09, side * 0.12, 1.25, 0.27, detail)
+    put(dark, 0.3, 6.6, 0.24, side * 1.55, 3.3, 0.12)
+  }
+  put(dark, 3.5, 0.4, 0.4, 0, 6.7, 0.2)
 }
 
 const buildRoof = (batch: Batch, m: Materials, middle: number, width: number, top: number) => {
@@ -360,7 +396,7 @@ const buildRoundabout = async (batch: Batch, m: Materials): Promise<Object3D[]> 
   batch.add(m.paving, ringSlice(road, front * 1.3, KERB), here)
   const [white, yellow] = [new MeshStandardMaterial({ color: '#cfcfc8', roughness: 0.8 }), new MeshStandardMaterial({ color: '#c9a227', roughness: 0.8 })]
   for (const [radius, out] of [[plaza, 1], [road, -1]] as const) {
-    batch.add(m.concrete, ringSlice(radius - 0.12, radius + 0.12, KERB + 0.01), here)
+    batch.add(m.kerb, ringSlice(radius - 0.12, radius + 0.12, KERB + 0.01), here)
     for (const lane of [0.32, 0.52]) batch.add(yellow, ringSlice(radius + out * lane - 0.04, radius + out * lane + 0.04, 0.012), here)
   }
   const lanes = (plaza + road) / 2
@@ -372,7 +408,7 @@ const buildRoundabout = async (batch: Batch, m: Materials): Promise<Object3D[]> 
   }
   for (let stripe = plaza + 0.9; stripe < road - 0.6; stripe += 1.15) batch.add(white, block(0.6, 0.01, 3), { at: [x + stripe, 0.008, z] })
 
-  const [bollard, lamp, bench] = await Promise.all([model('bollard'), model('lampPost'), model('bench')])
+  const [bollard, lamp] = await Promise.all([model('bollard'), model('lampPost')])
   const around = (radius: number, degrees: number, turn: number, scale = 1): Placement => {
     const radians = degrees * Math.PI / 180
     return { at: [x + radius * Math.cos(radians), KERB, z - radius * Math.sin(radians)], turn: [0, degrees + turn, 0], scale }
@@ -380,7 +416,6 @@ const buildRoundabout = async (batch: Batch, m: Materials): Promise<Object3D[]> 
   return [
     scatter(bollard, [-1, 0, 1].map((n): Placement => ({ at: [MOUTH + 0.8, 0.02, z + n * 2] })).concat([-34, -27, -20, 20, 27, 34].map(d => around(road + 0.7, d, 0)))),
     scatter(lamp, [around(road + 1.6, -15, 0), around(road + 1.6, 15, 180)]),
-    scatter(bench, [around(plaza - 1.6, 24, 90), around(plaza - 1.6, -24, 90)]),
   ]
 }
 
@@ -390,21 +425,64 @@ const CRUISE = LANE_RADIUS * Math.PI * 2 / SECONDS_PER_LAP
 /** The car stops this far short of anyone in its way. */
 const POLITE = 3.4
 
+/** A spot measured from the centre of the roundabout, facing outwards. */
+const ringSpot = (degrees: number, out: number, turn: number, scale = 1): Placement => {
+  const radians = degrees * Math.PI / 180
+  return { at: [out * Math.cos(radians), KERB, -out * Math.sin(radians)], turn: [0, degrees + turn, 0], scale }
+}
+// The alleys all match, so the middle is deliberately lopsided. It is how you can tell you've come back round.
+const BENCHES = [[18, 5.6], [47, 6.4], [128, 5.4], [205, 6.6], [226, 6.5]] as const
+const TREES = [{ degrees: 84, out: 5.6, preset: 'Ash Medium', scale: 0.17, seed: 11 }, { degrees: 296, out: 4.7, preset: 'Oak Medium', scale: 0.15, seed: 29 }] as const
+const PLANTERS = [{ degrees: 160, out: 6.3, length: 2.4 }, { degrees: 338, out: 6.7, length: 1.5 }] as const
+
+const plantGarden = async (): Promise<Group> => {
+  const { Tree } = await import('@dgreenheck/ez-tree')
+  const grow = (preset: string, seed: number) => {
+    const tree = new Tree()
+    tree.loadPreset(preset)
+    tree.options.seed = seed
+    tree.generate()
+    return tree
+  }
+  const garden = new Group()
+  for (const { degrees, out, preset, scale, seed } of TREES) {
+    const tree = grow(preset, seed)
+    tree.applyMatrix4(matrix(ringSpot(degrees, out, 0, scale)))
+    garden.add(tree)
+  }
+  const [steel, soil] = [new MeshStandardMaterial({ color: '#2f4a3a', roughness: 0.5 }), new MeshStandardMaterial({ color: '#2b2019', roughness: 1 })]
+  for (const { degrees, out, length } of PLANTERS) {
+    const planter = new Group()
+    const box = new Mesh(block(0.95, 0.8, length), steel)
+    box.position.y = 0.4
+    const earth = new Mesh(block(0.85, 0.04, length - 0.1), soil)
+    earth.position.y = 0.8
+    planter.add(box, earth)
+    for (let along = -length / 2 + 0.4; along < length / 2; along += 0.55) {
+      const bush = grow('Bush 1', Math.round(degrees + along * 100))
+      bush.applyMatrix4(matrix({ at: [0, 0.78, along], scale: 0.055 }))
+      planter.add(bush)
+    }
+    planter.applyMatrix4(matrix(ringSpot(degrees, out, 0)))
+    garden.add(planter)
+  }
+  return garden
+}
+
 /** The statue in the middle, and one car with nobody in it that goes round and round, and never hits anyone. */
 const buildMiddle = async (stone: Material) => {
-  const [rider, cab, littleCar] = await Promise.all((['rider', 'cab', 'littleCar'] as const).map(model))
+  const [rider, cab, bench, garden] = await Promise.all([model('rider'), model('cab'), model('bench'), plantGarden()])
   const middle = new Group()
   middle.position.set(ROUNDABOUT.x, 0, ROUNDABOUT.z)
   const plinth = new Mesh(block(PLINTH.size - 0.4, PLINTH.height, PLINTH.size - 0.4), stone)
   plinth.position.y = PLINTH.height / 2
   const step = new Mesh(block(PLINTH.size + 0.6, 0.35, PLINTH.size + 0.6), stone)
   step.position.y = 0.2
-  rider!.position.y = PLINTH.height
-  const cars = [cab!, littleCar!]
-  middle.add(plinth, step, rider!, ...cars)
+  rider.position.y = PLINTH.height
+  middle.add(plinth, step, rider, cab, garden, scatter(bench, BENCHES.map(([degrees, out]) => ringSpot(degrees, out, -90))))
   middle.traverse(part => { part.layers.set(DRAWN_ONCE); part.castShadow = false })
 
-  let [angle, speed, current] = [2.4, CRUISE, 0]
+  let [angle, speed] = [2.4, CRUISE]
   let noise: ReturnType<typeof carNoise> | undefined
   const spot = new Vector3()
   return {
@@ -426,18 +504,14 @@ const buildMiddle = async (stone: Material) => {
 
       spot.set(Math.cos(angle) * LANE_RADIUS, 0, -Math.sin(angle) * LANE_RADIUS)
       const way = middle.localToWorld(spot.clone()).sub(feet).setY(0)
-      if (way.length() > 25 && way.dot(looking) < -5) current = Math.floor(angle / (Math.PI * 2)) % 2 === 0 ? 0 : 1
-      cars.forEach((car, i) => {
-        car.visible = i === current
-        car.position.copy(spot)
-        car.rotation.y = angle + Math.PI
-      })
+      cab.position.copy(spot)
+      cab.rotation.y = angle + Math.PI
       noise?.move(way.length(), way.clone().normalize().dot(new Vector3(-looking.z, 0, looking.x).normalize()), speed / CRUISE)
     },
   }
 }
 
-/** Where the shop's own floor plan sits in the alley. */
+/** Add this to a position in the shop to get the same position in the street. */
 const TO_SHOP = new Vector3(SHOP_DOOR[0] - DOOR.x, SHOP_DOOR[1], -0.12)
 
 const STRIDE = 0.78
@@ -449,7 +523,8 @@ export const street: DreamScene = {
   ending: 'cut',
   closeUps: {
     behind: { shot: { feet: [-11.6, 0, 5], yaw: 90, pitch: 4, fov: 78 }, picturedAt: 0 },
-    plaza: { shot: { feet: [-37, 0, 11], yaw: 45, pitch: 7, fov: 88 }, picturedAt: 4 },
+    plaza: { shot: { feet: [-36, 0, 14.5], yaw: 38, pitch: 5, fov: 88 }, picturedAt: 4 },
+    ministry: { shot: { feet: [-33, 0, 11], yaw: -108, pitch: 9, fov: 82 }, picturedAt: 1 },
     along: { shot: { feet: [-9, 0, 5.4], yaw: -84, pitch: 8, fov: 72 }, picturedAt: 0 },
     door: { shot: { feet: [0.7, 3 * STOREY, 1.45], yaw: 14, pitch: -3, fov: 72 }, picturedAt: 0 },
   },
@@ -471,8 +546,9 @@ export const street: DreamScene = {
     batch.add(m.asphalt, block(RIGHT - MOUTH, 0.2, OPPOSITE), { at: [(RIGHT + MOUTH) / 2, -0.1, OPPOSITE / 2] })
     batch.add(m.concrete, block(RIGHT - MOUTH, 0.12, 1.6), { at: [(RIGHT + MOUTH) / 2, 0, 0.8] })
     buildRoof(batch, m, CENTRE, BAYS * BAY, TOP)
-    buildBlankWall(batch, detail, m, { from: MOUTH, to: RIGHT, z: OPPOSITE, turn: 180 })
-    buildBlankWall(batch, detail, m, { from: OPPOSITE, to: OPPOSITE + 16, z: MOUTH, turn: -90 })
+    buildBlankWall(batch, detail, m, { from: MOUTH, to: RIGHT, z: OPPOSITE, turn: 180, stones: m.sandstone })
+    buildBlankWall(batch, detail, m, { from: OPPOSITE, to: OPPOSITE + 16, z: MOUTH, turn: -90, stones: m.sunnySandstone })
+    buildMinistry(batch, detail, m)
     buildBalconies(batch, detail, m)
     buildStairs(detail, m)
 

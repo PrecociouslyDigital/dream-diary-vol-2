@@ -35,8 +35,8 @@ export const SNOW = shelves('globeSnow', 'globeHouse', 'snackTrio', 'dolls')
 /** The shelf at the very back. The pan sits on top of it, with its rim just above eye level. */
 export const PAN_SHELF = { x: 0.9, z: -11.9, scale: 0.85 }
 export const PAN: Metres = [PAN_SHELF.x, UNIT.height * PAN_SHELF.scale + 0.1, PAN_SHELF.z + 0.25]
-/** The crate the shopkeeper stands on to reach the pan. */
-export const CRATE: Metres = [0.31, 0, -11.2]
+/** Where the shopkeeper stands to turn the pan. */
+export const BESIDE_PAN: Metres = [0.12, 0, -11]
 
 /** Each row touches the opposite wall from the last, so the way through weaves between them. */
 export const ROWS: readonly { left: number; z: number; front: readonly Display[]; back: readonly Display[] }[] = [
@@ -62,6 +62,5 @@ export const planSolids = (): Solid[] => [
     return { centre: [left + width / 2, UNIT.height / 2, z], size: [width, UNIT.height, UNIT.depth * 2] }
   }),
   { centre: [PAN_SHELF.x, UNIT.height / 2, PAN_SHELF.z], size: [UNIT.length, UNIT.height, UNIT.depth * 2 * PAN_SHELF.scale] },
-  { centre: [CRATE[0], 0.3, CRATE[2]], size: [0.36, 0.6, 0.36] },
   { centre: [COUNTER.at[0], COUNTER.size[1] / 2, COUNTER.at[2]], size: COUNTER.size },
 ]

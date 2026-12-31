@@ -80,7 +80,7 @@ const CHIPS: readonly Morsel[] = [
   { at: [0.034, 0.018, 0.036], turn: 0.2, tip: -0.45 }, { at: [-0.026, 0.02, -0.02], turn: 1.7, tip: -0.5 },
 ]
 
-/** The goop is a cube of space this many metres across. */
+/** The goop is drawn inside a cube this many metres across. */
 const SPAN = 0.19
 const DEPTH = 0.03
 type Blob = { at: Metres; radius: number }
@@ -121,7 +121,8 @@ const REDRAWS_PER_SECOND = 20
 /** How far things slide when the pan is fully tilted, in metres. Thick caramel takes a few seconds to get there. */
 const SLUMP = { goop: 0.011, food: 0.006, seconds: 1.6 }
 
-export const caramelMess = () => {
+/** `onPop` hears about each bubble as it bursts, with its size from 0 to 1. */
+export const caramelMess = (onPop: (size: number) => void) => {
   const food = new Group()
   const flesh = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: DoubleSide })
   const crisp = new MeshStandardMaterial({ color: '#c98a2c', roughness: 0.6, side: DoubleSide })
@@ -158,6 +159,7 @@ export const caramelMess = () => {
     food,
     /** `tilt` runs from 0 for a level pan to 1 for one tipped all the way towards +z. */
     cook(seconds: number, tilt: number) {
+      for (const bubble of bubbles) if (swell(bubble, time) > 0 && swell(bubble, time + seconds) === 0) onPop((bubble.size - 0.0028) / 0.0034)
       time += seconds
       slump += (tilt - slump) * (1 - Math.exp(-seconds / SLUMP.seconds))
       for (const { mesh, rest } of morsels) mesh.position.z = rest.z + slump * SLUMP.food

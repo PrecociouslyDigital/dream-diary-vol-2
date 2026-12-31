@@ -11,9 +11,7 @@ export type Front =
   | { kind: 'shop'; tint: Tint; paint: Paint; seed: number; hasAwning: boolean }
   /** The windowless shop at the end of the climb. */
   | { kind: 'dream shop' }
-  /** A shop with its wooden boards up. */
   | { kind: 'boarded shop'; paint: Paint; seed: number }
-  /** A pair of tall French windows. */
   | { kind: 'windows'; lit: readonly [Tint | 'dark', Tint | 'dark'] }
 
 export type Facade = readonly (readonly Front[])[]

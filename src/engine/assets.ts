@@ -30,7 +30,7 @@ const loadModel = once((id: ModelId) => gltf.loadAsync(`assets/models/${id}.glb`
 /** A clone, which still shares geometry and materials with every other clone. */
 export const model = async (id: ModelId): Promise<Group> => (await loadModel(id)).scene.clone()
 
-/** A model with a skeleton, and the animations that came with it. */
+/** Use instead of `model` for models with a skeleton. */
 export const actor = async (id: ModelId): Promise<{ body: Object3D; clips: AnimationClip[] }> => {
   const { scene, animations } = await loadModel(id)
   return { body: cloneSkinned(scene), clips: animations }
