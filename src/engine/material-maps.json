@@ -1,0 +1,63 @@
+{
+  "brick": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "brickDark": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "concrete": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "asphalt": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "mesh": [
+    "color",
+    "metalness",
+    "normal",
+    "opacity",
+    "roughness"
+  ],
+  "meshFine": [
+    "color",
+    "metalness",
+    "normal",
+    "opacity",
+    "roughness"
+  ],
+  "metal": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "corrugated": [
+    "color",
+    "metalness",
+    "normal",
+    "roughness"
+  ],
+  "ceilingTile": [
+    "color",
+    "metalness",
+    "normal",
+    "roughness"
+  ],
+  "lino": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "plaster": [
+    "color",
+    "normal",
+    "roughness"
+  ]
+}

@@ -1,0 +1,47 @@
+# Dream diary
+
+Each dream becomes a short first-person game that runs in a browser.
+
+## How a dream gets made
+
+1. The dreamer describes a dream and names one to three shots that stand out.
+2. Claude builds those shots and sends pictures. The two iterate until the shots look right to the dreamer.
+3. Claude builds the rest of the game around the shots, with guidance.
+4. The dreamer does a final pass, and may add voice lines or music.
+5. Publish.
+
+The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and say what you assumed. Send each shot as soon as it is worth looking at.
+
+## Taste
+
+- Write no text in the game: no labels, instructions, menus or subtitles. Players already know first-person controls. Lettering that comes with a found model is fine.
+- Kitbash from free libraries before modelling anything by hand.
+- Keep what the dreamer described, however odd. Ask about nothing the dream leaves open; choose something and mention it.
+
+## Commands
+
+- `npm run search -- <model|material|sky> <query>...` searches Poly Haven, ambientCG and Objaverse. It saves a numbered contact sheet to `.cache/search/`.
+- `npm run assets` downloads and shrinks everything in `assets.manifest.ts`, and writes `CREDITS.md`.
+- `npm run shoot -- <scene>...` saves a picture of each scene's shot to `shots/`. `npm run shoot -- gallery` draws every model with its name and size.
+- `npm run dev` starts the game. Press Tab to nudge things: double-click a prop, then drag it. T moves, R turns and G resizes. Every drop is saved to `src/engine/layout.json`.
+- `npm run build` type-checks and builds.
+
+## Git
+
+This is a personal project, so work directly on `main`. Commit and push at each logical step.
+
+## Adding things
+
+- **An asset**: search, look at the contact sheet, add it to `assets.manifest.ts`, run `npm run assets`, then check it in the gallery. Many Objaverse models arrive lying down or at a strange size. Fix those with `turn` and `height` in the manifest.
+- **A dream**: add a folder in `src/dreams/` that exports a `Dream`. Each scene opens on its shot.
+- **A prop the dreamer may want to move**: add it with `place`, which gives it a name.
+
+Only use CC0 and CC-BY assets. Avoid models of characters and brands that belong to someone else. Objaverse downloads come from Hugging Face, which limits anonymous requests, so the environment needs a Hugging Face token.
+
+## Code
+
+- Use an existing library before writing your own. Rapier does the physics, for example.
+- Work out what goes where in pure functions, and keep loading, drawing and input in a thin outer layer.
+- Branch with `match(...).exhaustive()` from `ts-pattern`.
+- Let the compiler catch mistakes. Asset names are typed, so a misspelled one does not build.
+- When something is tedious, build a tool for it and add it to the commands above.
