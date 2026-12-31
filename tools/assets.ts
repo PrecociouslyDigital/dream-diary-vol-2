@@ -122,6 +122,7 @@ for (const [name, model] of Object.entries(manifest.models)) {
       await doc.transform(metalRough(), dequantize(), flatten(), dedup())
       unshare(doc)
       standUp(doc, model.turn ?? [0, 0, 0], model.height)
+      if (model.isFlat) for (const mesh of doc.getRoot().listMeshes()) for (const part of mesh.listPrimitives()) part.setAttribute('NORMAL', null).setAttribute('TANGENT', null)
       await doc.transform(join(), weld())
     }
     const before = countTriangles(doc)

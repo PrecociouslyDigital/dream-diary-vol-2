@@ -26,13 +26,14 @@ In the game:
 
 - Stairs are out at the ends of the balconies and swap sides, so the player walks past every shop on a level before going up. They are laid out irregularly.
 - The first balcony has no shop doors, so the player has to climb. Above it, the same shop is behind a door at every dead end, so the player never has to turn back.
+- Behind the shop windows are bakeries, coffee shops, restaurants, clothes shops, and shops of odds and ends. They are lit and open, and nobody is in them. Signs stay inside the shops, on a wall or standing up. Nothing hangs outside.
 - The blank building has broad steps up to tall shut doors on its street side. It has no sign.
 - The street is a roundabout with a statue in the middle and five identical alleys. Every way out leads to the same alley, so the only way on is up to the shop. The middle is lopsided, with two trees, a couple of planters, and benches that face the statue.
 - There are no cars.
 - The ground is brick, with asphalt only on the roundabout. It has no visible seams.
 - The light in the plaza has no direction, because each alley has its own sun. The light changes gradually across the road between them, and never jumps as the player walks round.
 - The trees stand in round beds of earth with a brick trim.
-- The alley never ends. Past the stairs it repeats, and the player is put back by one repeat without seeing it. Haze closes off the roundabout behind them before that happens. They can still turn round and walk back out.
+- The alley never ends. Past the stairs it repeats, and the player is put back by one repeat without seeing it. Haze closes off the roundabout behind them before that happens. They can still turn round and walk back out. The roundabout stays in view until the haze has covered it.
 - The city is a faint murmur with single sounds in it, such as a passing moped or a church bell. It must not roar like wind. Footsteps are quiet, at an easy walking pace.
 - The shop already looks fullbright through its door, and its tubes can be heard humming as the player comes close. Nothing changes at the moment of going in.
 

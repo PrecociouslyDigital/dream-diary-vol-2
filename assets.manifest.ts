@@ -7,6 +7,8 @@ type Model = {
   /** Degrees about x, y and z that stand the model upright, facing +z. */
   turn?: readonly [number, number, number]
   triangles?: number
+  /** Flat-shades the model, so that hard edges don't stop it reaching `triangles`. */
+  isFlat?: true
   textureSize?: 256 | 512 | 1024
   /** Keeps the animations, and the one skeleton with this index. */
   animated?: { skin: number }
@@ -68,6 +70,29 @@ export const manifest = define({
     peasCarrot: { source: objaverse('635bdaa39ce44523823ccaf7a239d522'), height: 0.24, triangles: 1500 },
     snackTrio: { source: objaverse('fb44add4533149ab9dc559ec34d1b96c'), height: 0.24, triangles: 4000 },
     chipBag: { source: objaverse('7116fcdfbc3b4ad0bd578d6728915f84'), height: 0.26, triangles: 1500 },
+
+    loaf: { source: objaverse('a605905280c54e90ae8876b50f93f2d1'), height: 0.13, triangles: 500, textureSize: 256 },
+    baguette: { source: objaverse('3a3ffc68e286474a85377f4e9e7292bf'), height: 0.085, triangles: 500, isFlat: true, textureSize: 256 },
+    croissant: { source: polyhaven('croissant'), triangles: 500, textureSize: 256 },
+    breadBasket: { source: objaverse('bb7e9cf4496f420c8d825d2e507f124b'), height: 0.4, triangles: 2500 },
+    cake: { source: polyhaven('strawberry_chocolate_cake'), triangles: 1500, textureSize: 256 },
+    pretzel: { source: objaverse('afebd0f2418a4daca865cca0e485726f'), triangles: 1500, textureSize: 256 },
+    espressoMachine: { source: objaverse('bab05bc7805d4b0dbc2cdcbb48441956'), height: 0.5, triangles: 4000 },
+    cup: { source: objaverse('f94f06d5782b4b9eb7f19508c912c854'), height: 0.075, triangles: 600, textureSize: 256 },
+    cafeBoard: { source: objaverse('091c13376ab444db9ca72b965fa9df2f'), height: 1 },
+    espressoSign: { source: objaverse('6c4f52c52f66432f990cac928b6da690'), height: 0.3, triangles: 5000, isFlat: true, textureSize: 256 },
+    cafeChair: { source: objaverse('30861044fa0d4d0b858cdc9eaa843af4'), height: 0.88, triangles: 1000, textureSize: 256 },
+    stool: { source: polyhaven('metal_stool_01'), triangles: 1000, textureSize: 256 },
+    cafeTable: { source: objaverse('4517652104744f4981defb6d4d18e481'), height: 0.74, textureSize: 256 },
+    wineBottle: { source: objaverse('f2593afa7d63416a8acf4abe8fcbfcf7'), height: 0.31, triangles: 500, textureSize: 256 },
+    wineGlass: { source: objaverse('a47ae444076342ccbcb3670598a4fcf2'), height: 0.2, triangles: 500, textureSize: 256 },
+    copperLamp: { source: objaverse('4e71f7415f4b4167a270e24e75ef62a9'), height: 0.4, triangles: 800, textureSize: 256 },
+    openSign: { source: objaverse('9a924db296cf4a1eb12991702ab48da5'), triangles: 1900, textureSize: 256 },
+    dressForm: { source: objaverse('edce03ca9ee8410b8e0485504597389b'), height: 1.6, triangles: 2500 },
+    beadedDress: { source: objaverse('a9643e0991d544eca968de7a7f9af140'), height: 1, triangles: 2500 },
+    printDress: { source: objaverse('2612be461f424810ad1b1630d466b5ee'), height: 1, triangles: 2500 },
+    shirt: { source: objaverse('c8d6912dc26340768dfaca1a83c4dd5e'), height: 0.7, triangles: 1200 },
+    handbag: { source: objaverse('5c1fbd5bb1fd4c3f952293cd5afaf4fc'), height: 0.42, triangles: 800, textureSize: 256 },
 
     catGold: { source: objaverse('9c1cd4d051bc419b8ce121f9cd2730ff'), height: 0.2, triangles: 4000 },
     catWhite: { source: objaverse('118f19a1e9a1479285a3141c0d1f9b3f'), height: 0.2, triangles: 4000 },

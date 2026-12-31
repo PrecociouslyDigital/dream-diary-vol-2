@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, Euler, Float32BufferAttribute, FrontSide, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  Box3, BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, Euler, Float32BufferAttribute, FrontSide, Group, InstancedMesh, MathUtils, Matrix3, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   Object3D, Quaternion, TubeGeometry, Vector3, type Material,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -62,14 +62,15 @@ export class Batch {
   }
 }
 
-/** Many copies of one model, with one draw call per mesh in it. */
-export const scatter = (model: Object3D, placements: readonly Placement[]): Group => {
+/** Many copies of one model, with one draw call per mesh in it. `dyes` multiply the colours of each copy. */
+export const scatter = (model: Object3D, placements: readonly Placement[], dyes?: readonly Color[]): Group => {
   const group = new Group()
   model.updateMatrixWorld(true)
   model.traverse(part => {
     if (!(part instanceof Mesh)) return
     const copies = new InstancedMesh(part.geometry, part.material, placements.length)
     placements.forEach((p, i) => copies.setMatrixAt(i, matrix(p).multiply(part.matrixWorld)))
+    dyes?.forEach((dye, i) => copies.setColorAt(i, dye))
     copies.castShadow = copies.receiveShadow = true
     copies.computeBoundingSphere()
     group.add(copies)
@@ -240,4 +241,24 @@ export const fullbright = (model: Object3D): Object3D => {
     if (part instanceof Mesh) part.material = Array.isArray(part.material) ? part.material.map(flatten) : flatten(part.material)
   })
   return model
+}
+
+/** Paints soft light from above onto a model, in place of the scene's light and shadow. `isGlowing` keeps its glowing parts bright. */
+export const paintedLight = (model: Object3D, isGlowing: boolean): Object3D => {
+  model.traverse(part => {
+    if (!(part instanceof Mesh)) return
+    const geometry = part.geometry.clone() as BufferGeometry
+    if (!geometry.hasAttribute('normal')) geometry.computeVertexNormals()
+    const [normal, turned] = [geometry.getAttribute('normal'), new Matrix3().getNormalMatrix(part.matrixWorld)]
+    const light = Array.from({ length: normal.count }, (_, i) => {
+      const { y, z } = new Vector3().fromBufferAttribute(normal, i).applyNormalMatrix(turned)
+      return 0.68 + 0.27 * y + 0.12 * z
+    })
+    geometry.setAttribute('color', new Float32BufferAttribute(light.flatMap(n => [n, n, n]), 3))
+    part.geometry = geometry
+    const { material } = part
+    if (!(material instanceof MeshStandardMaterial)) return
+    part.material = Object.assign(material.clone(), isGlowing && material.emissive.getHex() !== 0 ? { color: material.emissive, map: material.emissiveMap } : { vertexColors: true })
+  })
+  return fullbright(model)
 }

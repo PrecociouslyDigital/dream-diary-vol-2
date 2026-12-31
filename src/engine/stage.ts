@@ -4,7 +4,7 @@ import {
 } from 'postprocessing'
 import { N8AOPostPass } from 'n8ao'
 import { DoorwayEffect, type Doorway } from './doorway.ts'
-import { Box2, HalfFloatType, Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Vector2, Vector3, WebGLRenderer, type Object3D, type Scene, type WebGLRenderTarget } from 'three'
+import { Box2, HalfFloatType, LOD, Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Vector2, Vector3, WebGLRenderer, type Object3D, type Scene, type WebGLRenderTarget } from 'three'
 import { openingOnScreen } from './opening.ts'
 
 export type Look =
@@ -89,14 +89,21 @@ export class Stage {
   warm(view: View) {
     this.show(view)
     const changed: { part: Object3D; frustumCulled: boolean; visible: boolean }[] = []
+    const levels: LOD[] = []
     for (const scene of [view.scene, ...view.held ? [view.held] : []]) scene.traverse(part => {
       changed.push({ part, frustumCulled: part.frustumCulled, visible: part.visible })
       part.frustumCulled = false
       part.visible = true
+      if (part instanceof LOD) {
+        // Drawing would otherwise hide all but one level. Every level has to be drawn once.
+        part.autoUpdate = false
+        levels.push(part)
+      }
     })
     this.renderer.shadowMap.needsUpdate = true
     this.render(0, true)
     for (const { part, frustumCulled, visible } of changed) Object.assign(part, { frustumCulled, visible })
+    for (const level of levels) level.autoUpdate = true
     this.renderer.shadowMap.needsUpdate = true
     this.render(0)
     // Reading a pixel back waits for the graphics card to finish.
