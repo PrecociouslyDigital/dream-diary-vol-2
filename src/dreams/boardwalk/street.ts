@@ -762,7 +762,8 @@ export const street: DreamScene = {
     sun.castShadow = true
     sun.shadow.mapSize.setScalar(4096)
     Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 30, bottom: -26, near: 1, far: 160 })
-    sun.shadow.bias = -0.002
+    // Keep this small, or shadows detach from the feet of things.
+    sun.shadow.bias = -0.0001
     sun.shadow.normalBias = 0.05
     sun.shadow.radius = 3
     scene.add(batch.build(), corner.walls, ...details, sun, sun.target, ...haze.curtains, stretches)
