@@ -8,8 +8,7 @@ export type Metres = readonly [x: number, y: number, z: number]
 /** Where a scene starts you and which way you look. Angles are in degrees. */
 export type Shot = { feet: Metres; yaw: number; pitch: number; fov: number }
 
-/** `again` puts the player back where the scene started. */
-export type Moment = 'staying' | 'leaving' | 'again'
+export type Moment = 'staying' | 'leaving'
 
 export type World = {
   scene: Scene
@@ -19,6 +18,10 @@ export type World = {
   look: Look
   /** Draws the scene again at even turns around an upright line. Anything on the `DRAWN_ONCE` layer is drawn only once. */
   repeats?: Repeats
+  /** Drawn over everything else, from a camera that never moves. */
+  held?: Scene
+  /** Called each time the player enters. Scenes that share objects take them back here. */
+  arrive?(): void
   update(seconds: number, player: Player): Moment
   /** Starts the sounds that play for as long as the player is here, and returns a way to stop them. */
   startSound?(): () => void
@@ -33,7 +36,6 @@ export type DreamScene = {
   closeUps?: Readonly<Record<string, { shot: Shot; picturedAt: number }>>
   /** How many seconds into the scene `npm run shoot` takes its picture. */
   picturedAt: number
-  ending: 'cut' | 'wake up'
   load(stage: Stage): Promise<World>
 }
 

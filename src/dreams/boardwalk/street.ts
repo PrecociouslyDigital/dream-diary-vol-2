@@ -520,7 +520,6 @@ export const street: DreamScene = {
   name: 'street',
   shot: { feet: [-11.6, 0, 6.3], yaw: -46, pitch: 38, fov: 82 },
   picturedAt: 0,
-  ending: 'cut',
   closeUps: {
     behind: { shot: { feet: [-11.6, 0, 5], yaw: 90, pitch: 4, fov: 78 }, picturedAt: 0 },
     plaza: { shot: { feet: [-36, 0, 14.5], yaw: 38, pitch: 5, fov: 88 }, picturedAt: 4 },
@@ -555,7 +554,11 @@ export const street: DreamScene = {
     const [plants, awning, middle, souvenirs, furniture] = await Promise.all([
       placePlants(), model('awning'), buildMiddle(m.sandstone[1]!), theShop(), buildRoundabout(batch, m),
     ])
-    souvenirs.room.position.copy(TO_SHOP)
+    const arrive = () => {
+      souvenirs.room.position.copy(TO_SHOP)
+      scene.add(souvenirs.room)
+    }
+    arrive()
     const hang = ({ red, green, blue }: Awnings) => [scatter(dyed(awning, '#7a2a24'), red), scatter(dyed(awning, '#2f5240'), green), scatter(dyed(awning, '#2c3f5c'), blue)]
     const neighbour = ({ seed, bays, storeys, at, turn }: typeof CORNER) => {
       const [solid, fine] = [new Batch(), new Batch()]
@@ -594,6 +597,7 @@ export const street: DreamScene = {
     let stepped = 0
     return {
       scene,
+      arrive,
       solids: planSolids(),
       look: { film: 'video', exposure: 1.9, bloom: 0.25, grain: 0.07, vignette: 0.4, saturation: 0.08, contrast: 0.12, fringe: 0.0006 },
       repeats: { x: ROUNDABOUT.x, z: ROUNDABOUT.z, count: ROUNDABOUT.alleys },

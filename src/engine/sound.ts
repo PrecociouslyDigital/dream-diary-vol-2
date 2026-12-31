@@ -116,6 +116,9 @@ const recording = (id: SoundId) => {
   return known
 }
 
+/** Fetches recordings ahead of time, so that the first one isn't late. */
+export const loadSounds = (ids: readonly SoundId[]) => Promise.all(ids.map(recording))
+
 /** Plays a recording once, at a slightly different pitch each time. */
 export const playSound = async (id: SoundId, volume = 1) => {
   const context = audio()

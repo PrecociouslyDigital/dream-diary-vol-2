@@ -150,16 +150,21 @@ for (const [name, sky] of Object.entries(manifest.skies)) {
 }
 
 const ffmpeg = (...args: string[]) => execFileSync('ffmpeg', ['-hide_banner', '-y', ...args], { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' })
-for (const [name, sound] of Object.entries(manifest.sounds) as [string, { source: SoundSource; from?: number; seconds?: number }][]) {
+for (const [name, sound] of Object.entries(manifest.sounds) as [string, { source: SoundSource; from?: number; seconds?: number; below?: number; speed?: number }][]) {
   await attempt(name, cached('sounds', name, sound, async () => {
     const { mp3, credit } = await fetchSound(sound.source)
     const [raw, out] = [`.cache/${name}.mp3`, `${OUT}/sounds/${name}.mp3`]
     await writeFile(raw, mp3)
     const cut = [...sound.from ? ['-ss', `${sound.from}`] : [], ...sound.seconds ? ['-t', `${sound.seconds}`] : []]
     const trim = 'silenceremove=start_periods=1:start_threshold=-45dB'
-    const loudness = spawnSync('ffmpeg', ['-hide_banner', ...cut, '-i', raw, '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr
+    const shape = [
+      'aresample=44100', trim,
+      ...sound.speed ? [`asetrate=${44100 * sound.speed}`, 'aresample=44100'] : [],
+      ...sound.below ? [`lowpass=f=${sound.below}`, `lowpass=f=${sound.below}`] : [],
+    ].join()
+    const loudness = spawnSync('ffmpeg', ['-hide_banner', ...cut, '-i', raw, '-af', `${shape},volumedetect`, '-f', 'null', '-'], { encoding: 'utf8' }).stderr
     const peak = Number(/max_volume: (-?[\d.]+) dB/.exec(loudness)?.[1] ?? 0)
-    ffmpeg(...cut, '-i', raw, '-af', `${trim},volume=${-3 - peak}dB`, '-ac', '1', '-b:a', '96k', '-map_metadata', '-1', out)
+    ffmpeg(...cut, '-i', raw, '-af', `${shape},volume=${-3 - peak}dB`, '-ac', '1', '-b:a', '96k', '-map_metadata', '-1', out)
     console.log(`${name.padEnd(15)} ${credit.title} (${credit.license}), peak was ${peak} dB`)
     return credit
   }))

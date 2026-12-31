@@ -1,29 +1,31 @@
 import { match } from 'ts-pattern'
-import type { DreamScene, Moment, Shot, World } from './engine/dream.ts'
+import { manifest, type SoundId } from '../assets.manifest.ts'
+import type { DreamScene, Shot, World } from './engine/dream.ts'
 import { startPhysics } from './engine/physics.ts'
 import { Player } from './engine/player.ts'
-import { allowSound } from './engine/sound.ts'
+import { allowSound, loadSounds } from './engine/sound.ts'
 import { Stage } from './engine/stage.ts'
+import { frameSeconds } from './engine/time.ts'
 import { dream } from './dreams/boardwalk/index.ts'
 
 const STEP = 1 / 60
-const BLINK = 900
 
 const canvas = document.querySelector('canvas')!
 const query = new URLSearchParams(location.search)
 const stage = new Stage(canvas)
 
 const enter = (world: World, shot: Shot): Player => {
-  stage.show(world.scene, world.look, world.repeats)
+  world.arrive?.()
+  stage.show(world)
   const player = new Player(stage.camera, canvas, world, shot)
   world.update(0, player)
-  stage.renderer.shadowMap.needsUpdate = true
   return player
 }
 
 const takePicture = async (name: string, scene: DreamScene, { shot, picturedAt }: { shot: Shot; picturedAt: number }) => {
   const world = await scene.load(stage)
   const player = enter(world, shot)
+  stage.renderer.shadowMap.needsUpdate = true
   for (let t = 0; t < picturedAt; t += STEP) world.update(STEP, player)
   stage.render(STEP)
   stage.render(STEP)
@@ -38,25 +40,18 @@ addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) void (navigator as { keyboard?: Keyboard }).keyboard?.lock?.(['KeyW', 'ControlLeft'])
 })
 
-const cutToBlack = async () => {
-  canvas.style.transition = 'none'
-  canvas.classList.remove('awake')
-  await wait(BLINK)
-  canvas.style.transition = ''
-}
-
-const live = (world: World, player: Player, isPaused: () => boolean) => new Promise<Exclude<Moment, 'staying'>>(finish => {
-  let last = performance.now()
+const live = (world: World, player: Player, isPaused: () => boolean) => new Promise<void>(leave => {
+  let last: number | undefined
   const frame = (now: number) => {
-    const seconds = Math.min((now - last) / 1000, 0.05)
+    const seconds = frameSeconds(last ?? now, now)
     last = now
     player.update(seconds)
     const moment = isPaused() ? 'staying' : world.update(seconds, player)
     stage.render(seconds)
-    if (moment === 'staying') requestAnimationFrame(frame)
-    else finish(moment)
+    if (import.meta.env.DEV) document.documentElement.dataset['feet'] = player.feet.toArray().map(n => n.toFixed(2)).join()
+    match(moment).with('staying', () => { requestAnimationFrame(frame) }).with('leaving', () => leave()).exhaustive()
   }
-  requestAnimationFrame(frame)
+  frame(performance.now())
 })
 
 const listenForNudging = (world: World, signal: AbortSignal) => {
@@ -71,51 +66,85 @@ const listenForNudging = (world: World, signal: AbortSignal) => {
   return () => stop !== undefined
 }
 
-const play = async () => {
-  const firstClick = new Promise<void>(resolve => canvas.addEventListener('click', () => resolve(), { once: true }))
-  let isNudging = () => false
-  canvas.addEventListener('click', () => { if (!isNudging()) void canvas.requestPointerLock() })
+const coverWithStill = () => {
+  const still = document.createElement('canvas')
+  still.className = 'still'
+  still.width = canvas.width
+  still.height = canvas.height
+  still.getContext('2d')!.drawImage(canvas, 0, 0)
+  document.body.append(still)
+  still.getBoundingClientRect()
+  still.classList.add('awake')
+  return still
+}
 
-  const first = Math.max(0, dream.scenes.findIndex(s => s.name === query.get('start')))
-  const sceneAt = (turn: number) => dream.scenes[(first + turn) % dream.scenes.length] ?? dream.scenes[0]
-  let loading = sceneAt(0).load(stage)
+/**
+ * Loads and draws every scene up front, so that changing scenes is instant.
+ * Scenes load last to first, because the alley borrows the shop's room.
+ */
+const prepare = async (scenes: readonly DreamScene[], first: Shot): Promise<World[]> => {
+  const [opening, ...later] = scenes
+  const opened = await opening!.load(stage)
+  const seeFrom = (world: World, shot: Shot) => enter(world, shot).dispose()
+  seeFrom(opened, first)
+  stage.renderer.shadowMap.needsUpdate = true
+  stage.render(STEP)
+  const still = coverWithStill()
+
+  const worlds: World[] = []
+  for (const scene of later.toReversed()) {
+    const world = await scene.load(stage)
+    seeFrom(world, scene.shot)
+    stage.warm(world)
+    worlds.unshift(world)
+    await wait(0)
+  }
+  await loadSounds(Object.keys(manifest.sounds) as SoundId[])
+  seeFrom(opened, first)
+  stage.warm(opened)
+  canvas.classList.add('awake')
+  still.classList.add('ready')
+  still.addEventListener('transitionend', e => { if (e.propertyName === 'opacity') still.remove() })
+  return [opened, ...worlds]
+}
+
+const play = async () => {
+  const firstClick = new Promise<void>(resolve => document.addEventListener('click', () => resolve(), { once: true }))
+  let isNudging = () => false
+  document.addEventListener('click', () => { if (!isNudging()) void canvas.requestPointerLock() })
+
+  const scenes = dream.scenes.slice(Math.max(0, dream.scenes.findIndex(s => s.name === query.get('start'))))
   // `at=x,y,z,yaw` starts you somewhere else in the first scene, to try one spot without walking there.
   const [x, y, z, yaw = 0] = query.get('at')?.split(',').map(Number) ?? []
-  let carried: Shot | undefined = x !== undefined && y !== undefined && z !== undefined ? { feet: [x, y, z], yaw, pitch: 0, fov: sceneAt(0).shot.fov } : undefined
-  for (let turn = 0; ; turn++) {
-    const world = await loading
-    let player = enter(world, carried ?? sceneAt(turn).shot)
+  const opening = scenes[0]!.shot
+  let shot: Shot = x !== undefined && y !== undefined && z !== undefined ? { feet: [x, y, z], yaw, pitch: 0, fov: opening.fov } : opening
+  const worlds = await prepare(scenes, shot)
+  document.documentElement.dataset['scene'] = scenes[0]!.name
+  await firstClick
+  allowSound()
+
+  for (const [i, world] of worlds.entries()) {
+    const player = enter(world, shot)
+    document.documentElement.dataset['scene'] = scenes[i]!.name
     const listeners = new AbortController()
     isNudging = listenForNudging(world, listeners.signal)
-    stage.render(STEP)
-    canvas.classList.add('awake')
-    document.documentElement.dataset['scene'] = sceneAt(turn).name
-    loading = sceneAt(turn + 1).load(stage)
-    if (turn === 0) await firstClick
-    allowSound()
     const stopSound = world.startSound?.()
-
-    while (await live(world, player, isNudging) === 'again') {
-      await cutToBlack()
-      player.dispose()
-      player = enter(world, sceneAt(turn).shot)
-      canvas.classList.add('awake')
-    }
-    carried = world.handOver?.(player)
+    await live(world, player, isNudging)
+    shot = world.handOver?.(player) ?? scenes[i + 1]?.shot ?? shot
     listeners.abort()
     stopSound?.()
     player.dispose()
-    if (!carried) await match(sceneAt(turn).ending).with('cut', cutToBlack).with('wake up', wakeUp).exhaustive()
   }
+  await wakeUp()
 }
 
 const wakeUp = async () => {
+  document.exitPointerLock()
   document.body.style.background = 'white'
   canvas.style.transition = 'opacity 4s'
   canvas.classList.remove('awake')
-  await wait(5500)
-  document.body.style.background = ''
-  canvas.style.transition = ''
+  await wait(6000)
+  location.reload()
 }
 
 await startPhysics()

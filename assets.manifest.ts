@@ -14,8 +14,16 @@ type Model = {
 /** `metres` is the width of one tile of the texture. */
 type Material = { source: MaterialSource; metres: number; textureSize?: 256 | 512 | 1024 }
 type Sky = { source: SkySource }
-/** `from` and `seconds` cut out part of a longer recording. */
-type Sound = { source: SoundSource; from?: number; seconds?: number }
+type Sound = {
+  source: SoundSource
+  /** `from` and `seconds` cut out part of a longer recording. */
+  from?: number
+  seconds?: number
+  /** Low-pass cutoff in hertz, to dull a sound. */
+  below?: number
+  /** Playback speed. It shifts the pitch too: 0.5 is an octave lower. */
+  speed?: number
+}
 
 const polyhaven = (id: string) => ({ from: 'polyhaven', id }) as const
 const ambientcg = (id: string) => ({ from: 'ambientcg', id }) as const
@@ -93,10 +101,9 @@ export const manifest = define({
   sounds: {
     doorOpen: { source: freesound(219499) },
     doorClose: { source: freesound(126041) },
-    punch: { source: freesound(118513) },
-    woodStep: { source: freesound(76186) },
-    pigHurt: { source: freesound(442906) },
-    pigGrunt: { source: freesound(442907) },
+    // Minecraft makes its digging sound from the footstep, played lower.
+    woodStep: { source: freesound(76186), seconds: 0.16, below: 420 },
+    blockHit: { source: freesound(76186), seconds: 0.16, below: 700, speed: 0.6 },
     simmer: { source: freesound(628595) },
     bubbles: { source: freesound(259658) },
   },

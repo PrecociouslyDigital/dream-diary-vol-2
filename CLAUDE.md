@@ -24,7 +24,7 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 - `npm run assets` downloads and shrinks everything in `assets.manifest.ts`, and writes `CREDITS.md`.
 - `npm run shoot -- <scene>...` saves a picture of each scene's shot to `shots/`. `npm run shoot -- gallery` draws every model with its name and size.
 - `npm run check` type-checks and runs the tests. The tests walk through each place with the real physics, so run them after moving anything solid.
-- `npm run play -- <scene> <keys> <seconds>` plays the game in a real browser and reports errors. `npm run play -- 'street&at=0,10.2,1.3' KeyW 30` starts at a chosen spot.
+- `npm run play -- <scene> <keys> <seconds>` plays the game in a real browser. It reports errors and how long frames took in each scene. `npm run play -- 'street&at=0,10.2,1.3' KeyW 30` starts at a chosen spot.
 - `npm run dev` starts the game. Press Tab to nudge things: double-click a prop, then drag it. T moves, R turns and G resizes. Every drop is saved to `src/engine/layout.json`.
 - `npm run build` type-checks and builds. CI does this on every push to `main`, and attaches a zip that can be uploaded to itch.io.
 
@@ -47,4 +47,5 @@ Only use CC0 and CC-BY assets. Avoid models of characters and brands that belong
 - Work out what goes where in pure functions, and keep loading, drawing and input in a thin outer layer.
 - Branch with `match(...).exhaustive()` from `ts-pattern`.
 - Let the compiler catch mistakes. Asset names are typed, so a misspelled one does not build.
+- Going from one scene to the next must be instant. Every scene is built and drawn once before the player can move, so do slow work in `load`.
 - When something is tedious, build a tool for it and add it to the commands above.

@@ -40,6 +40,8 @@ The boardwalk is lit flat, like Minecraft. The street is lit realistically. The 
 
 - The player gets a while to explore. The pig man then walks out of the fog, from whichever direction the player headed.
 - It should feel like Minecraft. Ctrl or a double tap of W sprints. Shift sneaks. The player can punch, sees block outlines, and can open and close doors.
-- There are no menus, and blocks don't break.
+- There are no menus, and blocks don't break. Holding the button keeps hitting them. The arm swings and bobs exactly as it does in Minecraft.
+- The player can't hit or hurt the pig man.
+- Footsteps are quiet and dull.
 - The pig man finds his way to the player and opens doors as he walks into them.
 - It should sound like Minecraft. C418 took many of the original sounds from Freesound, so look for those recordings there.

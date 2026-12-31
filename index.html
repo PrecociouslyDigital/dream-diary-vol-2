@@ -9,6 +9,8 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden }
   canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s }
   canvas.awake { opacity: 1 }
+  .still { position: fixed; inset: 0; filter: blur(14px); transform: scale(1.04); transition: opacity 1s, filter 1s, transform 1s }
+  .still.awake.ready { opacity: 0; filter: none; transform: none; pointer-events: none }
 </style>
 </head>
 <body>

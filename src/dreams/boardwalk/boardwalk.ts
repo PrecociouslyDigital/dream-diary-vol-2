@@ -6,7 +6,7 @@ import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { dice } from '../../engine/kit.ts'
 import type { Gait } from '../../engine/player.ts'
 import { Blocks, texture, type Skin } from './blocks.ts'
-import { buildArm, buildOutline, lookAtBlock, type Box } from './hands.ts'
+import { buildHand, buildOutline, lookAtBlock, type Box } from './hands.ts'
 import { nextHunt, type Hunt } from './hunt.ts'
 import { pigman } from './pigman.ts'
 import { buildShop, DEPTH } from './shops.ts'
@@ -163,7 +163,8 @@ const HOME: Metres = [0.4, FLOOR, 8]
 /** The fog's near and far distances. It closes in while you look around. */
 const FOG_RANGE = { clear: [80, 188], thick: [20, 62] } as const
 const EXPLORING = { atLeast: 26, atMost: 55, metres: 9 }
-const MINECRAFT: Gait = { walk: 4.317, run: 5.612, runBy: 'double tap', creep: { speed: 1.295, eyes: 1.27 }, leap: { speed: 8.4, gravity: -28 } }
+const [METRES_PER_STEP, SECONDS_PER_HIT] = [1 / 0.6, 0.2]
+const MINECRAFT: Gait = { walk: 4.317, run: 5.612, runBy: 'double tap', creep: { speed: 1.295, eyes: 1.27 }, leap: { speed: 8.4, gravity: -28 }, bob: 'blocky' }
 
 export const boardwalk: DreamScene = {
   name: 'boardwalk',
@@ -171,9 +172,9 @@ export const boardwalk: DreamScene = {
   picturedAt: 0,
   closeUps: {
     chase: { shot: { feet: HOME, yaw: -3, pitch: -3, fov: 72 }, picturedAt: 75 },
+    water: { shot: { feet: [1.6, FLOOR, 8], yaw: -75, pitch: -30, fov: 72 }, picturedAt: 1 },
     door: { shot: { feet: [-1.3, FLOOR, 5], yaw: 75, pitch: -14, fov: 72 }, picturedAt: 1 },
   },
-  ending: 'cut',
   async load() {
     const scene = new Scene()
     const fog = new Fog(SKY, ...FOG_RANGE.clear)
@@ -181,17 +182,17 @@ export const boardwalk: DreamScene = {
     const blocks = layBlocks()
     const doorways = buildDoors()
     const outline = buildOutline()
-    const hand = buildArm()
+    const hand = buildHand()
     const pig = pigman()
     pig.body.visible = false
     for (const door of doors) door.isOpen = false
-    scene.add(blocks.build(), buildSky(), doorways.group, outline.lines, hand.arm, pig.body)
+    scene.add(blocks.build(), buildSky(), doorways.group, outline.lines, pig.body)
     doorways.show()
 
     const use = (door: Door) => {
       door.isOpen = !door.isOpen
       doorways.show()
-      play(door.isOpen ? 'doorOpen' : 'doorClose')
+      play(door.isOpen ? 'doorOpen' : 'doorClose', 0.5)
     }
     const doorAt = (x: number, y: number, z: number) => y >= FLOOR && y < FLOOR + 2 ? doors.find(d => d.x === x && d.z === z) : undefined
     const blockAt = (x: number, y: number, z: number): Box | undefined => {
@@ -201,10 +202,11 @@ export const boardwalk: DreamScene = {
       return x === RAILING && y === FLOOR && z >= FAR && z < NEAR ? { from: [x + 0.375, y, z + 0.375], to: [x + 0.625, y + 1, z + 0.625] } : undefined
     }
 
-    let [time, stepped] = [0, 0]
+    let [time, stepped, sinceHit] = [0, 0, 1]
     let hunt: Hunt = { kind: 'not here yet' }
     return {
       scene,
+      held: hand.scene,
       solids: planSolids(),
       gates: doors,
       gait: MINECRAFT,
@@ -217,20 +219,23 @@ export const boardwalk: DreamScene = {
 
         const target = lookAtBlock(player.eye.position, player.looking, blockAt)
         outline.show(target)
+        const aimedDoor = target && doorAt(...target.from.map(Math.floor) as [number, number, number])
         for (const click of player.takeClicks()) {
           hand.swing()
-          const [x, y, z] = target ? target.from.map(Math.floor) as [number, number, number] : [0, 0, 0]
-          const door = target && doorAt(x, y, z)
-          if (click === 'right' && door) use(door)
-          else if (click === 'left' && pig.body.visible && pig.body.position.distanceTo(player.feet) < 3) {
-            pig.flinch()
-            play('pigHurt')
-          } else if (click === 'left' && target) play('punch')
+          if (click === 'right' && aimedDoor) use(aimedDoor)
         }
-        hand.update(seconds, player.eye, player.metresWalked)
-        if (player.metresWalked - stepped > 1.6) {
+        sinceHit += seconds
+        if (player.isPressing('left') && target) {
+          hand.swing()
+          if (sinceHit > SECONDS_PER_HIT) {
+            sinceHit = 0
+            play('blockHit', 0.22)
+          }
+        }
+        hand.update(seconds, player)
+        if (player.metresWalked - stepped > METRES_PER_STEP) {
           stepped = player.metresWalked
-          if (!player.isCreeping) play('woodStep', 0.35)
+          if (!player.isCreeping) play('woodStep', 0.1)
         }
 
         hunt = nextHunt(hunt, { seconds, time, home: HOME, player: player.feet, pig: pig.body.position, explored: player.metresWalked > EXPLORING.metres && time > EXPLORING.atLeast || time > EXPLORING.atMost })

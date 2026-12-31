@@ -294,13 +294,12 @@ export const shop: DreamScene = {
   name: 'shop',
   shot: { feet: [DOOR.x, 0, -0.55], yaw: 19, pitch: -7, fov: 82 },
   picturedAt: 1,
-  ending: 'wake up',
   closeUps: {
     pan: { shot: { feet: [1, 0, -10.72], yaw: 4, pitch: 0, fov: 66 }, picturedAt: 8 },
     clerk: { shot: { feet: [1.05, 0, -10.75], yaw: 38, pitch: -6, fov: 84 }, picturedAt: 8 },
     before: { shot: { feet: [0.85, 0, -10], yaw: 0, pitch: 0, fov: 72 }, picturedAt: 1 },
     counter: { shot: { feet: [0.2, 0, -1.6], yaw: 84, pitch: -4, fov: 72 }, picturedAt: 1 },
-    outside: { shot: { feet: [0.95, 0, -0.95], yaw: 178, pitch: 0, fov: 78 }, picturedAt: 2 },
+    outside: { shot: { feet: [0.75, 0, -0.8], yaw: 172, pitch: 0, fov: 78 }, picturedAt: 2 },
   },
   async load(stage) {
     const { room, door, pan, woman, flicker } = await theShop()
@@ -312,9 +311,15 @@ export const shop: DreamScene = {
     glint.position.set(0.5, CEILING - 0.1, -10.4)
     scene.add(glint)
 
-    let isOpen = false
+    const arrive = () => {
+      room.position.set(0, 0, 0)
+      scene.add(room)
+    }
+    arrive()
+    captureReflections(stage, scene, [PAN[0], 2.2, -9.6], 1)
     return {
       scene,
+      arrive,
       solids: planSolids(),
       look: { film: 'none' },
       startSound() {
@@ -322,12 +327,6 @@ export const shop: DreamScene = {
         return () => { for (const stop of quiet) stop() }
       },
       update(seconds, player) {
-        if (!isOpen) {
-          isOpen = true
-          room.position.set(0, 0, 0)
-          scene.add(room)
-          captureReflections(stage, scene, [PAN[0], 2.2, -9.6], 1)
-        }
         flicker(seconds)
         door.update(seconds, player.feet)
         pan.listen(Math.hypot(player.feet.x - PAN[0], player.feet.z - PAN[2]))

@@ -1,9 +1,10 @@
-import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
+import { MathUtils, Matrix4, Vector3, type PerspectiveCamera } from 'three'
 import type { Shot } from './dream.ts'
 import { Body, type Gate, type Leap, type Solid } from './physics.ts'
 
 const EYES = 1.62
 const STRIDE = 1.5
+const BLOCKY_BOB = { reach: 0.1, metresPerStep: 1 / 0.6 }
 const DOUBLE_TAP = 300
 
 /** How someone moves, in metres and seconds. */
@@ -15,8 +16,9 @@ export type Gait = {
   /** Creeping is held on shift. */
   creep?: { speed: number; eyes: number }
   leap?: Leap
+  bob: 'gentle' | 'blocky'
 }
-export const STROLL: Gait = { walk: 2.6, run: 5, runBy: 'shift' }
+export const STROLL: Gait = { walk: 2.6, run: 5, runBy: 'shift', bob: 'gentle' }
 
 export type Click = 'left' | 'right'
 
@@ -29,6 +31,9 @@ export class Player {
   readonly #gait: Gait
   readonly #fov: number
   readonly #clicks: Click[] = []
+  readonly #pressed = new Set<Click>()
+  readonly bob = new Matrix4()
+  #bobSize = 0
   #body: Body
   #eyes = EYES
   #isRunning = false
@@ -58,11 +63,15 @@ export class Player {
       this.#keys.add(e.code)
     }, { signal })
     addEventListener('mousedown', e => {
-      if (document.pointerLockElement === canvas) this.#clicks.push(e.button === 2 ? 'right' : 'left')
+      if (document.pointerLockElement !== canvas) return
+      const click = e.button === 2 ? 'right' : 'left'
+      this.#clicks.push(click)
+      this.#pressed.add(click)
     }, { signal })
+    addEventListener('mouseup', e => this.#pressed.delete(e.button === 2 ? 'right' : 'left'), { signal })
     addEventListener('contextmenu', e => e.preventDefault(), { signal })
     addEventListener('keyup', e => this.#keys.delete(e.code), { signal })
-    addEventListener('blur', () => this.#keys.clear(), { signal })
+    addEventListener('blur', () => { this.#keys.clear(); this.#pressed.clear() }, { signal })
     addEventListener('mousemove', e => {
       if (document.pointerLockElement !== canvas) return
       this.#yaw -= e.movementX * 0.0022
@@ -72,6 +81,8 @@ export class Player {
 
   /** The clicks since this was last asked. */
   takeClicks(): Click[] { return this.#clicks.splice(0) }
+
+  isPressing(button: Click): boolean { return this.#pressed.has(button) }
 
   get isCreeping(): boolean { return this.#gait.creep !== undefined && this.#isHeld('ShiftLeft', 'ShiftRight') }
   get isRunning(): boolean {
@@ -96,9 +107,20 @@ export class Player {
   }
 
   #look() {
-    const sway = Math.sin(this.#walked / STRIDE * Math.PI * 2) * 0.022
-    this.#camera.position.copy(this.feet).add(new Vector3(0, this.#eyes + sway, 0))
+    this.#camera.position.copy(this.feet).add(new Vector3(0, this.#eyes, 0))
     this.#camera.rotation.set(this.#pitch, this.#yaw, 0)
+    if (this.#gait.bob === 'gentle') {
+      this.#camera.position.y += Math.sin(this.#walked / STRIDE * Math.PI * 2) * 0.022
+      return
+    }
+    const step = -this.#walked / BLOCKY_BOB.metresPerStep * Math.PI
+    const size = this.#bobSize
+    this.bob.makeTranslation(Math.sin(step) * size * 0.5, -Math.abs(Math.cos(step) * size), 0)
+      .multiply(new Matrix4().makeRotationZ(MathUtils.degToRad(Math.sin(step) * size * 3)))
+      .multiply(new Matrix4().makeRotationX(MathUtils.degToRad(Math.abs(Math.cos(step - 0.2) * size) * 5)))
+    // The bob moves the world past the camera, so the camera itself moves the other way.
+    this.#camera.updateMatrix()
+    this.#camera.matrix.multiply(this.bob.clone().invert()).decompose(this.#camera.position, this.#camera.quaternion, this.#camera.scale)
   }
 
   update(seconds: number) {
@@ -117,7 +139,12 @@ export class Player {
     this.#velocity.lerp(wanted, 1 - Math.exp(-10 * seconds))
     const before = this.feet.clone()
     this.#body.walk(this.#velocity, seconds, this.#isHeld('Space') ? leap : undefined)
-    this.#walked += Math.hypot(this.feet.x - before.x, this.feet.z - before.z)
+    const moved = Math.hypot(this.feet.x - before.x, this.feet.z - before.z)
+    this.#walked += moved
+    if (seconds > 0) {
+      const wantedBob = this.#body.isGrounded ? Math.min(BLOCKY_BOB.reach, moved / seconds / 20) : 0
+      this.#bobSize += (wantedBob - this.#bobSize) * (1 - 0.6 ** (seconds * 20))
+    }
     this.#look()
   }
 
