@@ -92,8 +92,7 @@ const look = (seconds: number, world: World, { glance }: Player) => {
   const carried = kept ?? world.carried
   carried?.update(seconds, glance)
   stage.carried = glance > 0 ? carried?.scene : undefined
-  // Someone looking a little downwards in the next dream would otherwise keep a strip of the old ground.
-  if (stage.afterimage) stage.afterimage.strength = Math.min(1, glance / 0.12)
+  stage.afterimage?.drawIn(glance)
 }
 
 const live = (world: World, visit: Visit, player: Player) => new Promise<Ending>(end => {
@@ -212,7 +211,7 @@ const dreamThrough = async ({ scenes }: Dream, { worlds, uses }: Ready, from: { 
     }
     if (world.carried && player.glance > 0) {
       kept = world.carried
-      stage.afterimage = stage.remember()
+      stage.afterimage = stage.remember(world.scene)
       waking = { fov: stage.camera.fov }
     }
   }

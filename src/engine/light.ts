@@ -1,4 +1,4 @@
-import { CubeCamera, DirectionalLight, HalfFloatType, Mesh, MeshPhongMaterial, MeshStandardMaterial, PMREMGenerator, ShaderChunk, WebGLCubeRenderTarget, type LightShadow, type Material, type Object3D, type Scene } from 'three'
+import { CubeCamera, DirectionalLight, HalfFloatType, Mesh, MeshPhongMaterial, MeshStandardMaterial, PerspectiveCamera, PMREMGenerator, ShaderChunk, WebGLCubeRenderTarget, WebGLRenderTarget, type LightShadow, type Material, type Object3D, type Scene, type Texture } from 'three'
 import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js'
 import type { Metres } from './dream.ts'
 import type { Stage } from './stage.ts'
@@ -40,7 +40,7 @@ type Fade = { from: number; to: number }
 /** `sun` and `baked` are metres from the centre. The sun fades in across the first, and the circle's baked light fades out across the second. */
 type Circle = {
   x: number; z: number; sun: Fade; baked: Fade
-  /** Positions along x. The sun fades out between them, Past `to`, the baked light stops changing. */
+  /** Positions along x. The sun fades out between them. Past `to`, the baked light stops changing. */
   deep: Fade
 }
 
@@ -140,15 +140,35 @@ export const shareShadows = (copies: readonly Object3D[], first: Metres) => {
   })
 }
 
-/** Lets shiny things reflect the scene, as seen from one spot. */
-export const captureReflections = ({ renderer }: Stage, scene: Scene, from: Metres, strength: number) => {
+/** Draws a scene's shadows now and never again. Use it when nothing that casts a shadow moves, and hide things freely afterwards. */
+export const castOnce = ({ renderer }: Stage, scene: Scene, light: DirectionalLight) => {
+  light.shadow.autoUpdate = false
+  light.shadow.needsUpdate = true
+  const [target, blind] = [new WebGLRenderTarget(1, 1), new PerspectiveCamera(1, 1, 0.01, 0.02)]
+  blind.position.y = -1000
+  blind.updateMatrixWorld()
+  renderer.shadowMap.needsUpdate = true
+  renderer.setRenderTarget(target)
+  renderer.render(scene, blind)
+  renderer.setRenderTarget(null)
+  target.dispose()
+}
+
+/** What shiny things at one spot in the scene would reflect. */
+export const reflectionsAt = ({ renderer }: Stage, scene: Scene, from: Metres): Texture => {
   const target = new WebGLCubeRenderTarget(256, { type: HalfFloatType })
   const eye = new CubeCamera(0.05, 100, target)
   eye.position.set(...from)
   eye.update(renderer, scene)
   const blur = new PMREMGenerator(renderer)
-  scene.environment = blur.fromCubemap(target.texture).texture
-  scene.environmentIntensity = strength
+  const { texture } = blur.fromCubemap(target.texture)
   blur.dispose()
   target.dispose()
+  return texture
+}
+
+/** Lets shiny things reflect the scene, as seen from one spot. */
+export const captureReflections = (stage: Stage, scene: Scene, from: Metres, strength: number) => {
+  scene.environment = reflectionsAt(stage, scene, from)
+  scene.environmentIntensity = strength
 }

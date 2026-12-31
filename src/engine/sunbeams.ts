@@ -9,8 +9,9 @@ export type Beams = {
   density: number
   /** What the sky is multiplied by, for air that is hazier than in its photo. */
   sky: Color
-  /** The scene repeats after this many metres along x and z, and the sun's shadows only cover the first copy. */
+  /** The scene repeats after this many metres along x and z. The sun's shadows only cover the copy whose low corner is at `corner` on both. */
   period: number
+  corner: number
 }
 
 const STEPS = 36
@@ -44,7 +45,7 @@ export class SunbeamsEffect extends Effect {
           float to = float(i + 1) / ${STEPS}.0;
           float along = mix(from * from, to * to, jitter) * reach;
           vec3 spot = eye + way * along;
-          spot.xz = mod(spot.xz, ${beams.period.toFixed(3)});
+          spot.xz = mod(spot.xz - (${beams.corner.toFixed(3)}), ${beams.period.toFixed(3)}) + (${beams.corner.toFixed(3)});
           vec4 place = toShade * vec4(spot, 1.0);
           lit += texture(shade, vec3(place.xy, place.z - 0.001)) * (to * to - from * from) * reach * exp(-along * ${beams.density.toFixed(5)});
         }

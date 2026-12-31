@@ -3,7 +3,7 @@ import {
   NoiseEffect, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing'
 import { N8AOPostPass } from 'n8ao'
-import { Afterimage } from './afterimage.ts'
+import { Afterimage, widen } from './afterimage.ts'
 import { DoorwayEffect, type Doorway } from './doorway.ts'
 import { SunbeamsEffect, type Beams } from './sunbeams.ts'
 import { Box2, HalfFloatType, LOD, Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Vector2, Vector3, WebGLRenderer, type Object3D, type Scene, type WebGLRenderTarget } from 'three'
@@ -201,12 +201,19 @@ export class Stage {
   }
 
   /** Takes a picture of the dream on screen, without anything carried. */
-  remember(): Afterimage {
+  remember(scene: Scene): Afterimage {
     const { carried } = this
+    const { fov } = this.camera
     this.carried = undefined
     this.render(0)
+    this.#afterimage.take(this.renderer, 'exact')
+    widen(this.camera)
+    this.render(0)
+    this.#afterimage.take(this.renderer, 'wide')
+    this.#afterimage.measure(this.renderer, scene, this.camera)
+    this.camera.fov = fov
+    this.camera.updateProjectionMatrix()
     this.carried = carried
-    this.#afterimage.take(this.renderer)
     return this.#afterimage
   }
 
@@ -232,7 +239,10 @@ export class Stage {
     composer.render(seconds)
     this.renderer.setRenderTarget(null)
     this.renderer.autoClear = false
-    if (this.afterimage) this.renderer.render(this.afterimage.scene, this.camera)
+    if (this.afterimage) {
+      this.renderer.clearDepth()
+      this.renderer.render(this.afterimage.scene, this.camera)
+    }
     if (!this.carried) return
     this.renderer.clearDepth()
     this.renderer.render(this.carried, this.#carryEye)
