@@ -18,7 +18,7 @@ const gltf = new GLTFLoader().register(parser => {
 const hdr = new HDRLoader()
 
 /** Something the credits list. */
-export type CreditId = ModelId | MaterialId | SkyId | SoundId | 'ezTree'
+export type CreditId = ModelId | MaterialId | SkyId | SoundId | 'ezTree' | 'googleSansFlex' | 'materialDesignIcons'
 const used = new Set<CreditId>()
 export const use = (id: CreditId) => { used.add(id) }
 /** The assets asked for while `load` ran. */

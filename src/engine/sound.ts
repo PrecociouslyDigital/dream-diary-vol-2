@@ -1,4 +1,5 @@
 import { effect } from '@preact/signals'
+import { Vector3, type PerspectiveCamera } from 'three'
 import { LOOP_MARGIN, manifest, type SoundId } from '../../assets.manifest.ts'
 import { settings } from './settings.ts'
 
@@ -87,24 +88,28 @@ const playNoise = (offset = 0) => {
 }
 
 type Passing = { id: SoundId; volume: number; every: readonly [soonest: number, latest: number] }
-/** Sounds that pass by now and then. */
-const PASSING: readonly Passing[] = [
-  { id: 'car', volume: 0.1, every: [14, 34] }, { id: 'moped', volume: 0.09, every: [35, 80] },
-  { id: 'carHorn', volume: 0.03, every: [30, 90] }, { id: 'churchBell', volume: 0.05, every: [70, 160] },
-]
+/** A steady murmur, and sounds that pass by now and then. */
+export type City = { murmur: SoundId; volume: number; passing: readonly Passing[] }
+export const PARIS: City = {
+  murmur: 'parisNight', volume: 0.16, passing: [
+    { id: 'car', volume: 0.1, every: [14, 34] }, { id: 'moped', volume: 0.09, every: [35, 80] },
+    { id: 'carHorn', volume: 0.03, every: [30, 90] }, { id: 'churchBell', volume: 0.05, every: [70, 160] },
+  ],
+}
+export const NEW_YORK: City = { murmur: 'cityRoar', volume: 0.07, passing: [] }
 
-/** A city heard from a quiet alley: a faint murmur, with single sounds passing by. */
-export const cityNoise = () => {
+/** A city heard from a quiet street. */
+export const cityNoise = ({ murmur: id, volume, passing }: City) => {
   const context = audio()
-  const murmur = loopSound('parisNight')
-  murmur.setVolume(0.16)
+  const murmur = loopSound(id)
+  murmur.setVolume(volume)
   const out = new GainNode(context)
   out.connect(speakers('sfx'))
   const between = (low: number, high: number) => low + Math.random() * (high - low)
-  const due = PASSING.map(({ every: [soonest, latest] }) => between(soonest * 0.3, latest))
+  const due = passing.map(({ every: [soonest, latest] }) => between(soonest * 0.3, latest))
   return {
     update(seconds: number) {
-      PASSING.forEach(({ id, volume, every }, i) => {
+      passing.forEach(({ id, volume, every }, i) => {
         due[i]! -= seconds
         if (due[i]! > 0) return
         due[i] = between(...every)
@@ -121,15 +126,18 @@ export const cityNoise = () => {
 }
 
 export type Ground = 'stone' | 'metal'
-export const footstep = (ground: Ground) => {
+/** `side` runs from -1 on the left to 1 on the right. */
+export const footstep = (ground: Ground, loudness = 1, side = 0) => {
   const context = audio()
+  const ears = new StereoPannerNode(context, { pan: side })
+  ears.connect(speakers('sfx'))
   const now = context.currentTime
   const vary = 0.85 + Math.random() * 0.3
   const thud = (frequency: number, volume: number, seconds: number, Q: number) => {
     const source = playNoise(Math.random() * 3)
-    const fade = new GainNode(context, { gain: volume })
+    const fade = new GainNode(context, { gain: volume * loudness })
     fade.gain.exponentialRampToValueAtTime(0.0001, now + seconds)
-    source.connect(new BiquadFilterNode(context, { type: 'bandpass', frequency: frequency * vary, Q })).connect(fade).connect(speakers('sfx'))
+    source.connect(new BiquadFilterNode(context, { type: 'bandpass', frequency: frequency * vary, Q })).connect(fade).connect(ears)
     source.stop(now + seconds)
   }
   thud(ground === 'stone' ? 340 : 210, 0.22, 0.09, 0.8)
@@ -155,6 +163,26 @@ export const playSound = async (id: SoundId, volume = 1, out: AudioNode = speake
   const ears = new StereoPannerNode(context, { pan: side.from })
   ears.pan.linearRampToValueAtTime(side.to, context.currentTime + buffer.duration)
   source.connect(new GainNode(context, { gain: volume })).connect(ears).connect(out)
+  source.start()
+}
+
+/** Puts the ears where the eye is, for sounds from `playAt`. */
+export const listenFrom = (eye: PerspectiveCamera) => {
+  const { listener, currentTime } = audio()
+  const [at, ahead, up] = [eye.position, eye.getWorldDirection(new Vector3()), new Vector3(0, 1, 0).applyQuaternion(eye.quaternion)]
+  const settings = [
+    [listener.positionX, at.x], [listener.positionY, at.y], [listener.positionZ, at.z], [listener.forwardX, ahead.x], [listener.forwardY, ahead.y], [listener.forwardZ, ahead.z],
+    [listener.upX, up.x], [listener.upY, up.y], [listener.upZ, up.z],
+  ] as const
+  for (const [parameter, value] of settings) parameter.setTargetAtTime(value, currentTime, 0.02)
+}
+
+/** Plays a recording once from a spot in the scene. It is at full `volume` within 6 metres. */
+export const playAt = async (id: SoundId, volume: number, { x, y, z }: Vector3) => {
+  const context = audio()
+  const buffer = await recording(id)
+  const source = new AudioBufferSourceNode(context, { buffer, playbackRate: 0.95 + Math.random() * 0.1 })
+  source.connect(new GainNode(context, { gain: volume })).connect(new PannerNode(context, { panningModel: 'HRTF', refDistance: 6, positionX: x, positionY: y, positionZ: z })).connect(speakers('sfx'))
   source.start()
 }
 

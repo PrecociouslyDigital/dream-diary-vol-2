@@ -1,0 +1,171 @@
+import type { Metres } from '../../engine/dream.ts'
+import { dice, type Placement } from '../../engine/kit.ts'
+import type { Solid } from '../../engine/physics.ts'
+
+/** Distances from the middle of the street, in metres. The pavement is at height 0. */
+export const STREET = { kerb: 4.6, fence: 8, front: 10.6 } as const
+export const HOUSE = { width: 6, depth: 11 } as const
+export const KERB_HEIGHT = 0.15
+const HOUSES = 10
+/** One square block of houses. Each row stops short of the corner, where the end wall of the next row begins. */
+export const BLOCK = HOUSES * HOUSE.width + HOUSE.depth
+/** The neighbourhood repeats after this many metres, both ways. */
+export const PERIOD = BLOCK + STREET.front * 2
+const HALF = BLOCK / 2
+/** How far the kerb and the fence are from the front of a house. */
+export const TO_KERB = STREET.front - STREET.kerb
+export const TO_FENCE = STREET.front - STREET.fence
+
+/** The bed of soil around each tree. It takes the place of whole paving squares, and `from` is measured from the front of the houses. */
+export const PIT = { along: 2, from: 4.5, kerb: 0.17 } as const
+
+export const SIDES = [0, 1, 2, 3] as const
+export type Side = typeof SIDES[number]
+
+/** A spot in front of one side of the block. `along` runs left to right as you face away from the houses, and `out` is metres in front of them. */
+export type Spot = { side: Side; along: number; out: number; up?: number; turn?: number; scale?: number }
+export const toBlock = ({ side, along, out, up = 0, turn = 0, scale = 1 }: Spot): Placement & { at: Metres } => {
+  const [cos, sin] = [[1, 0], [0, 1], [-1, 0], [0, -1]][side]! as [number, number]
+  const deep = HALF + out
+  return { at: [along * cos + deep * sin, up, -along * sin + deep * cos], turn: [0, side * 90 + turn, 0], scale }
+}
+
+export const FLOORS = { parlour: 1.62, second: 5.2, third: 8.3, fourth: 11.2, top: { low: 11.2, tall: 13.9 } } as const
+export const STOOP = { steps: 9, run: 2.61, width: 1.9, wall: 0.24 } as const
+
+export type Wall = 'chocolate' | 'russet' | 'umber' | 'limestone' | 'painted' | 'brick'
+export type Cloth = 'linen' | 'white' | 'rose' | 'sage' | 'ochre' | 'slate'
+export type House = {
+  wall: Wall
+  /** A bay sticks out of the front, all the way up. */
+  hasBay: boolean
+  isTall: boolean
+  /** Which end of the house the stairs and door are at, seen from the street. */
+  door: 1 | -1
+  hood: 'flat' | 'pointed'
+  doorPaint: 'black' | 'oak' | 'oxblood' | 'green'
+  cornice: 'black' | 'brown' | 'green'
+  cloths: readonly [Cloth, Cloth]
+  seed: number
+}
+
+/** Houses were put up a few at a time, so neighbours come in matching sets. Only the paint and curtains differ. */
+export const planRow = (seed: number): readonly House[] => {
+  const random = dice(seed)
+  const row: House[] = []
+  while (row.length < HOUSES) {
+    const like = {
+      wall: random.pick(['chocolate', 'chocolate', 'russet', 'russet', 'umber', 'limestone', 'painted', 'brick', 'brick']),
+      hasBay: random.chance(0.4), isTall: random.chance(0.7), door: random.pick([1, -1]), hood: random.pick(['flat', 'pointed']), cornice: random.pick(['black', 'brown', 'green']),
+    } as const
+    for (let left = random.pick([2, 3, 3, 4]); left > 0 && row.length < HOUSES; left--) row.push({
+      ...like,
+      doorPaint: random.pick(['black', 'oak', 'oxblood', 'green']),
+      cloths: [random.pick(['linen', 'linen', 'white', 'sage', 'slate']), random.pick(['linen', 'white', 'rose', 'ochre'])],
+      seed: Math.floor(random.roll() * 1e6),
+    })
+  }
+  return row
+}
+export const rows = SIDES.map(side => planRow(41 + side * 7))
+export const middleOf = (house: number) => -HALF + (house + 0.5) * HOUSE.width
+export const doorAt = ({ door }: House) => door * 1.95
+
+export type Car = 'taxi' | 'redVolvo' | 'blueVolvo' | 'coveredCar' | 'passat' | 'suv'
+const CAR = { width: 1.85, length: 4.9 }
+const PARKED = TO_KERB + 0.25 + CAR.width / 2
+
+type Kerbside = { trees: Spot[]; lamps: Spot[]; hydrants: Spot[]; bins: Spot[]; bags: Spot[]; cars: { car: Car; spot: Spot }[] }
+const planKerb = (side: Side): Kerbside => {
+  const random = dice(300 + side)
+  const spots = (from: number, gap: number, out: number, stray = 0) => {
+    const found: Spot[] = []
+    for (let along = from; along < HALF - 3; along += gap) found.push({ side, out, along: along + random.between(-stray, stray), turn: random.between(0, 360) })
+    return found
+  }
+  const trees = spots(-HALF + 5, 11.5, TO_KERB - 0.85, 0.8).map(spot => ({ ...spot, along: Math.round(spot.along), scale: random.between(0.92, 1.1) }))
+  const between = (tree: number, by: number) => (trees[tree]?.along ?? 0) + by
+  const hydrant = between(2, 4)
+  // Traffic runs one way, so cars on both sides of a street face the same way.
+  const facing = side < 2 ? 90 : -90
+  const cars = spots(-HALF + 4.5, 6, PARKED, 0.3).filter(({ along }) => Math.abs(along - hydrant) > 3.4 && random.chance(0.2))
+    .map(spot => ({ car: random.pick(['redVolvo', 'blueVolvo', 'blueVolvo', 'passat', 'passat', 'suv', 'coveredCar', 'taxi']), spot: { ...spot, turn: facing + random.between(-1.5, 1.5) } }))
+  return {
+    trees, cars,
+    lamps: [between(1, 5.5), between(4, 5.5)].map(along => ({ side, along, out: TO_KERB - 0.45 })),
+    hydrants: [{ side, along: hydrant, out: TO_KERB - 0.5 }],
+    bins: [{ side, along: HALF + 1.5, out: TO_KERB - 0.7 }],
+    bags: rows[side]!.flatMap((house, i): Spot[] => i % 3 !== 1 ? [] : [0, 0.55, 0.25].map((by, n) => ({
+      side, along: middleOf(i) - doorAt(house) + by + 0.4, out: TO_KERB - 0.45 - (n === 2 ? 0.5 : 0), turn: random.between(0, 360), scale: random.between(0.85, 1.2),
+    }))),
+  }
+}
+export const kerbs = SIDES.map(planKerb)
+
+/** A box measured from the front of one side of the block. `slope` tips its near end down, in degrees. */
+type Box = { side: Side; along: readonly [number, number]; up: readonly [number, number]; out: readonly [number, number]; slope?: number }
+const solid = ({ side, along, up, out }: Box): Solid => {
+  const { at } = toBlock({ side, along: (along[0] + along[1]) / 2, out: (out[0] + out[1]) / 2, up: (up[0] + up[1]) / 2 })
+  const [wide, tall, deep] = [along[1] - along[0], up[1] - up[0], out[1] - out[0]]
+  return { centre: at, size: side % 2 === 0 ? [wide, tall, deep] : [deep, tall, wide] }
+}
+
+/** The stairs climb this many metres per metre. */
+const CLIMB = FLOORS.parlour / STOOP.run
+const stairs = (side: Side, along: number): Solid[] => {
+  const slope = Math.atan(CLIMB) * 180 / Math.PI
+  const length = Math.hypot(FLOORS.parlour, STOOP.run)
+  const thick = 0.3
+  const lift = thick / 2 / Math.cos(slope * Math.PI / 180)
+  const { at } = toBlock({ side, along, out: STOOP.run / 2, up: FLOORS.parlour / 2 - lift })
+  const ramp: Solid = side % 2 === 0
+    ? { centre: at, size: [STOOP.width, thick, length], turn: [side === 0 ? slope : -slope, 0, 0] }
+    : { centre: at, size: [length, thick, STOOP.width], turn: [0, 0, side === 1 ? -slope : slope] }
+  const edge = STOOP.width / 2
+  const rails = [-1, 1].map(end => solid({ side, along: end < 0 ? [along - edge - STOOP.wall, along - edge] : [along + edge, along + edge + STOOP.wall], up: [0, 3], out: [0, STOOP.run] }))
+  return [ramp, ...rails]
+}
+
+const FENCE = { height: 1.05, thick: 0.08 } as const
+/** The stretches of fence along one side, with gaps for the stairs. The end wall at the far corner has a fence too. */
+export const fences = (side: Side): { from: number; to: number }[] => {
+  const gap = STOOP.width / 2 + STOOP.wall
+  const doors = rows[side]!.map((house, i) => middleOf(i) + doorAt(house))
+  const starts = [-HALF - TO_FENCE, ...doors.map(d => d + gap)]
+  const ends = [...doors.map(d => d - gap), HALF + TO_FENCE]
+  return starts.map((from, i) => ({ from, to: ends[i]! })).filter(({ from, to }) => to - from > 0.1)
+}
+
+const pole = (spot: Spot, radius: number, height: number) =>
+  solid({ side: spot.side, along: [spot.along - radius, spot.along + radius], out: [spot.out - radius, spot.out + radius], up: [0, height] })
+
+/** Everything solid on one block, measured from its middle. */
+export const planBlock = (): Solid[] => SIDES.flatMap(side => {
+  const { trees, lamps, hydrants, bins, bags, cars } = kerbs[side]!
+  return [
+    solid({ side, along: [-HALF, HALF], up: [0, 14], out: [-1, 0] }),
+    ...rows[side]!.flatMap((house, i) => stairs(side, middleOf(i) + doorAt(house))),
+    ...fences(side).map(({ from, to }) => solid({ side, along: [from, to], up: [0, FENCE.height], out: [TO_FENCE - FENCE.thick, TO_FENCE] })),
+    ...trees.map(t => pole(t, 0.2, 3)), ...lamps.map(l => pole(l, 0.12, 3)), ...hydrants.map(h => pole(h, 0.2, 0.8)), ...bins.map(b => pole(b, 0.3, 1)),
+    ...bags.map(b => pole(b, 0.25, 0.45)),
+    ...cars.map(({ spot: { along, out } }) => solid({ side, along: [along - CAR.length / 2, along + CAR.length / 2], out: [out - CAR.width / 2, out + CAR.width / 2], up: [-KERB_HEIGHT, 1.4] })),
+  ]
+}).concat({ centre: [0, -KERB_HEIGHT / 2, 0], size: [BLOCK + TO_KERB * 2, KERB_HEIGHT, BLOCK + TO_KERB * 2] })
+
+/** The middles of the four blocks around the crossing where the player starts. */
+const CORNERS = [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const
+/** The player never leaves the square around one crossing, so only the four blocks that meet there need to be solid. */
+export const planSolids = (): Solid[] => [
+  { centre: [0, -KERB_HEIGHT - 0.5, 0], size: [PERIOD * 2, 1, PERIOD * 2] },
+  ...CORNERS.flatMap(([i, j]) => planBlock().map(({ centre: [x, y, z], ...rest }): Solid => ({ ...rest, centre: [x + i * PERIOD / 2, y, z + j * PERIOD / 2] }))),
+]
+
+/** How far to move someone who has walked past the middle of a block, so that they are back where they started and see no change. */
+export const wayBack = (x: number, z: number): { x: number; z: number } => ({ x: -PERIOD * Math.round(x / PERIOD), z: -PERIOD * Math.round(z / PERIOD) })
+
+/** The blocks that can be seen from around the crossing, before the haze hides the rest. */
+export const copies: readonly (readonly [x: number, z: number])[] = [-1.5, -0.5, 0.5, 1.5].flatMap(i => [-1.5, -0.5, 0.5, 1.5].map(j => [i, j] as const))
+  .filter(([i, j]) => Math.min(Math.abs(i), Math.abs(j)) < 1)
+  .map(([i, j]) => [i * PERIOD, j * PERIOD] as const)
+/** The haze has to be solid by here, because someone in the middle of a block can see the last copy end. */
+export const SIGHT = PERIOD * 1.5

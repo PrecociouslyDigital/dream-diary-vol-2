@@ -1,11 +1,35 @@
 [
   {
+    "kind": "models",
+    "name": "taxi",
+    "title": "2001 Crown Victoria Taxi Game Prop",
+    "author": "8sianDude",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/2001-crown-victoria-taxi-game-prop-2429a825ff1646568e8e6e1453f9c501"
+  },
+  {
+    "kind": "sounds",
+    "name": "cityRoar",
+    "title": "alley urban from 3rd floor balcony heavy skyline city roar and distant traffic Montreal, Canada.flac",
+    "author": "kyles",
+    "license": "CC0",
+    "url": "https://freesound.org/s/635473/"
+  },
+  {
     "kind": "materials",
     "name": "asphalt",
     "title": "Asphalt 02",
     "author": "Rob Tuytel",
     "license": "CC0",
     "url": "https://polyhaven.com/a/asphalt_02"
+  },
+  {
+    "kind": "skies",
+    "name": "autumn",
+    "title": "Autumn Field (Pure Sky)",
+    "author": "Jarod Guest, Sergej Majboroda",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/autumn_field_puresky"
   },
   {
     "kind": "models",
@@ -62,6 +86,14 @@
     "author": "Francesco Coldesina",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/bread-in-basket-bb7e9cf4496f420c8d825d2e507f124b"
+  },
+  {
+    "kind": "materials",
+    "name": "brick",
+    "title": "Brick Wall 09",
+    "author": "Rob Tuytel, Matterfield",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/brick_wall_09"
   },
   {
     "kind": "models",
@@ -128,12 +160,28 @@
     "url": "https://sketchfab.com/3d-models/classic-park-bench-low-poly-01a5b64427984632bb44242da3813bb1"
   },
   {
+    "kind": "sounds",
+    "name": "pocket",
+    "title": "Clothing: Rustling 2 (Phone out of Pocket)",
+    "author": "Sheyvan",
+    "license": "CC0",
+    "url": "https://freesound.org/s/476804/"
+  },
+  {
     "kind": "models",
     "name": "espressoMachine",
     "title": "Commercial Coffee Machine",
     "author": "M.Reslan",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/commercial-coffee-machine-bab05bc7805d4b0dbc2cdcbb48441956"
+  },
+  {
+    "kind": "materials",
+    "name": "flags",
+    "title": "Concrete Pavement 02",
+    "author": "Charlotte Baglioni",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/concrete_pavement_02"
   },
   {
     "kind": "materials",
@@ -150,6 +198,14 @@
     "author": "Dario Barresi, Charlotte Baglioni",
     "license": "CC0",
     "url": "https://polyhaven.com/a/concrete_wall_008"
+  },
+  {
+    "kind": "sounds",
+    "name": "blueJay",
+    "title": "Corvids - Blue Jay, Take 2",
+    "author": "TheKingOfGeeks360",
+    "license": "CC0",
+    "url": "https://freesound.org/s/848096/"
   },
   {
     "kind": "models",
@@ -272,12 +328,28 @@
     "url": "https://sketchfab.com/3d-models/fridge-magnet-phuket-e4b15edd066842dbad9f14b1ad3cafe7"
   },
   {
+    "kind": "models",
+    "name": "trashBag",
+    "title": "Garbage Bag",
+    "author": "IMNT",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/garbage-bag-e0e9fb929170400c87c03c49a50ce315"
+  },
+  {
     "kind": "sounds",
     "name": "doorClose",
     "title": "Gate Latch",
     "author": "mhtaylor67",
     "license": "CC0",
     "url": "https://freesound.org/s/126041/"
+  },
+  {
+    "kind": "libraries",
+    "name": "googleSansFlex",
+    "title": "Google Sans Flex",
+    "author": "Google",
+    "license": "OFL",
+    "url": "https://fonts.google.com/specimen/Google+Sans+Flex"
   },
   {
     "kind": "materials",
@@ -296,6 +368,14 @@
     "url": "https://sketchfab.com/3d-models/grean-peas-75d29ebba3824ce48b5c980b2d01aef1"
   },
   {
+    "kind": "models",
+    "name": "streetBin",
+    "title": "Green City Trash Can",
+    "author": "Raphael Escamilla",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/green-city-trash-can-c5d23e21daef4fc2a62704149f5f9af6"
+  },
+  {
     "kind": "sounds",
     "name": "clatter",
     "title": "hollow plastic box, dropped",
@@ -310,6 +390,14 @@
     "author": "Meerschaum Digital",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/loaf-of-bread-game-ready-2k-pbr-a605905280c54e90ae8876b50f93f2d1"
+  },
+  {
+    "kind": "models",
+    "name": "suv",
+    "title": "Lowpoly Generic SUV",
+    "author": "mk2design",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/lowpoly-generic-suv-edc994ad28ed438cb365c0e0389ac177"
   },
   {
     "kind": "models",
@@ -352,6 +440,14 @@
     "url": "https://sketchfab.com/3d-models/mannequin-1900s-m-size-edce03ca9ee8410b8e0485504597389b"
   },
   {
+    "kind": "libraries",
+    "name": "materialDesignIcons",
+    "title": "Material Design Icons",
+    "author": "Pictogrammers",
+    "license": "Apache",
+    "url": "https://pictogrammers.com/library/mdi/"
+  },
+  {
     "kind": "models",
     "name": "dolls",
     "title": "Matryoshka",
@@ -382,6 +478,30 @@
     "author": "ambientCG",
     "license": "CC0",
     "url": "https://ambientcg.com/a/MetalWalkway006"
+  },
+  {
+    "kind": "sounds",
+    "name": "cardinal",
+    "title": "Northern Cardinal Closeup",
+    "author": "itinerantmonk108",
+    "license": "CC0",
+    "url": "https://freesound.org/s/737543/"
+  },
+  {
+    "kind": "models",
+    "name": "hydrant",
+    "title": "NYC fire hydrant",
+    "author": "RYOkEkEN",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/nyc-fire-hydrant-0a9b36d36e904aee8b51e978a7c0acfd"
+  },
+  {
+    "kind": "models",
+    "name": "streetLamp",
+    "title": "NYC Park Streetlight,",
+    "author": "Anticipateants",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/nyc-park-streetlight-4efdeb23f30e49aab10fac0c3064443d"
   },
   {
     "kind": "materials",
@@ -512,6 +632,14 @@
     "url": "https://sketchfab.com/3d-models/sandia-copper-pendant-lamp-4e71f7415f4b4167a270e24e75ef62a9"
   },
   {
+    "kind": "materials",
+    "name": "ashlar",
+    "title": "Sandstone Blocks 08",
+    "author": "Rob Tuytel",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/sandstone_blocks_08"
+  },
+  {
     "kind": "sounds",
     "name": "moped",
     "title": "scooter pass by medium speed echo off building.flac",
@@ -526,6 +654,14 @@
     "author": "Alexander Otterbeck, Yann Kervran",
     "license": "CC0",
     "url": "https://polyhaven.com/a/security_camera_01"
+  },
+  {
+    "kind": "models",
+    "name": "coveredCar",
+    "title": "Sedan car covered with a gray car cloth 3D scan",
+    "author": "Alben Tan",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/sedan-car-covered-with-a-gray-car-cloth-3d-scan-5818270ead0649498ab6120604b19f7f"
   },
   {
     "kind": "models",
@@ -590,6 +726,14 @@
     "author": "jerryfisher",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/souvenir-statue-of-liberty-model-a6eed066d5044ff6bd1d1ba1954a092e"
+  },
+  {
+    "kind": "sounds",
+    "name": "sparrow",
+    "title": "Sparrow chirping close up",
+    "author": "George_Papargyris",
+    "license": "CC-BY",
+    "url": "https://freesound.org/s/831661/"
   },
   {
     "kind": "models",
@@ -662,6 +806,22 @@
     "author": "gozdemrl",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/vintage-gum-ball-machine-4fccac6257d64c3680bd81fc8f34675d"
+  },
+  {
+    "kind": "models",
+    "name": "passat",
+    "title": "Volkswagen Passat B3 Sedan",
+    "author": "kuwalol93",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/volkswagen-passat-b3-sedan-fc814e8979fd4c7aa13c1217c362ada2"
+  },
+  {
+    "kind": "models",
+    "name": "volvos",
+    "title": "Volvo 240 styled sedan car downloadable",
+    "author": "Libau Media",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/volvo-240-styled-sedan-car-downloadable-66697669831b47cea7874fc8c4544e74"
   },
   {
     "kind": "models",

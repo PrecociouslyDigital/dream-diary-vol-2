@@ -59,6 +59,21 @@
     "normal",
     "roughness"
   ],
+  "ashlar": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "brick": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "flags": [
+    "color",
+    "normal",
+    "roughness"
+  ],
   "plaster": [
     "color",
     "normal",

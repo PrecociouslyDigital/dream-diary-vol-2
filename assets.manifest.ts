@@ -113,6 +113,16 @@ export const manifest = define({
     plushWhale: { source: objaverse('e099fdc80c954e44b784d9b9127ec4fc'), height: 0.18 },
     plushRay: { source: objaverse('ab8a4df5160f4dd8953beb9e485820b8'), height: 0.1 },
     plushDino: { source: objaverse('ba528ba533d749a6b710b01b48fddac2'), height: 0.3, triangles: 4000 },
+
+    taxi: { source: objaverse('2429a825ff1646568e8e6e1453f9c501'), height: 1.6, triangles: 7000, textureSize: 1024 },
+    coveredCar: { source: objaverse('5818270ead0649498ab6120604b19f7f'), height: 1.45, triangles: 6000, textureSize: 1024 },
+    volvos: { source: objaverse('66697669831b47cea7874fc8c4544e74'), height: 1.45, triangles: 12000 },
+    passat: { source: objaverse('fc814e8979fd4c7aa13c1217c362ada2'), height: 1.43, triangles: 6000 },
+    suv: { source: objaverse('edc994ad28ed438cb365c0e0389ac177'), height: 1.65, triangles: 6000 },
+    streetLamp: { source: objaverse('4efdeb23f30e49aab10fac0c3064443d'), height: 4.2 },
+    hydrant: { source: objaverse('0a9b36d36e904aee8b51e978a7c0acfd'), height: 0.8, triangles: 3000 },
+    streetBin: { source: objaverse('c5d23e21daef4fc2a62704149f5f9af6'), height: 0.95 },
+    trashBag: { source: objaverse('e0e9fb929170400c87c03c49a50ce315'), height: 0.5, triangles: 500, textureSize: 256 },
   },
   materials: {
     granite: { source: ambientcg('Granite002B'), metres: 0.9 },
@@ -126,10 +136,14 @@ export const manifest = define({
     meshFine: { source: ambientcg('MetalWalkway003'), metres: 1.25, textureSize: 512 },
     ceilingTile: { source: ambientcg('OfficeCeiling001'), metres: 2.4 },
     floorTile: { source: ambientcg('Tiles107'), metres: 1.2 },
+    ashlar: { source: polyhaven('sandstone_blocks_08'), metres: 2.6 },
+    brick: { source: polyhaven('brick_wall_09'), metres: 1.8 },
+    flags: { source: polyhaven('concrete_pavement_02'), metres: 6 },
     plaster: { source: polyhaven('painted_plaster_wall'), metres: 2.5, textureSize: 512 },
   },
   skies: {
     sunset: { source: polyhaven('belfast_sunset_puresky') },
+    autumn: { source: polyhaven('autumn_field_puresky') },
   },
   sounds: {
     doorOpen: { source: freesound(219499) },
@@ -146,6 +160,11 @@ export const manifest = define({
     carHorn: { source: freesound(235363), from: 1, seconds: 3, below: 1500, above: 200 },
     churchBell: { source: freesound(252789), below: 2200, above: 120 },
     clatter: { source: freesound(697092) },
+    cityRoar: { source: freesound(635473), from: 12, seconds: 50, below: 480, above: 50, isLoop: true },
+    sparrow: { source: freesound(831661), from: 0.5, seconds: 2.6, above: 900 },
+    cardinal: { source: freesound(737543), above: 900 },
+    blueJay: { source: freesound(848096), above: 700 },
+    pocket: { source: freesound(476804), from: 21.75, seconds: 0.6 },
   },
 })
 

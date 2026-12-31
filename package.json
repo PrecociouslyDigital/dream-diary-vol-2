@@ -14,6 +14,8 @@
   "dependencies": {
     "@dgreenheck/ez-tree": "^1.1.0",
     "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource-variable/google-sans-flex": "^6.0.2",
+    "@mdi/js": "^7.4.47",
     "@preact/signals": "^2.12.0",
     "n8ao": "^2.1.2",
     "pathfinding": "^0.4.18",
