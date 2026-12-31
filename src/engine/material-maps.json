@@ -1,10 +1,10 @@
 {
-  "brick": [
+  "stone": [
     "color",
     "normal",
     "roughness"
   ],
-  "brickDark": [
+  "stoneDark": [
     "color",
     "normal",
     "roughness"

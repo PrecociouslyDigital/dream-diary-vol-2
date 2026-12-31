@@ -116,3 +116,33 @@ export const cable = (from: Metres, to: Metres, sag: number, radius: number): Bu
   })
   return new TubeGeometry(new CatmullRomCurve3(points), 16, radius, 4)
 }
+
+/** The part of a model between two points along one axis, stood on its own origin. */
+export const slice = (model: Object3D, axis: 'x' | 'y' | 'z', from: number, to: number): Group => {
+  const group = new Group()
+  model.updateMatrixWorld(true)
+  model.traverse(part => {
+    if (!(part instanceof Mesh)) return
+    const whole = (part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone()).applyMatrix4(part.matrixWorld) as BufferGeometry
+    const position = whole.getAttribute('position')
+    const pick = { x: 'getX', y: 'getY', z: 'getZ' } as const
+    const kept: number[] = []
+    for (let i = 0; i < position.count; i += 3) {
+      const middle = (position[pick[axis]](i) + position[pick[axis]](i + 1) + position[pick[axis]](i + 2)) / 3
+      if (middle >= from && middle <= to) kept.push(i, i + 1, i + 2)
+    }
+    group.add(new Mesh(whole.setIndex(kept).toNonIndexed(), part.material))
+  })
+  const box = new Box3().setFromObject(group)
+  const base = new Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2)
+  for (const piece of group.children) if (piece instanceof Mesh) piece.geometry.translate(-base.x, -base.y, -base.z)
+  return group
+}
+
+/** A placement given relative to another one. */
+export const within = (outer: Placement, inner: Placement): Placement => {
+  const at = new Vector3(...inner.at).applyMatrix4(matrix(outer))
+  const [ox, oy, oz] = outer.turn ?? [0, 0, 0]
+  const [ix, iy, iz] = inner.turn ?? [0, 0, 0]
+  return { at: [at.x, at.y, at.z], turn: [ox + ix, oy + iy, oz + iz], scale: (outer.scale ?? 1) * (inner.scale ?? 1) }
+}

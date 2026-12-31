@@ -14,7 +14,7 @@ const url = server.resolvedUrls!.local[0]!
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 await mkdir('shots', { recursive: true })
 
-for (const name of names) {
+const shoot = async (name: string) => {
   const started = performance.now()
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
   const problems: string[] = []
@@ -31,5 +31,7 @@ for (const name of names) {
   console.log(`shots/${name}.png in ${Math.round((performance.now() - started) / 1000)}s`)
   if (problems.length > 0) { console.error(problems.join('\n')); process.exitCode = 1 }
 }
+
+await Promise.all(names.map(shoot))
 await browser.close()
 await server.close()
