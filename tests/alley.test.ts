@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Vector3 } from 'three'
-import { alleysAway, BALCONY, BUILDING, flights, isInShop, middle, planSolids, ROUNDABOUT, SHOP_DOOR, TURN } from '../src/dreams/boardwalk/alley.ts'
+import { alleysAway, BALCONY, BUILDING, flights, isInShop, middle, nearestDoor, planSolids, ROUNDABOUT, SHOP_DOORS, TURN } from '../src/dreams/boardwalk/alley.ts'
 import { STOREY } from '../src/dreams/boardwalk/facade.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
-import { walk, type Stop } from './walk.ts'
+import { WALK, walk, type Stop } from './walk.ts'
 
 const START = [-11.6, 0, 6.3] as const
 const ALONG = BALCONY / 2
@@ -25,17 +25,41 @@ test('the stairs reach every storey', () => {
   }
 })
 
+test('stairs are as quick to walk as flat ground, both ways', () => {
+  const [{ from, to, z }] = [flights[0]!]
+  const body = new Body(planSolids(), [from - 1, 0, z])
+  walk(body, [[from, z]])
+  for (const way of [[to, z], [from, z]] as const) {
+    const pace = Math.abs(to - from) / walk(body, [way])
+    assert.ok(pace > WALK * 0.9 && pace < WALK * 1.1, `walked at ${pace.toFixed(2)} metres a second`)
+  }
+  body.dispose()
+})
+
 test('every flight starts at the far end of the balcony from the last one', () => {
   for (const [i, flight] of flights.slice(1).entries()) {
     assert.ok(Math.abs(middle(flight.foot) - middle(flights[i]!.head)) > 4 * 4, `only a short walk to flight ${i + 1}`)
   }
 })
 
-test('you can walk from the opening shot to the shop', () => {
-  const body = new Body(planSolids(), START)
-  walk(body, [...climbTo(Math.round(SHOP_DOOR[1] / STOREY)), [SHOP_DOOR[0], ALONG], [SHOP_DOOR[0], -0.7]])
-  assert.ok(isInShop(body.feet), report(body))
-  body.dispose()
+test('you can walk from the opening shot into every shop door', () => {
+  for (const [x, y] of SHOP_DOORS) {
+    const body = new Body(planSolids(), START)
+    walk(body, [...climbTo(Math.round(y / STOREY)), [x, ALONG], [x, -0.7]])
+    assert.ok(isInShop(body.feet), `door at ${x}, ${y}: ${report(body)}`)
+    body.dispose()
+  }
+})
+
+test('both ends of every balcony stop at a railing right by a shop door', () => {
+  for (let storey = 1; storey < BUILDING.storeys; storey++) for (const far of [-100, 100]) {
+    const body = new Body(planSolids(), START)
+    walk(body, climbTo(storey))
+    walk(body, [[far, ALONG]])
+    const door = SHOP_DOORS[nearestDoor(body.feet)]!
+    assert.ok(Math.abs(body.feet.y - door[1]) < 0.1 && Math.abs(body.feet.x - door[0]) < 3, report(body))
+    body.dispose()
+  }
 })
 
 test('wandering round the roundabout always brings you back to the same alley', () => {

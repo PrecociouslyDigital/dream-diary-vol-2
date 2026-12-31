@@ -1,16 +1,16 @@
 import {
-  BoxGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, Group, MathUtils, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, Scene, TorusGeometry, Vector3, type Material, type Object3D,
+  BackSide, BoxGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, Group, MathUtils, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, Scene, SphereGeometry, TorusGeometry, Vector3, type Material, type Object3D,
 } from 'three'
 import { match } from 'ts-pattern'
 import { material, model, sky } from '../../engine/assets.ts'
 import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { Batch, block, dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
 import { bakeLight } from '../../engine/light.ts'
-import { carNoise, cityMurmur, footstep } from '../../engine/sound.ts'
-import { alleysAway, balconies, BALCONY, BUILDING, facade, flights, isInShop, LANE, MINISTRY, ministrySteps, MOUTH, OPPOSITE, OUTER, planSolids, PLINTH, RIGHT, ROUNDABOUT, SHOP_DOOR, TOP, TURN } from './alley.ts'
+import { cityMurmur, footstep } from '../../engine/sound.ts'
+import { alleysAway, balconies, BALCONY, BUILDING, facade, flights, isInShop, LANE, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planSolids, PLINTH, RIGHT, ROUNDABOUT, SHOP_DOORS, TOP, TURN, WHITEOUT } from './alley.ts'
 import { DRAWN_ONCE } from '../../engine/stage.ts'
-import { theShop } from './shop.ts'
+import { buildShutDoor, theShop } from './shop.ts'
 import { DOOR } from './shop-plan.ts'
 import { BAY, planFacade, STOREY, type Facade, type Front, type Paint, type Tint } from './facade.ts'
 
@@ -22,14 +22,14 @@ const WALL = 0.35
 const CORNER = { seed: 4, bays: 4, storeys: 6, at: [MOUTH, 0, -8], turn: [0, -90, 0] } as const satisfies { seed: number; bays: number; storeys: number; at: Metres; turn: Metres }
 
 /** The government building's walls have no windows or ornament. */
-const BLANK = { height: 23, slab: { width: 2.4, height: 1.15 } }
+const BLANK = { height: 41, slab: { width: 2.4, height: 1.15 } }
 
-const SUN = new Vector3(-0.86, 0.36, 0.36).normalize()
+const SUN = new Vector3(-0.9, 0.36, 0.25).normalize()
 /** The sun's compass angle in the sky photo, in radians. */
 const SUN_IN_PHOTO = 0.94
 const HAZE = new Color('#a89d97').multiplyScalar(0.62)
 
-const PAINTS: Record<Paint, string> = { 'bottle green': '#1f3a2d', oxblood: '#4d1c1f', navy: '#1d2a40', black: '#1b1a1a', walnut: '#43301f' }
+const PAINTS: Record<Paint, string> = { 'bottle green': '#2c5140', oxblood: '#672a2c', navy: '#2c3f5e', black: '#34322f', walnut: '#5e452e' }
 
 const LIGHT: Record<Tint, Color> = {
   white: new Color(0.5, 0.52, 0.46), warm: new Color(0.62, 0.43, 0.25), green: new Color(0.38, 0.5, 0.38),
@@ -53,7 +53,7 @@ const loadMaterials = async () => {
     joinery: new MeshStandardMaterial({ color: '#d3cbb8', roughness: 0.6 }),
     zinc: new MeshStandardMaterial({ color: '#5f6a70', roughness: 0.5, metalness: 0.3 }),
     glass: new MeshStandardMaterial({ color: '#59666a', transparent: true, opacity: 0.38, roughness: 0.05, metalness: 0.4, depthWrite: false }),
-    kerb: new MeshStandardMaterial({ color: '#8f8c84', roughness: 1 }),
+    kerb: new MeshStandardMaterial({ color: '#8f8c84', roughness: 1, side: DoubleSide }),
     joint: new MeshStandardMaterial({ color: '#35322f', roughness: 1 }),
     night: new MeshStandardMaterial({ color: '#0c1014', roughness: 0.12, metalness: 0.6 }),
   }
@@ -253,7 +253,6 @@ const buildBalconies = (batch: Batch, detail: Batch, m: Materials) => {
   }
 
   for (let bay = 0; bay <= BAYS; bay++) pole(LEFT + bay * BAY, BALCONY, TOP + 1.4)
-  for (const { from, to, bottom } of flights) for (const x of [from, to]) if (bottom < STOREY * 2) pole(x, OUTER, x === to ? TOP - STOREY + 1.1 : TOP - STOREY * 2 + 1.1)
 
   for (const { y, landings, railings } of balconies) {
     batch.add(m.mesh, tiled(RIGHT - LEFT, BALCONY), { at: [CENTRE, y, BALCONY / 2], turn: [-90, 0, 0] })
@@ -397,6 +396,9 @@ const buildRoundabout = async (batch: Batch, m: Materials): Promise<Object3D[]> 
   const [white, yellow] = [new MeshStandardMaterial({ color: '#cfcfc8', roughness: 0.8 }), new MeshStandardMaterial({ color: '#c9a227', roughness: 0.8 })]
   for (const [radius, out] of [[plaza, 1], [road, -1]] as const) {
     batch.add(m.kerb, ringSlice(radius - 0.12, radius + 0.12, KERB + 0.01), here)
+    const half = TURN * Math.PI / 360
+    const face = new CylinderGeometry(radius + out * 0.12, radius + out * 0.12, KERB + 0.03, 18, 1, true, Math.PI / 2 - half, half * 2)
+    batch.add(m.kerb, face, { at: [x, KERB / 2, z] })
     for (const lane of [0.32, 0.52]) batch.add(yellow, ringSlice(radius + out * lane - 0.04, radius + out * lane + 0.04, 0.012), here)
   }
   const lanes = (plaza + road) / 2
@@ -419,11 +421,22 @@ const buildRoundabout = async (batch: Batch, m: Materials): Promise<Object3D[]> 
   ]
 }
 
-const LANE_RADIUS = (ROUNDABOUT.plaza + ROUNDABOUT.road) / 2 + 2.3
-const SECONDS_PER_LAP = 30
-const CRUISE = LANE_RADIUS * Math.PI * 2 / SECONDS_PER_LAP
-/** The car stops this far short of anyone in its way. */
-const POLITE = 3.4
+/** A shell around the camera that fades the whole view to fog. */
+const buildWhiteout = () => {
+  const skin = new MeshBasicMaterial({ color: HAZE, transparent: true, opacity: 0, side: BackSide, fog: false, depthTest: false, depthWrite: false })
+  const shell = new Mesh(new SphereGeometry(0.5, 12, 8), skin)
+  shell.renderOrder = 1000
+  shell.layers.set(DRAWN_ONCE)
+  return {
+    shell,
+    thicken(eye: Vector3) {
+      shell.position.copy(eye)
+      skin.opacity = MathUtils.smoothstep(eye.x, WHITEOUT.begins, WHITEOUT.total)
+      shell.visible = skin.opacity > 0
+    },
+  }
+}
+
 
 /** A spot measured from the centre of the roundabout, facing outwards. */
 const ringSpot = (degrees: number, out: number, turn: number, scale = 1): Placement => {
@@ -469,9 +482,9 @@ const plantGarden = async (): Promise<Group> => {
   return garden
 }
 
-/** The statue in the middle, and one car with nobody in it that goes round and round, and never hits anyone. */
-const buildMiddle = async (stone: Material) => {
-  const [rider, cab, bench, garden] = await Promise.all([model('rider'), model('cab'), model('bench'), plantGarden()])
+/** The statue, garden and benches in the middle of the roundabout. */
+const buildMiddle = async (stone: Material): Promise<Group> => {
+  const [rider, bench, garden] = await Promise.all([model('rider'), model('bench'), plantGarden()])
   const middle = new Group()
   middle.position.set(ROUNDABOUT.x, 0, ROUNDABOUT.z)
   const plinth = new Mesh(block(PLINTH.size - 0.4, PLINTH.height, PLINTH.size - 0.4), stone)
@@ -479,40 +492,35 @@ const buildMiddle = async (stone: Material) => {
   const step = new Mesh(block(PLINTH.size + 0.6, 0.35, PLINTH.size + 0.6), stone)
   step.position.y = 0.2
   rider.position.y = PLINTH.height
-  middle.add(plinth, step, rider, cab, garden, scatter(bench, BENCHES.map(([degrees, out]) => ringSpot(degrees, out, -90))))
+  middle.add(plinth, step, rider, garden, scatter(bench, BENCHES.map(([degrees, out]) => ringSpot(degrees, out, -90))))
   middle.traverse(part => { part.layers.set(DRAWN_ONCE); part.castShadow = false })
-
-  let [angle, speed] = [2.4, CRUISE]
-  let noise: ReturnType<typeof carNoise> | undefined
-  const spot = new Vector3()
-  return {
-    middle,
-    startSound() {
-      noise = carNoise()
-      return () => { noise?.stop(); noise = undefined }
-    },
-    drive(seconds: number, feet: Vector3, looking: Vector3) {
-      // Traffic in London goes clockwise.
-      const player = middle.worldToLocal(feet.clone())
-      const playerAngle = Math.atan2(-player.z, player.x)
-      const ahead = MathUtils.euclideanModulo(angle - playerAngle, Math.PI * 2) * LANE_RADIUS
-      const isInTheWay = Math.abs(Math.hypot(player.x, player.z) - LANE_RADIUS) < 1.9
-      const room = isInTheWay && ahead < Math.PI * LANE_RADIUS ? ahead - POLITE : Infinity
-      const wanted = MathUtils.clamp(room * 0.9, 0, CRUISE)
-      speed += (wanted - speed) * (1 - Math.exp(-(wanted < speed ? 5 : 0.9) * seconds))
-      angle -= speed / LANE_RADIUS * seconds
-
-      spot.set(Math.cos(angle) * LANE_RADIUS, 0, -Math.sin(angle) * LANE_RADIUS)
-      const way = middle.localToWorld(spot.clone()).sub(feet).setY(0)
-      cab.position.copy(spot)
-      cab.rotation.y = angle + Math.PI
-      noise?.move(way.length(), way.clone().normalize().dot(new Vector3(-looking.z, 0, looking.x).normalize()), speed / CRUISE)
-    },
-  }
+  return middle
 }
 
-/** Add this to a position in the shop to get the same position in the street. */
-const TO_SHOP = new Vector3(SHOP_DOOR[0] - DOOR.x, SHOP_DOOR[1], -0.12)
+/** Stand-ins for the other alleys while the light in the middle is baked, so it comes evenly from all sides. */
+const buildOtherSides = (stone: Material): Group => {
+  const sides = new Batch()
+  for (let n = 1; n < ROUNDABOUT.alleys; n++) {
+    const radians = n * TURN * Math.PI / 180
+    for (const side of [-1, 1]) {
+      const [out, along] = [ROUNDABOUT.front + 0.5, side * 11.5]
+      sides.add(stone, block(1, 21, 14.8), {
+        at: [ROUNDABOUT.x + out * Math.cos(radians) + along * Math.sin(radians), 10.5, ROUNDABOUT.z - out * Math.sin(radians) + along * Math.cos(radians)],
+        turn: [0, n * TURN, 0],
+      })
+    }
+  }
+  return sides.build()
+}
+
+const SUNLIGHT = 3.8
+/** An even sky, for baking the light in the middle of the roundabout. */
+const OVERCAST = new Color(0.62, 0.6, 0.64)
+/** Each alley has its own sun, so the roundabout has none. It fades in as you walk into an alley. */
+const sunlightAt = (x: number) => SUNLIGHT * MathUtils.smoothstep(x, MOUTH, MOUTH + 4)
+
+/** The offset from the shop's floor plan to the alley, for each door. */
+const TO_SHOPS = SHOP_DOORS.map(([x, y]) => new Vector3(x - DOOR.x, y, -0.12))
 
 const STRIDE = 0.78
 
@@ -524,6 +532,9 @@ export const street: DreamScene = {
     behind: { shot: { feet: [-11.6, 0, 5], yaw: 90, pitch: 4, fov: 78 }, picturedAt: 0 },
     plaza: { shot: { feet: [-36, 0, 14.5], yaw: 38, pitch: 5, fov: 88 }, picturedAt: 4 },
     ministry: { shot: { feet: [-33, 0, 11], yaw: -108, pitch: 9, fov: 82 }, picturedAt: 1 },
+    top: { shot: { feet: [-4, 8 * STOREY, 1], yaw: 150, pitch: -4, fov: 86 }, picturedAt: 0 },
+    deadEnd: { shot: { feet: [18, 5 * STOREY, 0.95], yaw: -84, pitch: -2, fov: 74 }, picturedAt: 0 },
+    fog: { shot: { feet: [27, 0, 4.5], yaw: -88, pitch: 4, fov: 78 }, picturedAt: 0 },
     along: { shot: { feet: [-9, 0, 5.4], yaw: -84, pitch: 8, fov: 72 }, picturedAt: 0 },
     door: { shot: { feet: [0.7, 3 * STOREY, 1.45], yaw: 14, pitch: -3, fov: 72 }, picturedAt: 0 },
   },
@@ -554,8 +565,21 @@ export const street: DreamScene = {
     const [plants, awning, middle, souvenirs, furniture] = await Promise.all([
       placePlants(), model('awning'), buildMiddle(m.sandstone[1]!), theShop(), buildRoundabout(batch, m),
     ])
+    const shutDoor = buildShutDoor()
+    const shutDoors = SHOP_DOORS.map(([x, y]) => {
+      const door = shutDoor.clone()
+      door.position.set(x, y, -0.12)
+      return door
+    })
+    // There is only one shop. It moves behind whichever door is closest, and the others stay shut.
+    let here = 0
+    const openShopAt = (door: number) => {
+      here = door
+      souvenirs.room.position.copy(TO_SHOPS[door]!)
+      shutDoors.forEach((shut, i) => { shut.visible = i !== door })
+    }
     const arrive = () => {
-      souvenirs.room.position.copy(TO_SHOP)
+      openShopAt(here)
       scene.add(souvenirs.room)
     }
     arrive()
@@ -574,9 +598,9 @@ export const street: DreamScene = {
       return { walls, trimmings }
     }
     const corner = neighbour(CORNER)
-    const details = [plants, detail.build(), corner.trimmings, ...hang(awnings), ...furniture, middle.middle, souvenirs.room]
+    const details = [plants, detail.build(), corner.trimmings, ...hang(awnings), ...furniture, middle, souvenirs.room, ...shutDoors]
 
-    const sun = new DirectionalLight(new Color(1, 0.6, 0.3), 3.8)
+    const sun = new DirectionalLight(new Color(1, 0.6, 0.3), SUNLIGHT)
     sun.position.copy(SUN).multiplyScalar(70).add(new Vector3(4, 14, 3))
     sun.target.position.set(4, 14, 3)
     sun.castShadow = true
@@ -587,13 +611,18 @@ export const street: DreamScene = {
     sun.shadow.radius = 3
     scene.add(batch.build(), corner.walls, ...details, sun, sun.target, buildHaze())
 
-    await bakeLight(stage, scene, { centre: [16.5, 16, 4.2], size: [69, 34, 8.4], probes: [14, 7, 3], bounces: 1, details })
-    await bakeLight(stage, scene, { centre: [-39, 9, ROUNDABOUT.z], size: [42, 20, 46], probes: [5, 2, 5], bounces: 0, details })
+    await bakeLight(stage, scene, { centre: [(MOUTH + RIGHT) / 2, 22, 4.2], size: [RIGHT - MOUTH, 46, 8.4], probes: [15, 9, 3], bounces: 1, details })
+    sun.intensity = 0
+    scene.background = OVERCAST
+    await bakeLight(stage, scene, { centre: [-39, 22, ROUNDABOUT.z], size: [42, 46, 46], probes: [5, 5, 5], bounces: 0, details, standIns: buildOtherSides(m.sunnySandstone[1]!) })
+    scene.background = sunset
     scene.fog = new Fog(HAZE, 15, 58)
     scene.environment = sunset
     scene.environmentRotation.copy(scene.backgroundRotation)
     scene.environmentIntensity = 0.06
 
+    const whiteout = buildWhiteout()
+    scene.add(whiteout.shell)
     let stepped = 0
     return {
       scene,
@@ -601,27 +630,27 @@ export const street: DreamScene = {
       solids: planSolids(),
       look: { film: 'video', exposure: 1.9, bloom: 0.25, grain: 0.07, vignette: 0.4, saturation: 0.08, contrast: 0.12, fringe: 0.0006 },
       repeats: { x: ROUNDABOUT.x, z: ROUNDABOUT.z, count: ROUNDABOUT.alleys },
-      startSound() {
-        const quiet = [cityMurmur(), middle.startSound()]
-        return () => { for (const stop of quiet) stop() }
-      },
-      handOver: ({ feet, pose }) => ({ ...pose, feet: feet.clone().sub(TO_SHOP).setY(0).toArray() }),
+      startSound: cityMurmur,
+      handOver: ({ feet, pose }) => ({ ...pose, feet: feet.clone().sub(TO_SHOPS[here]!).setY(0).toArray() }),
       update(seconds, player) {
         const away = alleysAway(player.feet)
         if (away !== 0) {
           player.turnAbout(ROUNDABOUT.x, ROUNDABOUT.z, -away * TURN)
-          middle.middle.rotation.y -= away * TURN * Math.PI / 180
-          middle.middle.updateMatrixWorld()
+          middle.rotation.y -= away * TURN * Math.PI / 180
           scene.backgroundRotation.y -= away * TURN * Math.PI / 180
         }
-        const { feet, looking, metresWalked } = player
+        if (player.feet.x > WHITEOUT.turnsBack) player.turnAbout(WHITEOUT.turnsBack, player.feet.z, 180)
+        whiteout.thicken(player.eye.position)
+        const { feet, metresWalked } = player
         if (metresWalked - stepped > STRIDE || metresWalked < stepped) {
           stepped = metresWalked
           footstep(feet.y > 0.3 ? 'metal' : 'stone')
         }
         souvenirs.flicker(seconds)
-        souvenirs.door.update(seconds, feet.clone().sub(TO_SHOP))
-        middle.drive(seconds, feet, looking)
+        const closest = nearestDoor(feet)
+        if (closest !== here) openShopAt(closest)
+        souvenirs.door.update(seconds, feet.clone().sub(TO_SHOPS[here]!))
+        sun.intensity = sunlightAt(feet.x)
         return isInShop(feet) ? 'leaving' : 'staying'
       },
     }

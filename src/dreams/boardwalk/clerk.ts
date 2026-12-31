@@ -12,6 +12,7 @@ type Doing =
 const NEAR_PAN = 1.45
 const PACE = 0.9
 const PAUSE = 0.7
+const SECONDS_TO_REACH = 1.2
 /** She is four feet tall at the counter. By the time she reaches the pan she is six foot two. */
 const GROWN = 1.88 / 1.22
 /** She stands this far behind the player, and this far to their left. */
@@ -71,8 +72,19 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
     for (const arm of arms) reach(arm, placeOf(arm.upper).add(new Vector3(0.001, -9, 0)), 0.9)
   }
 
+  /** Swings a hand up from her side and over to the handle. */
+  const reachOver = (arm: (typeof arms)[number], amount: number) => {
+    const from = placeOf(arm.hand)
+    const grip = spots.grip()
+    const hold = grip.clone().addScaledVector(grip.clone().sub(spots.pan).normalize(), 0.05)
+    const above = from.clone().lerp(hold, 0.55).add(new Vector3(0, 0.12, 0.3))
+    const [first, second] = [from.clone().lerp(above, amount), above.clone().lerp(hold, amount)]
+    reach(arm, first.lerp(second, amount), 1)
+    aim(arm.hand, arm.knuckle, spots.pan, amount)
+  }
+
   let doing: Doing = { kind: 'minding the shop' }
-  let [tilt, size] = [0, 1]
+  let [tilt, size, reached] = [0, 1, 0]
   return {
     body: woman,
     /** How far she has turned the pan, from 0 to 1. */
@@ -84,6 +96,7 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
       const goHome = (): Doing => {
         woman.position.copy(spots.counter)
         size = 1
+        tilt = 0
         woman.scale.setScalar(size)
         return { kind: 'minding the shop' }
       }
@@ -119,12 +132,12 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
           woman.scale.setScalar(size)
           stand()
           face(player.feet)
-          const arm = arms[0]!
-          const grip = spots.grip()
-          reach(arm, grip.clone().addScaledVector(grip.clone().sub(spots.pan).normalize(), 0.05), 1)
-          aim(arm.hand, arm.knuckle, spots.pan, 1)
-          tilt += ((isLooking ? 1 : 0) - tilt) * (1 - Math.exp(-1.3 * seconds))
-          return isLooking || tilt > 0.02 || isSeen ? now : goHome()
+          // She takes hold before she turns it, and turns it back before she lets go.
+          const isHolding = reached === 1
+          if (isHolding) tilt += ((isLooking ? 1 : 0) - tilt) * (1 - Math.exp(-1.3 * seconds))
+          if (isLooking || tilt < 0.02) reached = MathUtils.clamp(reached + (isLooking ? seconds : -seconds) / SECONDS_TO_REACH, 0, 1)
+          reachOver(arms[0]!, MathUtils.smootherstep(reached, 0, 1))
+          return isLooking || reached > 0 || isSeen ? now : goHome()
         })
         .exhaustive()
       return doing.kind === 'turning the pan' ? tilt : 0

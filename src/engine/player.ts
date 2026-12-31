@@ -22,10 +22,19 @@ export const STROLL: Gait = { walk: 2.6, run: 5, runBy: 'shift', bob: 'gentle' }
 
 export type Click = 'left' | 'right'
 
+/** The keys that are down right now. Share one between scenes, so that someone walking into the next one keeps walking. */
+export const watchKeys = (): ReadonlySet<string> => {
+  const down = new Set<string>()
+  addEventListener('keydown', e => down.add(e.code))
+  addEventListener('keyup', e => down.delete(e.code))
+  addEventListener('blur', () => down.clear())
+  return down
+}
+
 /** First-person movement and camera. */
 export class Player {
   readonly #camera: PerspectiveCamera
-  readonly #keys = new Set<string>()
+  readonly #keys: ReadonlySet<string>
   readonly #listeners = new AbortController()
   readonly #velocity = new Vector3()
   readonly #gait: Gait
@@ -42,8 +51,9 @@ export class Player {
   #pitch: number
   #walked = 0
 
-  constructor(camera: PerspectiveCamera, canvas: HTMLElement, place: { solids: readonly Solid[]; gates?: readonly Gate[]; gait?: Gait }, shot: Shot) {
+  constructor(camera: PerspectiveCamera, canvas: HTMLElement, place: { solids: readonly Solid[]; gates?: readonly Gate[]; gait?: Gait }, shot: Shot, keys: ReadonlySet<string>) {
     this.#camera = camera
+    this.#keys = keys
     this.#gait = place.gait ?? STROLL
     this.#fov = shot.fov
     this.#body = new Body(place.solids, shot.feet, place.gates)
@@ -60,7 +70,6 @@ export class Player {
         if (e.timeStamp - this.#lastTap < DOUBLE_TAP) this.#isRunning = true
         this.#lastTap = e.timeStamp
       }
-      this.#keys.add(e.code)
     }, { signal })
     addEventListener('mousedown', e => {
       if (document.pointerLockElement !== canvas) return
@@ -70,8 +79,7 @@ export class Player {
     }, { signal })
     addEventListener('mouseup', e => this.#pressed.delete(e.button === 2 ? 'right' : 'left'), { signal })
     addEventListener('contextmenu', e => e.preventDefault(), { signal })
-    addEventListener('keyup', e => this.#keys.delete(e.code), { signal })
-    addEventListener('blur', () => { this.#keys.clear(); this.#pressed.clear() }, { signal })
+    addEventListener('blur', () => this.#pressed.clear(), { signal })
     addEventListener('mousemove', e => {
       if (document.pointerLockElement !== canvas) return
       this.#yaw -= e.movementX * 0.0022

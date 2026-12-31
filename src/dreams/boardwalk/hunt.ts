@@ -1,4 +1,4 @@
-import { MathUtils, type Vector3 } from 'three'
+import { type Vector3 } from 'three'
 import type { Metres } from '../../engine/dream.ts'
 import { cellAt, DECK, doors, findPath, type Cell, type Door } from './village.ts'
 
@@ -19,12 +19,14 @@ type Now = { seconds: number; time: number; home: Metres; player: Vector3; pig: 
 const PACE = { walk: 2.4, run: 4.9, most: 6.4, gain: 0.12 }
 /** He starts beyond the fog, and breaks into a run once he is this close. */
 const [APPEARS, RUNS] = [66, 27]
+const ENDS = [DECK.far + 2, DECK.near - 2] as const
 const RETHINK = 0.35
 
 const appear = ({ player, home }: Now): Hunt => {
   const heading = player.z - home[2]
-  const way = heading > 0.5 ? 1 : -1
-  const z = MathUtils.clamp(player.z + way * APPEARS, DECK.far + 1, DECK.near - 1)
+  const ahead = player.z + (heading > 0.5 ? 1 : -1) * APPEARS
+  // Someone near the end of the deck has no room ahead of them, so he comes from behind.
+  const z = ahead < ENDS[0] || ahead > ENDS[1] ? 2 * player.z - ahead : ahead
   return { kind: 'walking', x: 0, z, facing: 0, speed: PACE.walk, path: [], rethink: 0 }
 }
 

@@ -72,26 +72,6 @@ export const cityMurmur = (volume = 0.16) => {
   return () => { source.stop(); swell.stop() }
 }
 
-/** The whoosh of one car. Call `move` as it goes by. */
-export const carNoise = () => {
-  const context = audio()
-  const source = playNoise(1.7)
-  const tyres = new BiquadFilterNode(context, { type: 'bandpass', frequency: 700, Q: 0.6 })
-  const out = new GainNode(context, { gain: 0 })
-  const side = new StereoPannerNode(context)
-  source.connect(tyres).connect(out).connect(side).connect(context.destination)
-  return {
-    /** `speed` runs from 0 to 1. `right` runs from -1 for a car on the player's left to 1 for one on their right. */
-    move(metresAway: number, right: number, speed: number) {
-      const now = context.currentTime
-      out.gain.setTargetAtTime(0.5 * (0.12 + 0.88 * speed) / (1 + (metresAway / 7) ** 2), now, 0.08)
-      tyres.frequency.setTargetAtTime(380 + 900 * speed / (1 + metresAway / 5), now, 0.08)
-      side.pan.setTargetAtTime(right, now, 0.05)
-    },
-    stop() { source.stop() },
-  }
-}
-
 export type Ground = 'stone' | 'metal'
 export const footstep = (ground: Ground) => {
   const context = audio()

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Vector3 } from 'three'
 import { nextHunt, type Hunt } from '../src/dreams/boardwalk/hunt.ts'
-import { DECK, doors, findPath, planSolids, randomFloor, shops } from '../src/dreams/boardwalk/village.ts'
+import { DECK, doors, fencePosts, findPath, isFence, isFloor, isShopWall, planSolids, randomFloor, shops } from '../src/dreams/boardwalk/village.ts'
 import { dice } from '../src/engine/kit.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
 import { walk } from './walk.ts'
@@ -36,6 +36,36 @@ test('he reaches you wherever you stand', () => {
     for (const door of doors) door.isOpen = false
     const { x, z } = randomFloor(random)
     assert.ok(catchPlayer(new Vector3(x + 0.5, DECK.y, z + 0.5), random.chance(0.5) ? 1 : -1), `never reached ${x}, ${z}`)
+  }
+})
+
+test('something you can see stands at every edge of the floor', () => {
+  for (let x = -12; x <= 4; x++) for (let z = DECK.far - 1; z <= DECK.near; z++) {
+    if (!isFloor({ x, z })) continue
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const beside = { x: x + dx, z: z + dz }
+      assert.ok(isFloor(beside) || isFence(beside) || isShopWall(beside), `nothing at ${beside.x}, ${beside.z}`)
+    }
+  }
+})
+
+test('the fences hold', () => {
+  for (const { x, z } of fencePosts) {
+    const [from] = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([dx, dz]) => ({ x: x + dx, z: z + dz })).filter(isFloor)
+    if (!from) continue
+    const body = new Body(planSolids(), [from.x + 0.5, DECK.y, from.z + 0.5], doors)
+    const push = new Vector3(x - from.x, 0, z - from.z).multiplyScalar(5.6)
+    for (let i = 0; i < 60; i++) body.walk(push, STEP, { speed: 8.4, gravity: -28 })
+    assert.ok(Math.abs(body.feet.x - from.x - 0.5) < 0.9 && Math.abs(body.feet.z - from.z - 0.5) < 0.9, `got past the fence at ${x}, ${z}`)
+    body.dispose()
+  }
+})
+
+test('he never appears close by', () => {
+  for (let z = DECK.far + 1; z < DECK.near - 1; z += 3) for (const heading of [1, -1]) {
+    const player = new Vector3(0, DECK.y, z)
+    const hunt = nextHunt({ kind: 'not here yet' }, { seconds: STEP, time: 0, home: [0, DECK.y, z - heading * 5], player, pig: player, explored: true })
+    assert.ok(hunt.kind !== 'not here yet' && Math.abs(hunt.z - z) > 60 && isFloor({ x: 0, z: Math.floor(hunt.z) }))
   }
 })
 

@@ -3,7 +3,7 @@ import type { Solid } from '../../engine/physics.ts'
 import { BAY, planFacade, STOREY, type Facade, type Front } from './facade.ts'
 
 /** The building runs along x with its front at z = 0. Its left end is by the street, and its right end is lost in fog. */
-export const BUILDING = { left: -14, bays: 16, storeys: 9 }
+export const BUILDING = { left: -14, bays: 19, storeys: 9 }
 export const RIGHT = BUILDING.left + BUILDING.bays * BAY
 export const TOP = BUILDING.storeys * STOREY
 export const BALCONY = 1.7
@@ -20,31 +20,55 @@ export const MOUTH = ROUNDABOUT.x + ROUNDABOUT.front
 /** How far the fronts reach on either side before they meet the next alley's. */
 const FRONTAGE = ROUNDABOUT.front * Math.tan(Math.PI / ROUNDABOUT.alleys)
 
-/** Each flight is at the opposite end of the building from the last, so you pass every shop on a level before going up. */
-const STAIRS = { run: 3.8, landing: 0.9, right: 8.2, left: -7.6 }
 export const LANE = 0.95
 export const OUTER = BALCONY + LANE
 
-const SHOP = { storey: 3, bay: 3 }
-export const SHOP_DOOR: Metres = [BUILDING.left + (SHOP.bay + 0.5) * BAY, SHOP.storey * STOREY, 0]
+/** The first and last bays you can walk to. */
+const ENDS = { left: 0, right: 9 }
+/** The balconies are railed off here, before the fog gets too thick to see the last door. */
+const RAILED_OFF = BUILDING.left + (ENDS.right + 1) * BAY + 0.3
+
+type ShopSpot = { storey: number; bay: number }
+/** The same shop is behind every one of these doors. There is one at each dead end, so nobody ever has to turn back. */
+const SHOPS: readonly ShopSpot[] = [
+  { storey: 3, bay: 3 },
+  ...Array.from({ length: BUILDING.storeys - 1 }, (_, i) => i + 1).flatMap(storey => [{ storey, bay: ENDS.left }, { storey, bay: ENDS.right }]),
+]
+export const SHOP_DOORS: readonly Metres[] = SHOPS.map(({ storey, bay }) => [BUILDING.left + (bay + 0.5) * BAY, storey * STOREY, 0])
 
 export const facade: Facade = planFacade(23, BUILDING.bays, BUILDING.storeys, 0.6).map((fronts, storey) =>
   fronts.map((front, bay): Front => {
-    if (storey !== SHOP.storey || Math.abs(bay - SHOP.bay) > 1) return front
+    const near = SHOPS.filter(shop => shop.storey === storey && Math.abs(shop.bay - bay) <= 1)
+    if (near.some(shop => shop.bay === bay)) return { kind: 'dream shop' }
     // The shop is wider than its bay, so the bays beside it can't have rooms of their own.
-    return bay === SHOP.bay ? { kind: 'dream shop' } : { kind: 'boarded shop', paint: bay > SHOP.bay ? 'walnut' : 'black', seed: bay }
+    return near.length > 0 ? { kind: 'boarded shop', paint: (storey + bay) % 2 === 0 ? 'walnut' : 'black', seed: storey + bay } : front
   }))
 
 type Span = readonly [low: number, high: number]
 const span = (a: number, b: number): Span => [Math.min(a, b), Math.max(a, b)]
 
+/**
+ * Flights from the ground up. They swap ends, so you pass every shop on a level before going up.
+ * `inset` is how far the flight is from the end of the balcony. Flights that rise `out` climb towards that end.
+ */
+const STAIRS = [
+  { end: 'right', inset: 1.3, rises: 'out' }, { end: 'left', inset: 0.3, rises: 'out' },
+  { end: 'right', inset: 3.6, rises: 'in' }, { end: 'left', inset: 2.7, rises: 'out' },
+  { end: 'right', inset: 0.2, rises: 'out' }, { end: 'left', inset: 0.9, rises: 'in' },
+  { end: 'right', inset: 2.4, rises: 'out' }, { end: 'left', inset: 3.3, rises: 'in' },
+] as const
+const [RUN, LANDING] = [3.8, 0.9]
+
 /** Stairs from one storey to the next, with a landing at each end. */
 export type Flight = { from: number; to: number; bottom: number; z: number; foot: Span; head: Span }
-export const flights: readonly Flight[] = Array.from({ length: BUILDING.storeys - 1 }, (_, storey) => {
-  const [start, way] = storey % 2 === 0 ? [STAIRS.right, 1] : [STAIRS.left, -1]
-  const from = start + way * STAIRS.landing
-  const to = from + way * STAIRS.run
-  return { from, to, bottom: storey * STOREY, z: BALCONY + LANE / 2, foot: span(start, from), head: span(to, to + way * STAIRS.landing) }
+export const flights: readonly Flight[] = STAIRS.map(({ end, inset, rises }, storey) => {
+  const outward = end === 'right' ? 1 : -1
+  const outer = end === 'right' ? RAILED_OFF - inset : BUILDING.left + inset
+  const way = rises === 'out' ? outward : -outward
+  const start = rises === 'out' ? outer - outward * (RUN + LANDING * 2) : outer
+  const from = start + way * LANDING
+  const to = from + way * RUN
+  return { from, to, bottom: storey * STOREY, z: BALCONY + LANE / 2, foot: span(start, from), head: span(to, to + way * LANDING) }
 })
 
 export const middle = ([low, high]: Span) => (low + high) / 2
@@ -66,7 +90,7 @@ export const balconies: readonly Balcony[] = Array.from({ length: BUILDING.store
     const shut = open === low ? high : low
     return [[[low, y, OUTER], [high, y, OUTER]], [[shut, y, BALCONY], [shut, y, OUTER]]] as const
   })
-  const ends = [BUILDING.left, RIGHT].map(x => [[x, y, 0], [x, y, BALCONY]] as const)
+  const ends = [BUILDING.left, RAILED_OFF, RIGHT].map(x => [[x, y, 0], [x, y, BALCONY]] as const)
   return { y, landings: outriggers.map(l => l.gap), railings: [...front, ...around, ...ends] }
 })
 
@@ -92,15 +116,19 @@ const stairs = ({ from, to, bottom, z }: Flight): Solid[] => {
 }
 
 const DOORWAY = { width: 0.95, height: 2.1, depth: 1.5 }
-/** The front of the building, with a way through at the shop door. */
-const frontWall = (): Solid[] => {
-  const [x, y] = SHOP_DOOR
-  const [low, high] = [x - DOORWAY.width / 2, x + DOORWAY.width / 2]
-  const part = (left: number, right: number, bottom: number, top: number): Solid => ({
-    centre: [(left + right) / 2, (bottom + top) / 2, -DOORWAY.depth / 2], size: [right - left, top - bottom, DOORWAY.depth],
+/** The front of the building, with a way through at each shop door. */
+const frontWall = (): Solid[] => Array.from({ length: BUILDING.storeys }, (_, storey) => {
+  const [bottom, top] = [storey * STOREY, (storey + 1) * STOREY]
+  const part = (left: number, right: number, low: number): Solid => ({
+    centre: [(left + right) / 2, (low + top) / 2, -DOORWAY.depth / 2], size: [right - left, top - low, DOORWAY.depth],
   })
-  return [part(MOUTH, low, 0, TOP), part(high, RIGHT, 0, TOP), part(low, high, 0, y), part(low, high, y + DOORWAY.height, TOP)]
-}
+  const doors = SHOP_DOORS.filter(([, y]) => y === bottom).map(([x]): Span => [x - DOORWAY.width / 2, x + DOORWAY.width / 2]).toSorted((a, b) => a[0] - b[0])
+  const edges = [MOUTH, ...doors.flat(), RIGHT]
+  return [
+    ...Array.from({ length: edges.length / 2 }, (_, i) => part(edges[i * 2]!, edges[i * 2 + 1]!, bottom)),
+    ...doors.map(([low, high]) => part(low, high, bottom + DOORWAY.height)),
+  ]
+}).flat()
 
 /** The building fronts on the roundabout, for this alley and the ones either side. */
 const fronts = (): Solid[] => [-1, 0, 1].flatMap(n => {
@@ -128,7 +156,6 @@ export const planSolids = (): Solid[] => [
   { centre: [0, -0.5, 5], size: [180, 1, 120] },
   ...frontWall(),
   { centre: [(MOUTH + RIGHT) / 2, 5, OPPOSITE + 0.5], size: [RIGHT - MOUTH, 10, 1] },
-  { centre: [RIGHT + 0.5, 5, 5], size: [1, 10, 20] },
   ...fronts(),
   ...ministrySteps(),
   { centre: [ROUNDABOUT.x, PLINTH.height / 2, ROUNDABOUT.z], size: [PLINTH.size, PLINTH.height, PLINTH.size] },
@@ -137,7 +164,13 @@ export const planSolids = (): Solid[] => [
 ]
 
 export const isInShop = ({ x, y, z }: { x: number; y: number; z: number }) =>
-  Math.abs(x - SHOP_DOOR[0]) < 0.6 && Math.abs(y - SHOP_DOOR[1]) < 0.5 && z < -0.5
+  z < -0.5 && SHOP_DOORS.some(door => Math.abs(x - door[0]) < 0.6 && Math.abs(y - door[1]) < 0.5)
+
+/** The index in `SHOP_DOORS` of the closest door. */
+export const nearestDoor = ({ x, y, z }: { x: number; y: number; z: number }): number => {
+  const distances = SHOP_DOORS.map(door => Math.hypot(x - door[0], y - door[1], z - door[2]))
+  return distances.indexOf(Math.min(...distances))
+}
 
 /** How many alleys round the player has wandered from this one: -1, 0 or 1. */
 export const alleysAway = ({ x, z }: { x: number; z: number }): number => {
@@ -146,3 +179,6 @@ export const alleysAway = ({ x, z }: { x: number; z: number }): number => {
   const degrees = Math.atan2(-south, east) * 180 / Math.PI
   return Math.abs(degrees) < TURN / 2 + 0.5 ? 0 : Math.sign(degrees)
 }
+
+/** Positions along x. The view fades from `begins` and is blank at `total`. At `turnsBack` you are turned around. */
+export const WHITEOUT = { begins: 24, total: 40, turnsBack: 42 }

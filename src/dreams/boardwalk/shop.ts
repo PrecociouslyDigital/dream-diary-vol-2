@@ -1,7 +1,8 @@
 import {
-  Box3, BoxGeometry, Color, CylinderGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, Shape,
+  Box3, BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, Shape,
   PointLight, ShapeGeometry, SphereGeometry, Vector2, Vector3, Object3D,
 } from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { match } from 'ts-pattern'
 import { material, model } from '../../engine/assets.ts'
 import type { DreamScene, Metres } from '../../engine/dream.ts'
@@ -54,6 +55,8 @@ const buildShell = async (batch: Batch): Promise<Object3D[]> => {
   return [floor, ceiling]
 }
 
+const SHUT = 0.06
+
 /** A glass door with a bell on it, which swings open for anyone close by. */
 const buildDoor = () => {
   const paint = new MeshStandardMaterial({ color: '#5d6b62', roughness: 0.55 })
@@ -85,16 +88,30 @@ const buildDoor = () => {
   let [open, shaking] = [0, 0]
   return {
     hinge,
-    update(seconds: number, feet: Vector3) {
+    jingle() { ringBell(); shaking = 1 },
+    /** Whether the door has just swung shut. */
+    update(seconds: number, feet: Vector3): boolean {
+      const before = open
       const distance = Math.hypot(feet.x - DOOR.x, feet.z)
-      const wanted = distance < 1.05 ? 1 : 0
-      if (wanted === 1 && open < 0.05) { ringBell(); shaking = 1 }
+      const wanted = distance < 1.05 && Math.abs(feet.y) < 1 ? 1 : 0
       open += (wanted - open) * (1 - Math.exp(-3.5 * seconds))
       shaking *= Math.exp(-1.5 * seconds)
       hinge.rotation.y = -open * 1.75
       bell.rotation.z = Math.sin(performance.now() / 34) * 0.35 * shaking
+      return before >= SHUT && open < SHUT
     },
   }
+}
+
+/** A cheap stand-in for the door, shut and lit from behind. It fills the doorways the shop is not behind. */
+export const buildShutDoor = (): Mesh => {
+  const [frame, glow] = [new Color('#5d6b62'), new Color('#e4dcc4')]
+  const pieces = ([[DOOR.width, DOOR.height, 0.045, 0, DOOR.height / 2, 0, frame], [DOOR.width - 0.26, DOOR.height - 0.88, 0.05, 0, (0.75 + DOOR.height - 0.13) / 2, 0.002, glow]] as const).map(([w, h, d, x, y, z, colour]) => {
+    const piece = new BoxGeometry(w, h, d).translate(x, y, z)
+    const count = piece.getAttribute('position').count
+    return piece.setAttribute('color', new Float32BufferAttribute(Array.from({ length: count }, () => colour.toArray()).flat(), 3))
+  })
+  return new Mesh(mergeGeometries(pieces), new MeshBasicMaterial({ vertexColors: true }))
 }
 
 const buildTubes = () => {
@@ -254,7 +271,8 @@ const buildClutter = async (): Promise<Object3D[]> => {
 }
 
 const at = (x: number, z: number) => new Vector3(x, 0, z)
-const LOST = 9
+/** Anyone this far from the middle of the shop has walked off into the grey. */
+const LOST = 15
 
 const buildRoom = async () => {
   const [batch, fine] = [new Batch(), new Batch()]
@@ -316,6 +334,7 @@ export const shop: DreamScene = {
       scene.add(room)
     }
     arrive()
+    let hasRung = false
     captureReflections(stage, scene, [PAN[0], 2.2, -9.6], 1)
     return {
       scene,
@@ -328,10 +347,13 @@ export const shop: DreamScene = {
       },
       update(seconds, player) {
         flicker(seconds)
-        door.update(seconds, player.feet)
+        if (door.update(seconds, player.feet) && !hasRung) {
+          hasRung = true
+          door.jingle()
+        }
         pan.listen(Math.hypot(player.feet.x - PAN[0], player.feet.z - PAN[2]))
         pan.update(seconds, MathUtils.smoothstep(woman.update(seconds, player), 0, 1))
-        return player.feet.z > LOST ? 'leaving' : 'staying'
+        return Math.hypot(player.feet.x, player.feet.z + 6) > LOST ? 'leaving' : 'staying'
       },
     }
   },

@@ -11,7 +11,7 @@ import { nextHunt, type Hunt } from './hunt.ts'
 import { pigman } from './pigman.ts'
 import { buildShop, DEPTH } from './shops.ts'
 import { play } from './sounds.ts'
-import { DECK, doors, planSolids, RAILING, SHOPFRONT, shops, type Door } from './village.ts'
+import { DECK, doors, fencePosts, isFence, isShopWall, planSolids, RAILING, SHOPFRONT, shops, type Door } from './village.ts'
 
 const [LEFT, RIGHT] = [-90, 130]
 const WATER = 0.875
@@ -53,6 +53,8 @@ const plantTree = (blocks: Blocks, random: ReturnType<typeof dice>, x: number, y
 }
 
 const { near: NEAR, far: FAR, y: FLOOR } = DECK
+/** The sea and land carry on past the ends of the deck, for as far as the fog lets you see. */
+const LAND = { far: FAR - 70, near: NEAR + 115 }
 
 const layBlocks = (): Blocks => {
   const blocks = new Blocks()
@@ -68,7 +70,7 @@ const layBlocks = (): Blocks => {
   const isBeach = (x: number, z: number) => height(x, z) <= 1 && [-2, 2].some(d => height(x + d, z) < 1 || height(x, z + d) < 1)
   const sunk = (y: number) => y >= 1 ? 1 : Math.max(0.35, 1 + (y - 1) * 0.16)
 
-  for (let x = LEFT; x < RIGHT; x++) for (let z = FAR; z < NEAR; z++) {
+  for (let x = LEFT; x < RIGHT; x++) for (let z = LAND.far; z < LAND.near; z++) {
     const h = height(x, z)
     const top: Skin = h < 1 ? (random.chance(0.15) ? 'dirt' : 'sand') : isBeach(x, z) ? 'sand' : 'grassTop'
     const corner = (dx: number, dz: number) => {
@@ -100,8 +102,19 @@ const layBlocks = (): Blocks => {
   for (let z = FAR; z < NEAR; z++) {
     for (let x = SHOPFRONT - DEPTH; x <= RAILING; x++) blocks.set(x, FLOOR - 1, z, 'oak')
     if (z % 7 === 0) for (let y = -4; y < FLOOR - 1; y++) blocks.set(RAILING, y, z, 'oakLog')
-    blocks.piece('oak', [RAILING + 0.375, FLOOR, z + 0.375], [RAILING + 0.625, FLOOR + 1, z + 0.625])
-    for (const y of [0.375, 0.75]) blocks.piece('oak', [RAILING + 0.44, FLOOR + y, z - 0.375], [RAILING + 0.56, FLOOR + y + 0.19, z + 0.375])
+  }
+  for (const { x, z } of fencePosts) {
+    blocks.piece('oak', [x + 0.375, FLOOR, z + 0.375], [x + 0.625, FLOOR + 1, z + 0.625])
+    for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
+      const beside = { x: x + dx, z: z + dz }
+      // Each rail between two posts is drawn once. A rail to a shop wall stops at the wall.
+      const reach = isFence(beside) && dx + dz > 0 ? 1 : isShopWall(beside) ? 0.5 : 0
+      if (reach === 0) continue
+      const [near, far] = [Math.min(0, (dx + dz) * reach), Math.max(0, (dx + dz) * reach)]
+      for (const y of [0.375, 0.75]) blocks.piece('oak',
+        dx === 0 ? [x + 0.44, FLOOR + y, z + 0.5 + near] : [x + 0.5 + near, FLOOR + y, z + 0.44],
+        dx === 0 ? [x + 0.56, FLOOR + y + 0.19, z + 0.5 + far] : [x + 0.5 + far, FLOOR + y + 0.19, z + 0.56])
+    }
   }
   for (const shop of shops) buildShop(blocks, shop, SHOPFRONT, FLOOR)
   return blocks
@@ -173,6 +186,8 @@ export const boardwalk: DreamScene = {
   closeUps: {
     chase: { shot: { feet: HOME, yaw: -3, pitch: -3, fov: 72 }, picturedAt: 75 },
     water: { shot: { feet: [1.6, FLOOR, 8], yaw: -75, pitch: -30, fov: 72 }, picturedAt: 1 },
+    gap: { shot: { feet: [0.6, FLOOR, -7.6], yaw: 88, pitch: -6, fov: 72 }, picturedAt: 1 },
+    end: { shot: { feet: [0.2, FLOOR, 99], yaw: 176, pitch: -4, fov: 72 }, picturedAt: 1 },
     door: { shot: { feet: [-1.3, FLOOR, 5], yaw: 75, pitch: -14, fov: 72 }, picturedAt: 1 },
   },
   async load() {
@@ -199,7 +214,7 @@ export const boardwalk: DreamScene = {
       const door = doorAt(x, y, z)
       if (door) return doorBox(door)
       if (blocks.has(x, y, z)) return { from: [x, y, z], to: [x + 1, y + 1, z + 1] }
-      return x === RAILING && y === FLOOR && z >= FAR && z < NEAR ? { from: [x + 0.375, y, z + 0.375], to: [x + 0.625, y + 1, z + 0.625] } : undefined
+      return y === FLOOR && isFence({ x, z }) ? { from: [x + 0.375, y, z + 0.375], to: [x + 0.625, y + 1, z + 0.625] } : undefined
     }
 
     let [time, stepped, sinceHit] = [0, 0, 1]

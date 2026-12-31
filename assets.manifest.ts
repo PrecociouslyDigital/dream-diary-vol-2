@@ -40,7 +40,6 @@ export const manifest = define({
     crate: { source: polyhaven('plastic_crate_01'), triangles: 3000, textureSize: 512 },
     pottedPlant: { source: polyhaven('potted_plant_02'), triangles: 5000, textureSize: 512 },
 
-    cab: { source: objaverse('a31187a1168b400594e2a4f21b6cb418'), height: 1.85, triangles: 14000, textureSize: 1024 },
     rider: { source: objaverse('ad3fe0536f4f40c5a2de5b5649b2e639'), height: 4.2, triangles: 16000, textureSize: 1024 },
     bollard: { source: objaverse('cb3dfbc282e74ac5bb0c83e1a6df37b9'), height: 1.05, triangles: 1500, textureSize: 256 },
     lampPost: { source: polyhaven('street_lamp_01'), triangles: 5000, textureSize: 512 },

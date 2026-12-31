@@ -2,7 +2,7 @@ import { match } from 'ts-pattern'
 import { manifest, type SoundId } from '../assets.manifest.ts'
 import type { DreamScene, Shot, World } from './engine/dream.ts'
 import { startPhysics } from './engine/physics.ts'
-import { Player } from './engine/player.ts'
+import { Player, watchKeys } from './engine/player.ts'
 import { allowSound, loadSounds } from './engine/sound.ts'
 import { Stage } from './engine/stage.ts'
 import { frameSeconds } from './engine/time.ts'
@@ -13,11 +13,12 @@ const STEP = 1 / 60
 const canvas = document.querySelector('canvas')!
 const query = new URLSearchParams(location.search)
 const stage = new Stage(canvas)
+const keys = watchKeys()
 
 const enter = (world: World, shot: Shot): Player => {
   world.arrive?.()
   stage.show(world)
-  const player = new Player(stage.camera, canvas, world, shot)
+  const player = new Player(stage.camera, canvas, world, shot, keys)
   world.update(0, player)
   return player
 }
@@ -149,8 +150,13 @@ const wakeUp = async () => {
 
 await startPhysics()
 const picture = query.get('picture')
-const [sceneName, closeUp] = picture?.split('-') ?? []
+// `scene-closeUp@3.5` takes the picture three and a half seconds in.
+const [view, moment] = picture?.split('@') ?? []
+const [sceneName, closeUp] = view?.split('-') ?? []
 const pictured = dream.scenes.find(s => s.name === sceneName)
 if (import.meta.env.DEV && query.has('gallery')) await (await import('./engine/gallery.ts')).gallery(stage)
-else if (picture && pictured) await takePicture(picture, pictured, closeUp ? pictured.closeUps![closeUp]! : pictured)
+else if (picture && pictured) {
+  const { shot, picturedAt } = closeUp ? pictured.closeUps![closeUp]! : pictured
+  await takePicture(picture, pictured, { shot, picturedAt: moment === undefined ? picturedAt : Number(moment) })
+}
 else await play()
