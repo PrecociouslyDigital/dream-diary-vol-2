@@ -1,5 +1,5 @@
 import type { Metres } from '../../engine/dream.ts'
-import type { Solid } from '../../engine/physics.ts'
+import type { Gate, Solid } from '../../engine/physics.ts'
 import { BAY, planFacade, STOREY, type Facade, type Front } from './facade.ts'
 
 /** The building runs along x with its front at z = 0. Its left end is by the street, and its right end is lost in fog. */
@@ -150,7 +150,44 @@ export const ministrySteps = (): Solid[] => Array.from({ length: MINISTRY.steps 
   return { centre: [MOUTH - out / 2, (i + 0.5) * MINISTRY.rise, MINISTRY.z], size: [out, MINISTRY.rise, MINISTRY.width + (MINISTRY.steps - i) * 0.3] }
 })
 
-export const PLINTH = { size: 2.6, height: 2.2 }
+/** Round, because the middle of the roundabout turns when you walk into the next alley. */
+export const PLINTH = { radius: 2.15, height: 1.9 }
+const plinth = (): Solid[] => Array.from({ length: 5 }, (_, i) => ({
+  centre: [ROUNDABOUT.x, PLINTH.height / 2, ROUNDABOUT.z], size: [PLINTH.radius * 2, PLINTH.height, 2 * PLINTH.radius * Math.tan(Math.PI / 10)], turn: [0, i * 36, 0],
+}))
+
+const BENCH: Metres = [1.9, 0.85, 0.68]
+
+type Spot = readonly [x: number, z: number]
+const ringSpot = (degrees: number, out: number): Spot => {
+  const radians = degrees * Math.PI / 180
+  return [ROUNDABOUT.x + out * Math.cos(radians), ROUNDABOUT.z - out * Math.sin(radians)]
+}
+export const BOLLARDS: readonly Spot[] = [
+  ...[-1, 0, 1].map((n): Spot => [MOUTH + 0.8, ROUNDABOUT.z + n * 2]),
+  ...[-34, -27, -20, 20, 27, 34].map(degrees => ringSpot(degrees, ROUNDABOUT.road + 0.7)),
+]
+export const LAMPS = [{ at: ringSpot(-15, ROUNDABOUT.road + 1.6), turn: -15 }, { at: ringSpot(15, ROUNDABOUT.road + 1.6), turn: 195 }]
+
+// The alleys all match. The middle is lopsided so that you can tell when you've come back round.
+export const BENCHES = [[18, 5.6], [47, 6.4], [128, 5.4], [205, 6.6], [226, 6.5]] as const
+export const TREES = [{ degrees: 84, out: 5.6, preset: 'Ash Medium', scale: 0.17, seed: 11 }, { degrees: 296, out: 4.9, preset: 'Oak Medium', scale: 0.15, seed: 29 }] as const
+export const PLANTERS = [{ degrees: 160, out: 6.3, length: 2.4 }, { degrees: 338, out: 6.7, length: 1.5 }] as const
+
+const post = ([x, z]: Spot, width: number, height: number): Solid => ({ centre: [x, height / 2, z], size: [width, height, width] })
+
+/** Gates for the benches, planters and trees, one set for each way the middle can turn. Only the current set is shut. */
+export const planFurnishings = (): { gate: Gate; turn: number }[] => Array.from({ length: ROUNDABOUT.alleys }, (_, turn) => {
+  const box = (degrees: number, out: number, size: Metres, facing: number): Solid => {
+    const [x, z] = ringSpot(degrees + turn * TURN, out)
+    return { centre: [x, size[1] / 2, z], size, turn: [0, degrees + turn * TURN + facing, 0] }
+  }
+  return [
+    ...BENCHES.map(([degrees, out]) => box(degrees, out, BENCH, -90)),
+    ...PLANTERS.map(({ degrees, out, length }) => box(degrees, out, [0.95, 0.85, length], 0)),
+    ...TREES.map(({ degrees, out }) => box(degrees, out, [0.45, 3, 0.45], 0)),
+  ].map(solid => ({ gate: { solid, isOpen: turn !== 0 }, turn }))
+}).flat()
 
 export const planSolids = (): Solid[] => [
   { centre: [0, -0.5, 5], size: [180, 1, 120] },
@@ -158,7 +195,9 @@ export const planSolids = (): Solid[] => [
   { centre: [(MOUTH + RIGHT) / 2, 5, OPPOSITE + 0.5], size: [RIGHT - MOUTH, 10, 1] },
   ...fronts(),
   ...ministrySteps(),
-  { centre: [ROUNDABOUT.x, PLINTH.height / 2, ROUNDABOUT.z], size: [PLINTH.size, PLINTH.height, PLINTH.size] },
+  ...plinth(),
+  ...BOLLARDS.map(at => post(at, 0.24, 1.05)),
+  ...LAMPS.map(({ at }) => post(at, 0.34, 4)),
   ...balconies.flatMap(balcony),
   ...flights.flatMap(stairs),
 ]

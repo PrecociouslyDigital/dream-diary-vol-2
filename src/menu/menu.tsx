@@ -72,7 +72,7 @@ const Menu = ({ resume, skip }: Actions) => {
 }
 
 const Overlay = (actions: Actions) => <>
-  {subtitle.value !== undefined && <p class="subtitle">{subtitle.value}</p>}
+  {subtitle.value && <p key={subtitle.value.line} class={subtitle.value.isShown ? 'subtitle' : 'subtitle gone'}>{subtitle.value.line}</p>}
   {match(page.value).with('closed', () => null).with('menu', 'options', 'credits', () => <Menu {...actions} />).exhaustive()}
 </>
 

@@ -9,7 +9,7 @@ import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { Batch, block, dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
 import { bakeLight, blendLight } from '../../engine/light.ts'
 import { cityNoise, footstep, hum } from '../../engine/sound.ts'
-import { alleysAway, balconies, BALCONY, BUILDING, facade, flights, isInShop, LANE, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planSolids, PLINTH, RIGHT, ROUNDABOUT, SHOP_DOORS, TOP, TURN, WHITEOUT } from './alley.ts'
+import { alleysAway, balconies, BALCONY, BENCHES, BOLLARDS, BUILDING, facade, flights, isInShop, LAMPS, LANE, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planFurnishings, planSolids, PLANTERS, PLINTH, RIGHT, ROUNDABOUT, SHOP_DOORS, TOP, TREES, TURN, WHITEOUT } from './alley.ts'
 import { DRAWN_ONCE } from '../../engine/stage.ts'
 import { buildShutDoor, theShop } from './shop.ts'
 import { DOOR } from './shop-plan.ts'
@@ -401,7 +401,7 @@ const ringSlice = (inner: number, outer: number, height: number, tile = 1) => {
 }
 const KERB = 0.06
 /** Radii of the rings of brick. Thin bands of stone divide them. */
-const PAVED = { middle: [0, 2.4, 4, 6, ROUNDABOUT.plaza], outside: [ROUNDABOUT.road, 22, ROUNDABOUT.front + 0.4, ROUNDABOUT.front * 1.3] } as const
+const PAVED = { middle: [0, 2.6, 4.2, 6.2, ROUNDABOUT.plaza], outside: [ROUNDABOUT.road, 22, ROUNDABOUT.front + 0.4, ROUNDABOUT.front * 1.3] } as const
 const BAND = 0.16
 
 /** The part of the roundabout that belongs to this alley. The other alleys draw the rest. */
@@ -431,13 +431,9 @@ const buildRoundabout = async (batch: Batch, m: Materials): Promise<Object3D[]> 
   for (let stripe = plaza + 0.9; stripe < road - 0.6; stripe += 1.15) batch.add(white, block(0.6, 0.01, 3), { at: [x + stripe, 0.008, z] })
 
   const [bollard, lamp] = await Promise.all([model('bollard'), model('lampPost')])
-  const around = (radius: number, degrees: number, turn: number, scale = 1): Placement => {
-    const radians = degrees * Math.PI / 180
-    return { at: [x + radius * Math.cos(radians), KERB, z - radius * Math.sin(radians)], turn: [0, degrees + turn, 0], scale }
-  }
   return [
-    scatter(bollard, [-1, 0, 1].map((n): Placement => ({ at: [MOUTH + 0.8, KERB, z + n * 2] })).concat([-34, -27, -20, 20, 27, 34].map(d => around(road + 0.7, d, 0)))),
-    scatter(lamp, [around(road + 1.6, -15, 0), around(road + 1.6, 15, 180)]),
+    scatter(bollard, BOLLARDS.map(([x, z]): Placement => ({ at: [x, KERB, z] }))),
+    scatter(lamp, LAMPS.map(({ at: [x, z], turn }): Placement => ({ at: [x, KERB, z], turn: [0, turn, 0] }))),
   ]
 }
 
@@ -463,12 +459,10 @@ const ringSpot = (degrees: number, out: number, turn: number, scale = 1): Placem
   const radians = degrees * Math.PI / 180
   return { at: [out * Math.cos(radians), KERB, -out * Math.sin(radians)], turn: [0, degrees + turn, 0], scale }
 }
-// The alleys all match, so the middle is deliberately lopsided. It is how you can tell you've come back round.
-const BENCHES = [[18, 5.6], [47, 6.4], [128, 5.4], [205, 6.6], [226, 6.5]] as const
-const TREES = [{ degrees: 84, out: 5.6, preset: 'Ash Medium', scale: 0.17, seed: 11 }, { degrees: 296, out: 4.7, preset: 'Oak Medium', scale: 0.15, seed: 29 }] as const
-const PLANTERS = [{ degrees: 160, out: 6.3, length: 2.4 }, { degrees: 338, out: 6.7, length: 1.5 }] as const
+/** The circle of soil around each tree, trimmed with brick. */
+const BED = { radius: 0.78, trim: 0.2, bricks: 26 }
 
-const plantGarden = async (): Promise<Group> => {
+const plantGarden = async (mortar: Material): Promise<Group> => {
   const { Tree } = await import('@dgreenheck/ez-tree')
   use('ezTree')
   const grow = (preset: string, seed: number) => {
@@ -479,12 +473,25 @@ const plantGarden = async (): Promise<Group> => {
     return tree
   }
   const garden = new Group()
+  const random = dice(12)
+  const bricks = [new MeshStandardMaterial({ color: '#8d5a44', roughness: 0.9 }), new MeshStandardMaterial({ color: '#7d4c3a', roughness: 0.9 }), new MeshStandardMaterial({ color: '#99684f', roughness: 0.9 })] as const
+  const [steel, soil] = [new MeshStandardMaterial({ color: '#2f4a3a', roughness: 0.5 }), new MeshStandardMaterial({ color: '#2b2019', roughness: 1 })]
   for (const { degrees, out, preset, scale, seed } of TREES) {
     const tree = grow(preset, seed)
     tree.applyMatrix4(matrix(ringSpot(degrees, out, 0, scale)))
-    garden.add(tree)
+    const bed = new Batch()
+    bed.add(soil, new CylinderGeometry(BED.radius, BED.radius, 0.03, 32), { at: [0, 0, 0] })
+    bed.add(mortar, new CylinderGeometry(BED.radius + BED.trim, BED.radius + BED.trim, 0.02, 40), { at: [0, 0, 0] })
+    for (let i = 0; i < BED.bricks; i++) {
+      const [angle, out] = [i / BED.bricks * 360, BED.radius + BED.trim / 2]
+      const radians = angle * Math.PI / 180
+      const long = Math.PI * 2 * BED.radius / BED.bricks - 0.012
+      bed.add(random.pick(bricks), block(BED.trim - 0.012, 0.09, long), { at: [Math.cos(radians) * out, 0.015, -Math.sin(radians) * out], turn: [0, angle, 0] })
+    }
+    const pit = bed.build()
+    pit.applyMatrix4(matrix(ringSpot(degrees, out, 0)))
+    garden.add(tree, pit)
   }
-  const [steel, soil] = [new MeshStandardMaterial({ color: '#2f4a3a', roughness: 0.5 }), new MeshStandardMaterial({ color: '#2b2019', roughness: 1 })]
   for (const { degrees, out, length } of PLANTERS) {
     const planter = new Group()
     const box = new Mesh(block(0.95, 0.8, length), steel)
@@ -504,16 +511,21 @@ const plantGarden = async (): Promise<Group> => {
 }
 
 /** The statue, garden and benches in the middle of the roundabout. */
-const buildMiddle = async (stone: Material): Promise<Group> => {
-  const [rider, bench, garden] = await Promise.all([model('rider'), model('bench'), plantGarden()])
+const buildMiddle = async (stone: Material, mortar: Material): Promise<Group> => {
+  const [rider, bench, garden] = await Promise.all([model('rider'), model('bench'), plantGarden(mortar)])
   const middle = new Group()
   middle.position.set(ROUNDABOUT.x, 0, ROUNDABOUT.z)
-  const plinth = new Mesh(block(PLINTH.size - 0.4, PLINTH.height, PLINTH.size - 0.4), stone)
-  plinth.position.y = PLINTH.height / 2
-  const step = new Mesh(block(PLINTH.size + 0.6, 0.35, PLINTH.size + 0.6), stone)
-  step.position.y = 0.2
-  rider.position.y = PLINTH.height
-  middle.add(plinth, step, rider, garden, scatter(bench, BENCHES.map(([degrees, out]) => ringSpot(degrees, out, -90))))
+  const drum = (radius: number, height: number, bottom: number) => {
+    const piece = new Mesh(new CylinderGeometry(radius, radius, height, 40), stone)
+    const uv = piece.geometry.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * radius * 6, uv.getY(i) * height)
+    piece.position.y = bottom + height / 2
+    return piece
+  }
+  const { radius, height } = PLINTH
+  const plinth = [drum(radius + 0.3, 0.3, 0), drum(radius - 0.05, height - 0.5, 0.3), drum(radius + 0.08, 0.2, height - 0.2)]
+  rider.position.y = height
+  middle.add(...plinth, rider, garden, scatter(bench, BENCHES.map(([degrees, out]) => ringSpot(degrees, out, -90))))
   middle.traverse(part => { part.layers.set(DRAWN_ONCE); part.castShadow = false })
   return middle
 }
@@ -538,11 +550,13 @@ const SUNLIGHT = 3.8
 /** An even sky, for baking the light in the middle of the roundabout. */
 const OVERCAST = new Color(0.62, 0.6, 0.64)
 /** Each alley has its own sun, so the middle of the roundabout has none. The light fades between the two across the road. */
-const SHADE = { x: ROUNDABOUT.x, z: ROUNDABOUT.z, inner: ROUNDABOUT.plaza, outer: ROUNDABOUT.front + 2 }
+const CIRCLE = {
+  x: ROUNDABOUT.x, z: ROUNDABOUT.z,
+  sun: { from: ROUNDABOUT.plaza, to: ROUNDABOUT.front + 2 },
+  baked: { from: ROUNDABOUT.front, to: ROUNDABOUT.front + 12 },
+}
 /** The shop's tubes can be heard humming from this many metres away. */
 const HEARD = 8
-/** How far into the alley the roundabout's own light reaches. */
-const SPILL = 12
 
 /** The offset from the shop's floor plan to the alley, for each door. */
 const TO_SHOPS = SHOP_DOORS.map(([x, y]) => new Vector3(x - DOOR.x, y, -0.12))
@@ -555,8 +569,10 @@ export const street: DreamScene = {
     behind: { shot: { feet: [-11.6, 0, 5], yaw: 90, pitch: 4, fov: 78 }, picturedAt: 0 },
     mouth: { shot: { feet: [-31, 0, 6.5], yaw: -80, pitch: 2, fov: 80 }, picturedAt: 0 },
     seam: { shot: { feet: [-14, 0, 6.4], yaw: 60, pitch: -28, fov: 80 }, picturedAt: 0 },
+    tree: { shot: { feet: [-41.5, 0, -5.2], yaw: 153, pitch: -24, fov: 70 }, picturedAt: 0 },
     plaza: { shot: { feet: [-36, 0, 14.5], yaw: 38, pitch: 5, fov: 88 }, picturedAt: 4 },
     ministry: { shot: { feet: [-33, 0, 11], yaw: -108, pitch: 9, fov: 82 }, picturedAt: 1 },
+    steps: { shot: { feet: [-26, 0, 17], yaw: -110, pitch: -22, fov: 84 }, picturedAt: 1 },
     top: { shot: { feet: [-4, 8 * STOREY, 1], yaw: 150, pitch: -4, fov: 86 }, picturedAt: 0 },
     deadEnd: { shot: { feet: [18, 5 * STOREY, 0.95], yaw: -84, pitch: -2, fov: 74 }, picturedAt: 0 },
     fog: { shot: { feet: [27, 0, 4.5], yaw: -88, pitch: 4, fov: 78 }, picturedAt: 0 },
@@ -592,7 +608,7 @@ export const street: DreamScene = {
     buildStairs(detail, m)
 
     const [plants, awning, middle, souvenirs, furniture] = await Promise.all([
-      placePlants(), model('awning'), buildMiddle(m.sandstone[1]!), theShop(), buildRoundabout(batch, m),
+      placePlants(), model('awning'), buildMiddle(m.sandstone[1]!, m.joint), theShop(), buildRoundabout(batch, m),
     ])
     const shutDoor = buildShutDoor()
     const shutDoors = SHOP_DOORS.map(([x, y]) => {
@@ -600,8 +616,14 @@ export const street: DreamScene = {
       door.position.set(x, y, -0.12)
       return door
     })
+    let turned = 0
+    const furnishings = planFurnishings()
     // There is only one shop. It moves behind whichever door is closest, and the others stay shut.
     let here = 0
+    const turnMiddle = (alleys: number) => {
+      turned = (turned + alleys + ROUNDABOUT.alleys) % ROUNDABOUT.alleys
+      furnishings.forEach(({ gate, turn }) => { gate.isOpen = turn !== turned })
+    }
     const openShopAt = (door: number) => {
       here = door
       souvenirs.room.position.copy(TO_SHOPS[door]!)
@@ -637,11 +659,11 @@ export const street: DreamScene = {
     sun.shadow.radius = 3
     scene.add(batch.build(), corner.walls, ...details, sun, sun.target, buildHaze())
 
-    blendLight(scene, SPILL, SHADE)
+    blendLight(scene, CIRCLE)
     await bakeLight(stage, scene, { centre: [(MOUTH + RIGHT) / 2, 22, 4.2], size: [RIGHT - MOUTH, 46, 8.4], probes: [15, 9, 3], bounces: 1, details })
     sun.intensity = 0
     scene.background = OVERCAST
-    await bakeLight(stage, scene, { centre: [(MOUTH + SPILL - 60) / 2, 22, ROUNDABOUT.z], size: [MOUTH + SPILL + 60, 46, 46], probes: [6, 5, 5], bounces: 0, details, standIns: buildOtherSides(m.sunnySandstone[1]!) })
+    await bakeLight(stage, scene, { centre: [ROUNDABOUT.x + CIRCLE.baked.to / 2, 22, ROUNDABOUT.z], size: [CIRCLE.baked.to, 46, 4], probes: [8, 6, 1], bounces: 2, details, standIns: buildOtherSides(m.sunnySandstone[1]!) })
     scene.background = sunset
     sun.intensity = SUNLIGHT
     scene.fog = new Fog(HAZE, 15, 58)
@@ -654,6 +676,7 @@ export const street: DreamScene = {
     return {
       scene,
       solids: planSolids(),
+      gates: furnishings.map(({ gate }) => gate),
       look: { film: 'video', exposure: 1.9, bloom: 0.25, grain: 0.07, vignette: 0.4, saturation: 0.08, contrast: 0.12, fringe: 0.0006 },
       repeats: { x: ROUNDABOUT.x, z: ROUNDABOUT.z, count: ROUNDABOUT.alleys },
       doorway: { room: souvenirs.room, at: () => new Vector3(...SHOP_DOORS[here]!) },
@@ -675,6 +698,7 @@ export const street: DreamScene = {
             if (away !== 0) {
               player.turnAbout(ROUNDABOUT.x, ROUNDABOUT.z, -away * TURN)
               middle.rotation.y -= away * TURN * Math.PI / 180
+              turnMiddle(-away)
               for (const turned of [scene.backgroundRotation, scene.environmentRotation]) turned.y -= away * TURN * Math.PI / 180
             }
             if (player.feet.x > WHITEOUT.turnsBack) player.turnAbout(WHITEOUT.turnsBack, player.feet.z, 180)

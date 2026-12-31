@@ -45,7 +45,7 @@ const crispPicture = () => {
   return picture
 }
 
-const [THIN, THICK] = [new Color('#e08614'), new Color('#a84404')]
+const [THIN, THICK] = [new Color('#f7cf86'), new Color('#dc9a4a')]
 
 /** Draws the syrup as one glossy skin. */
 const buildSkin = (syrup: Syrup) => {
@@ -58,7 +58,7 @@ const buildSkin = (syrup: Syrup) => {
     corners.push(i, i + CELLS, i + 1, i + 1, i + CELLS, i + CELLS + 1)
   }
   geometry.setAttribute('position', positions).setAttribute('normal', normals).setAttribute('color', colours).setIndex(corners)
-  const mesh = new Mesh(geometry, new MeshPhysicalMaterial({ vertexColors: true, transparent: true, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.3, emissive: '#7a3000', emissiveIntensity: 0.55, side: DoubleSide }))
+  const mesh = new Mesh(geometry, new MeshPhysicalMaterial({ vertexColors: true, transparent: true, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.3, emissive: '#b06c2c', emissiveIntensity: 0.45, side: DoubleSide }))
   mesh.frustumCulled = false
   mesh.renderOrder = 1
   const [normal, colour] = [new Vector3(), new Color()]
@@ -99,7 +99,7 @@ const froth = new ShaderMaterial({
       vec3 n = normalize(facing);
       float edge = pow(1.0 - clamp(dot(n, normalize(toEye)), 0.0, 1.0), 1.6);
       float shine = pow(clamp(dot(n, normalize(vec3(0.25, 0.85, 0.45))), 0.0, 1.0), 60.0);
-      vec3 colour = mix(vec3(0.62, 0.22, 0.03), vec3(1.0, 0.74, 0.38), edge) + shine;
+      vec3 colour = mix(vec3(0.8, 0.46, 0.16), vec3(1.0, 0.92, 0.74), edge) + shine;
       gl_FragColor = vec4(colour, clamp(0.22 + edge * 0.7 + shine, 0.0, 1.0));
       #include <colorspace_fragment>
     }`,
@@ -183,7 +183,7 @@ const buildStrands = (strands: readonly Strand[]) => {
     return [base + ring + side, base + ring + next, base + ring + AROUND + side, base + ring + next, base + ring + AROUND + next, base + ring + AROUND + side]
   }).flat())
   geometry.setAttribute('position', positions).setAttribute('normal', normals).setIndex(corners)
-  const mesh = new Mesh(geometry, new MeshPhysicalMaterial({ color: '#c8690e', roughness: 0.3, envMapIntensity: 0.15, emissive: '#7a3000', emissiveIntensity: 0.6, transparent: true, opacity: 0.9 }))
+  const mesh = new Mesh(geometry, new MeshPhysicalMaterial({ color: '#f0c070', roughness: 0.3, envMapIntensity: 0.15, emissive: '#b06c2c', emissiveIntensity: 0.45, transparent: true, opacity: 0.9 }))
   mesh.frustumCulled = false
   const [centre, end, out, side, upwards] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()]
   return {

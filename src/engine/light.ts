@@ -36,8 +36,9 @@ export const bakeLight = async ({ renderer }: Stage, scene: Scene, { details, st
   for (const shadow of shadows) shadow.autoUpdate = true
 }
 
-/** The sun is out beyond `outer` metres from a spot, and has faded to nothing by `inner`. */
-type Shade = { x: number; z: number; inner: number; outer: number }
+type Fade = { from: number; to: number }
+/** `sun` and `baked` are metres from the centre. The sun fades in across the first, and the circle's baked light fades out across the second. */
+type Circle = { x: number; z: number; sun: Fade; baked: Fade }
 
 const swap = (text: string, from: RegExp, to: string) => {
   if (!from.test(text)) throw new Error(`three.js has changed its lights: ${from}`)
@@ -45,28 +46,44 @@ const swap = (text: string, from: RegExp, to: string) => {
 }
 
 /**
- * Fades the sun and the baked light from place to place. Plain three.js leaves a hard edge between two bakes.
- * Here a later bake fades in over `metres` from its edges, on top of the ones before it.
+ * Lights a circle the same from every side, and blends it into its surroundings.
+ *
+ * Expects two bakes: first the surroundings, then a strip running along +x from the centre of the circle.
+ * The rest of the circle reuses the strip's light, rotated around the centre. The sun is rotated too.
  */
-export const blendLight = (scene: Scene, metres: number, { x, z, inner, outer }: Shade) => {
+export const blendLight = (scene: Scene, { x, z, sun, baked }: Circle) => {
   const number = (n: number) => n.toFixed(3)
   const sunny = swap(ShaderChunk.lights_fragment_begin, /getDirectionalLightInfo\( directionalLight, directLight \);/, `$&
-		directLight.color *= smoothstep( ${number(inner)}, ${number(outer)}, distance( litSpot.xz, vec2( ${number(x)}, ${number(z)} ) ) );`)
+		directLight.direction = turn( directLight.direction, viewMatrix[ 1 ].xyz, circleAngle );
+		directLight.color *= smoothstep( ${number(sun.from)}, ${number(sun.to)}, circleOut );`)
   const blended = swap(sunny, /int probeGrid = - 1;[\s\S]*?#pragma unroll_loop_end[\s\S]*?#pragma unroll_loop_end/, `
+		float inCircle = 1.0 - smoothstep( ${number(baked.from)}, ${number(baked.to)}, circleOut );
+		vec3 onStrip = vec3( ${number(x)} + circleOut, probeWorldPos.y, ${number(z)} );
+		vec3 facing = turn( probeWorldNormal, vec3( 0.0, 1.0, 0.0 ), - circleAngle );
 		vec3 bakedLight = vec3( 0.0 );
 		float isBaked = 0.0;
 		#pragma unroll_loop_start
 		for ( int i = 0; i < NUM_LIGHT_PROBE_GRIDS; i ++ ) {
-			if ( isInsideLightProbeGrid( probeWorldPos, probeWorldNormal, probesMin[ i ], probesMax[ i ], probesResolution[ i ] ) ) {
-				vec2 inset = min( probeWorldPos.xz - probesMin[ i ].xz, probesMax[ i ].xz - probeWorldPos.xz );
-				float cover = max( 1.0 - isBaked, smoothstep( 0.0, ${number(metres)}, min( inset.x, inset.y ) ) );
-				bakedLight = mix( bakedLight, getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], probeWorldPos, probeWorldNormal ), cover );
+			if ( UNROLLED_LOOP_INDEX == 0 && isInsideLightProbeGrid( probeWorldPos, probeWorldNormal, probesMin[ i ], probesMax[ i ], probesResolution[ i ] ) ) {
+				bakedLight = getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], probeWorldPos, probeWorldNormal );
 				isBaked = 1.0;
+			}
+			if ( UNROLLED_LOOP_INDEX == 1 ) {
+				bakedLight = mix( bakedLight, getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], onStrip, facing ), max( 1.0 - isBaked, inCircle ) );
 			}
 		}
 		#pragma unroll_loop_end
 		irradiance += bakedLight;`)
-  const lights = `vec3 litSpot = ( ( vec4( - vViewPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;\n${blended}`
+  const lights = `
+	vec3 litSpot = ( ( vec4( - vViewPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz - vec3( ${number(x)}, 0.0, ${number(z)} );
+	float circleOut = length( litSpot.xz );
+	float circleAngle = circleOut < 0.01 ? 0.0 : atan( - litSpot.z, litSpot.x );
+	${blended}`
+  const turn = `
+	vec3 turn( vec3 way, vec3 axis, float angle ) {
+		return way * cos( angle ) + cross( axis, way ) * sin( angle ) + axis * dot( axis, way ) * ( 1.0 - cos( angle ) );
+	}
+	void main() {`
   const done = new Set<Material>()
   scene.traverse(part => {
     if (!(part instanceof Mesh)) return
@@ -76,7 +93,7 @@ export const blendLight = (scene: Scene, metres: number, { x, z, inner, outer }:
       const [before, key] = [material.onBeforeCompile, `${material.customProgramCacheKey()} blended`]
       material.onBeforeCompile = (shader, renderer) => {
         before.call(material, shader, renderer)
-        shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', lights)
+        shader.fragmentShader = shader.fragmentShader.replace('void main() {', turn).replace('#include <lights_fragment_begin>', lights)
       }
       material.customProgramCacheKey = () => key
       material.needsUpdate = true

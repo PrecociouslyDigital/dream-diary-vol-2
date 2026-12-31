@@ -84,19 +84,24 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
     aim(lower, hand, target, amount)
   }
   const face = (target: Vector3) => { woman.rotation.y = Math.atan2(target.x - woman.position.x, target.z - woman.position.z) }
+  /** `updateWorldMatrix` alone leaves skinned meshes behind their bones. */
+  const settle = () => {
+    woman.updateWorldMatrix(true, false)
+    woman.updateMatrixWorld(true)
+  }
   // Bones don't say how thick a shoe is, so this measures the shoes themselves.
   const soles = (['Left', 'Right'] as const).map(side => solesOf(body, new RegExp(`${side}(Foot|Toe)`)))
   const lowest = (sole: Sole[]) => Math.min(...sole.map(({ skin, vertex }) => woman.worldToLocal(skin.localToWorld(skin.getVertexPosition(vertex, spot))).y))
   /** Puts the lower shoe on the floor. */
   const plant = () => {
     body.position.y = 0
-    woman.updateWorldMatrix(true, true)
+    settle()
     body.position.y = -Math.min(...soles.map(lowest))
   }
   /** The moment in her stride when both shoes are closest to flat on the floor. */
   const standing = Array.from({ length: 48 }, (_, i) => i / 48 * walk.duration).map(time => {
     mixer.setTime(time)
-    woman.updateWorldMatrix(true, true)
+    settle()
     const [left, right] = soles.map(lowest)
     return { time, uneven: Math.abs(left! - right!) }
   }).reduce((best, next) => next.uneven < best.uneven ? next : best).time
@@ -126,7 +131,10 @@ export const clerk = async (spots: { counter: Vector3; beside: Vector3; pan: Vec
   }
   return {
     body: woman,
-    get isWithYou() { return doing.kind !== 'minding the shop' },
+    /** Whether she has started to lift the pan. */
+    get isLifting() { return tilt > 0.05 },
+    /** Whether the pan is up. */
+    get isDone() { return tilt > 0.5 },
     /** Puts her back behind the counter, four feet tall. */
     goHome() {
       doing = { kind: 'minding the shop' }

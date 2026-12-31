@@ -177,6 +177,36 @@ export const glazed = (model: Object3D, isGlass: (u: number, v: number) => boole
   return model
 }
 
+/**
+ * Shifts separate pieces within a model's meshes.
+ * `move` gets each piece's bounding box, in the mesh's own coordinates, and returns an offset for the pieces it wants to shift.
+ */
+export const shiftPieces = (model: Object3D, move: (piece: Box3) => Vector3 | undefined): Object3D => {
+  model.traverse(part => {
+    if (!(part instanceof Mesh)) return
+    const geometry = part.geometry.clone() as BufferGeometry
+    const [position, index] = [geometry.getAttribute('position'), geometry.index]
+    if (!index) return
+    const parent = Array.from({ length: position.count }, (_, i) => i)
+    const root = (i: number): number => parent[i] === i ? i : parent[i] = root(parent[i]!)
+    const point = (i: number) => new Vector3().fromBufferAttribute(position, i)
+    const firstAt = new Map<string, number>()
+    for (let i = 0; i < position.count; i++) {
+      const key = point(i).toArray().map(n => n.toFixed(4)).join()
+      parent[root(i)] = root(firstAt.get(key) ?? i)
+      if (!firstAt.has(key)) firstAt.set(key, i)
+    }
+    for (let i = 0; i < index.count; i += 3) for (const next of [1, 2]) parent[root(index.getX(i + next))] = root(index.getX(i))
+    const pieces = Map.groupBy(parent.keys(), root)
+    for (const corners of pieces.values()) {
+      const by = move(new Box3().setFromPoints(corners.map(point)))
+      if (by) for (const i of corners) position.setXYZ(i, ...point(i).add(by).toArray())
+    }
+    part.geometry = geometry
+  })
+  return model
+}
+
 /** Swaps the model's materials for flat ones that ignore light and shadow. */
 export const fullbright = (model: Object3D): Object3D => {
   const flattened = new Map<Material, Material>()

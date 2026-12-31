@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { match } from 'ts-pattern'
 import { material, model } from '../../engine/assets.ts'
 import type { DreamScene, Metres } from '../../engine/dream.ts'
-import { Batch, block, cut, dice, fullbright, glazed, scatter, slice, within, type Placement } from '../../engine/kit.ts'
+import { Batch, block, cut, dice, fullbright, glazed, scatter, shiftPieces, slice, within, type Placement } from '../../engine/kit.ts'
 import { place } from '../../engine/layout.ts'
 import type { Loose } from '../../engine/physics.ts'
 import { say } from '../../engine/subtitles.ts'
@@ -258,6 +258,9 @@ const buildPan = async () => {
   }
 }
 
+/** The register comes with its cash drawer open. */
+const shutDrawer = ({ min, max }: Box3) => min.z > -0.01 && max.y < 0.115 ? new Vector3(0, 0, -0.19) : undefined
+
 const buildClutter = async (): Promise<Object3D[]> => {
   const [register, cards, cartons, gumball, crab, beach, jar] = await Promise.all(
     (['register', 'postcards', 'cartons', 'gumball', 'magnetCrab', 'magnetBeach', 'catGold'] as const).map(model))
@@ -273,7 +276,7 @@ const buildClutter = async (): Promise<Object3D[]> => {
   magnetBoard.add(steel, scatter(crab!, magnets(0)), scatter(beach!, magnets(1)))
   const up = ([x, , z]: Metres, y: number): Metres => [x, y, z]
   return [
-    place('register', register!, { at: [-2.35, COUNTER.height, -1.45], turn: [0, -90, 0], scale: 0.85 }),
+    place('register', shiftPieces(register!, shutDrawer), { at: [-2.35, COUNTER.height, -0.5], turn: [0, -90, 0], scale: 0.85 }),
     place('counter cat', jar!, { at: [-2.23, COUNTER.height, -2.6], turn: [0, 80, 0], scale: 1.3 }),
     place('postcards', cards!, { at: up(onRight(-1.5), 1.55), turn: facing, scale: 1.4 }),
     place('magnets', magnetBoard, { at: up(onRight(-1.5), 0.75), turn: facing }),
@@ -320,7 +323,7 @@ const LINES = {
 }
 
 /** Stepping this far out through the door leaves the shop. */
-const LEFT_BEHIND = 3
+const LEFT_BEHIND = 0.9
 
 /** The wet floor sign. It clatters over when someone walks into it. */
 const buildSign = async () => {
@@ -397,6 +400,7 @@ export const shop: DreamScene = {
     feet: { shot: { feet: [1.2, 0, -10.6], yaw: 38, pitch: -44, fov: 84 }, picturedAt: 8 },
     before: { shot: { feet: [0.85, 0, -10], yaw: 0, pitch: 0, fov: 72 }, picturedAt: 1 },
     counter: { shot: { feet: [0.2, 0, -1.6], yaw: 84, pitch: -4, fov: 72 }, picturedAt: 1 },
+    register: { shot: { feet: [-1.5, 0, -0.9], yaw: 82, pitch: -20, fov: 74 }, picturedAt: 1 },
     camera: { shot: { feet: [-1.9, 0, -3.4], yaw: 146, pitch: 17, fov: 34 }, picturedAt: 5 },
     sign: { shot: { feet: [-1.2, 0, -3], yaw: 38, pitch: -28, fov: 72 }, picturedAt: 1 },
     gumballs: { shot: { feet: [1.9, 0, -2.2], yaw: -112, pitch: -22, fov: 60 }, picturedAt: 1 },
@@ -448,10 +452,10 @@ export const shop: DreamScene = {
               hasRung = true
               door.jingle()
             }
-            if (hasRung && door.isOpening) sayOnce(LINES.goodbye)
+            if (woman.isDone && door.isOpening) sayOnce(LINES.goodbye)
             pan.listen(Math.hypot(player.feet.x - PAN[0], player.feet.z - PAN[2]))
             pan.update(seconds, MathUtils.smoothstep(woman.update(seconds, player), 0, 1))
-            if (woman.isWithYou) sayOnce(LINES.special)
+            if (woman.isLifting) sayOnce(LINES.special)
             return player.feet.z > LEFT_BEHIND ? 'leaving' : 'staying'
           },
         }

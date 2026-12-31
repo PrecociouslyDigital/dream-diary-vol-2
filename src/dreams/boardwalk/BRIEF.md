@@ -30,7 +30,8 @@ In the game:
 - The street is a roundabout with a statue in the middle and five identical alleys. Every way out leads to the same alley, so the only way on is up to the shop. The middle is lopsided, with two trees, a couple of planters, and benches that face the statue.
 - There are no cars.
 - The ground is brick, with asphalt only on the roundabout. It has no visible seams.
-- The light in the plaza has no direction, because each alley has its own sun. The light changes gradually across the road between them.
+- The light in the plaza has no direction, because each alley has its own sun. The light changes gradually across the road between them, and never jumps as the player walks round.
+- The trees stand in round beds of earth with a brick trim.
 - Walking into the fog at the end of the alley brings the player back out of it.
 - The city is a faint murmur with single sounds in it, such as a passing moped or a church bell. It must not roar like wind. Footsteps are quiet, at an easy walking pace.
 - The shop already looks fullbright through its door, and its tubes can be heard humming as the player comes close. Nothing changes at the moment of going in.
@@ -44,9 +45,9 @@ In the game:
 - The chocolate Eiffel Tower came as loose pieces in clear bags, with nothing to say what it was.
 - A plastic wet floor sign stands in the way of the first aisle. The player knocks it over.
 - The security camera follows the player.
-- The caramel snack was in a small pan on a burner on the top shelf at the very back, too high to see into. The shelf stands on a box, and nothing else is on its top shelf. It was mostly chips, with a couple of peeled shrimp, tails on. A goopy coat of caramel stuck to them. It should move like a clinging liquid and froth like foam. The chips are thin and translucent, like Lay's. This is the centrepiece, so its sound and movement matter most.
+- The caramel snack was in a small pan on a burner on the top shelf at the very back, too high to see into. The shelf stands on a box, and nothing else is on its top shelf. It was mostly chips, with a couple of peeled shrimp, tails on. A goopy coat of caramel stuck to them. It should move like a clinging liquid and froth like foam. It is a pale gold. The chips are thin and translucent, like Lay's. This is the centrepiece, so its sound and movement matter most.
 - The woman behind the counter is four feet tall. The moment the player looks closely at the pan she is right behind them. She grows to six foot two as she comes round. She keeps facing the player and rolls the pan towards them with one hand. She then holds it up for good.
-- She says "Let me know if you need help finding anything" as the player comes in, "Our house special: caramel kettle chip and shrimp" as she appears behind them, and "Stop by again anytime" as they open the door to leave. These are subtitles for now.
+- She says "Let me know if you need help finding anything" as the player comes in, "Our house special: caramel kettle chip and shrimp" once she starts lifting the pan, and "Stop by again anytime" as they open the door to leave after that. These are subtitles for now.
 
 The boardwalk is lit flat, like Minecraft. The street is lit realistically. The shop is fullbright.
 

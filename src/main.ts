@@ -177,9 +177,11 @@ const dreamThrough = async ({ scenes }: Dream, { worlds, uses }: Ready, from: { 
     listeners.abort()
     stopSound?.()
     player.dispose()
-    if (ending === 'skipped') break
+    if (ending === 'skipped') {
+      hush()
+      break
+    }
   }
-  hush()
 }
 
 const play = async () => {

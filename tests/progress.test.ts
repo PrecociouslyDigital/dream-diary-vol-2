@@ -19,6 +19,18 @@ test('you see every dream once before any comes round again', () => {
   }
 })
 
+test('you never get the same dream twice in a row', () => {
+  for (let count = 2; count <= NAMES.length; count++) {
+    const dreams = NAMES.slice(0, count) as unknown as readonly [string, ...string[]]
+    let progress: Progress = FRESH
+    for (let i = 0; i < count * 3; i++) {
+      const dream = nextDream(dreams, progress)
+      assert.notEqual(dream, progress.last)
+      progress = leave(dreams, progress, dream)
+    }
+  }
+})
+
 test('a new dream is the next one up for someone who has seen the rest', () => {
   const before: readonly [string, ...string[]] = ['a', 'b', 'c']
   const progress = leave(before, leave(before, FRESH, 'a'), 'b')

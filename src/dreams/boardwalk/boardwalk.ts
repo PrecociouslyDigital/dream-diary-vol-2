@@ -125,6 +125,8 @@ const buildDoors = () => {
   const shades = [0.7, 0.7, 1, 0.5, 0.85, 0.85]
   const paint = (map: Texture) => shades.map(light => new MeshBasicMaterial({ map, color: new Color(light, light, light).convertSRGBToLinear(), alphaTest: 0.5, side: DoubleSide }))
   const [paints, half] = [[paint(bottom), paint(top)], new BoxGeometry(1, 1, 3 / 16)]
+  // Hide the faces where the two halves touch. They show through the window.
+  paints[0]![2]!.visible = paints[1]![3]!.visible = false
   const group = new Group()
   const hinges = doors.map(({ x, z }) => {
     const hinge = new Group()
@@ -132,6 +134,8 @@ const buildDoors = () => {
     paints.forEach((materials, y) => {
       const panel = new Mesh(half, materials)
       panel.position.set(0.5, y + 0.5, 0)
+      // Slightly undersized, so the edges don't flicker against the surrounding blocks.
+      panel.scale.set(0.996, 1, 0.99)
       hinge.add(panel)
     })
     group.add(hinge)

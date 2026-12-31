@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Vector3 } from 'three'
-import { alleysAway, BALCONY, BUILDING, flights, isInShop, middle, nearestDoor, planSolids, ROUNDABOUT, SHOP_DOORS, TURN } from '../src/dreams/boardwalk/alley.ts'
+import { alleysAway, BALCONY, BOLLARDS, BUILDING, flights, isInShop, middle, planFurnishings, planSolids, ROUNDABOUT, SHOP_DOORS, TURN } from '../src/dreams/boardwalk/alley.ts'
 import { STOREY } from '../src/dreams/boardwalk/facade.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
 import { WALK, walk, type Stop } from './walk.ts'
@@ -63,6 +63,23 @@ test('both ends of every balcony stop right by a shop door or some stairs', () =
     ]
     assert.ok(ways.some(({ along, up }) => Math.abs(y - up) < 0.1 && Math.abs(x - along) < 3), report(body))
     body.dispose()
+  }
+})
+
+test('nobody walks through the bollards, benches, planters or trees, whichever way the middle is turned', () => {
+  const furnishings = planFurnishings()
+  for (let turned = 0; turned < ROUNDABOUT.alleys; turned++) {
+    for (const { gate, turn } of furnishings) gate.isOpen = turn !== turned
+    const things = [...BOLLARDS, ...furnishings.filter(f => f.turn === turned).map(({ gate: { solid } }) => [solid.centre[0], solid.centre[2]] as const)]
+    for (const [x, z] of things) {
+      const out = Math.hypot(x - ROUNDABOUT.x, z - ROUNDABOUT.z)
+      const from = (out + 1.6) / out
+      const body = new Body(planSolids(), [ROUNDABOUT.x + (x - ROUNDABOUT.x) * from, 0, ROUNDABOUT.z + (z - ROUNDABOUT.z) * from], furnishings.map(f => f.gate))
+      for (let i = 0; i < 60; i++) body.walk(new Vector3(x - body.feet.x, 0, z - body.feet.z).setLength(WALK), 1 / 30)
+      const away = Math.hypot(body.feet.x - x, body.feet.z - z)
+      assert.ok(away > 0.3, `got within ${away.toFixed(2)} metres of the middle of something at ${x.toFixed(1)}, ${z.toFixed(1)}`)
+      body.dispose()
+    }
   }
 })
 
