@@ -80,11 +80,11 @@ export const carNoise = () => {
   const side = new StereoPannerNode(context)
   source.connect(tyres).connect(out).connect(side).connect(context.destination)
   return {
-    /** `right` runs from -1 for a car on the player's left to 1 for one on their right. */
-    move(metresAway: number, right: number, approaching: boolean) {
+    /** `speed` runs from 0 to 1. `right` runs from -1 for a car on the player's left to 1 for one on their right. */
+    move(metresAway: number, right: number, speed: number) {
       const now = context.currentTime
-      out.gain.setTargetAtTime(0.9 / (1 + (metresAway / 7) ** 2), now, 0.05)
-      tyres.frequency.setTargetAtTime((approaching ? 900 : 560) + 2600 / (1 + metresAway / 3), now, 0.08)
+      out.gain.setTargetAtTime(0.5 * (0.12 + 0.88 * speed) / (1 + (metresAway / 7) ** 2), now, 0.08)
+      tyres.frequency.setTargetAtTime(380 + 900 * speed / (1 + metresAway / 5), now, 0.08)
       side.pan.setTargetAtTime(right, now, 0.05)
     },
     stop() { source.stop() },
@@ -107,21 +107,4 @@ export const footstep = (ground: Ground) => {
   thud(ground === 'stone' ? 340 : 210, 0.22, 0.09, 0.8)
   if (ground === 'stone') thud(2100, 0.09, 0.05, 0.7)
   else for (const ring of [840, 1310, 2270]) thud(ring, 0.3, 0.28, 34)
-}
-
-/** A car horn, leaned on. */
-export const honk = (seconds = 1.6, volume = 0.12) => {
-  const context = audio()
-  const end = context.currentTime + seconds
-  const out = new GainNode(context, { gain: volume })
-  out.gain.setValueAtTime(volume, end - 0.08)
-  out.gain.linearRampToValueAtTime(0, end)
-  const soften = new BiquadFilterNode(context, { type: 'lowpass', frequency: 1800 })
-  soften.connect(out).connect(context.destination)
-  for (const frequency of [415, 523]) {
-    const tone = new OscillatorNode(context, { frequency, type: 'sawtooth' })
-    tone.connect(soften)
-    tone.start()
-    tone.stop(end)
-  }
 }

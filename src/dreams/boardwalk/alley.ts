@@ -8,7 +8,17 @@ export const RIGHT = BUILDING.left + BUILDING.bays * BAY
 export const TOP = BUILDING.storeys * STOREY
 export const BALCONY = 1.7
 export const OPPOSITE = 8.2
-export const STREET = { kerb: -18, far: -32 }
+
+/**
+ * The alley opens onto a roundabout. The same alley opens off it five times, evenly spaced, and there is no other way out.
+ * Only one alley is ever built. The others are drawn and walked into by turning everything around the centre.
+ */
+export const ROUNDABOUT = { x: -44, z: OPPOSITE / 2, alleys: 5, plaza: 8.5, road: 18.5, front: 26 }
+export const TURN = 360 / ROUNDABOUT.alleys
+/** Where the alley meets the roundabout. */
+export const MOUTH = ROUNDABOUT.x + ROUNDABOUT.front
+/** How far the fronts reach on either side before they meet the next alley's. */
+const FRONTAGE = ROUNDABOUT.front * Math.tan(Math.PI / ROUNDABOUT.alleys)
 
 /** Each flight is at the opposite end of the building from the last, so you pass every shop on a level before going up. */
 const STAIRS = { run: 3.8, landing: 0.9, right: 8.2, left: -7.6 }
@@ -89,16 +99,31 @@ const frontWall = (): Solid[] => {
   const part = (left: number, right: number, bottom: number, top: number): Solid => ({
     centre: [(left + right) / 2, (bottom + top) / 2, -DOORWAY.depth / 2], size: [right - left, top - bottom, DOORWAY.depth],
   })
-  return [part(STREET.kerb, low, 0, TOP), part(high, RIGHT, 0, TOP), part(low, high, 0, y), part(low, high, y + DOORWAY.height, TOP)]
+  return [part(MOUTH, low, 0, TOP), part(high, RIGHT, 0, TOP), part(low, high, 0, y), part(low, high, y + DOORWAY.height, TOP)]
 }
 
+/** The building fronts on the roundabout, for this alley and the ones either side. */
+const fronts = (): Solid[] => [-1, 0, 1].flatMap(n => {
+  const angle = n * TURN * Math.PI / 180
+  const side = (from: number, to: number): Solid => {
+    const [x, z] = [ROUNDABOUT.front + 0.5, (from + to) / 2]
+    return {
+      centre: [ROUNDABOUT.x + x * Math.cos(angle) + z * Math.sin(angle), 6, ROUNDABOUT.z - x * Math.sin(angle) + z * Math.cos(angle)],
+      size: [1, 12, to - from], turn: [0, n * TURN, 0],
+    }
+  }
+  return [side(-FRONTAGE, -OPPOSITE / 2), side(OPPOSITE / 2, FRONTAGE)]
+})
+
+export const PLINTH = { size: 2.6, height: 2.2 }
+
 export const planSolids = (): Solid[] => [
-  { centre: [10, -0.5, 5], size: [100, 1, 120] },
+  { centre: [0, -0.5, 5], size: [180, 1, 120] },
   ...frontWall(),
-  { centre: [(STREET.kerb + RIGHT) / 2, 5, OPPOSITE + 0.5], size: [RIGHT - STREET.kerb, 10, 1] },
+  { centre: [(MOUTH + RIGHT) / 2, 5, OPPOSITE + 0.5], size: [RIGHT - MOUTH, 10, 1] },
   { centre: [RIGHT + 0.5, 5, 5], size: [1, 10, 20] },
-  { centre: [STREET.kerb + 0.5, 5, -30], size: [1, 10, 60] }, { centre: [STREET.kerb + 0.5, 5, OPPOSITE + 30], size: [1, 10, 60] },
-  { centre: [STREET.far - 0.5, 5, 0], size: [1, 10, 120] },
+  ...fronts(),
+  { centre: [ROUNDABOUT.x, PLINTH.height / 2, ROUNDABOUT.z], size: [PLINTH.size, PLINTH.height, PLINTH.size] },
   ...balconies.flatMap(balcony),
   ...flights.flatMap(stairs),
 ]
@@ -106,3 +131,11 @@ export const planSolids = (): Solid[] => [
 /** Whether someone has walked in through the shop door. */
 export const isInShop = ({ x, y, z }: { x: number; y: number; z: number }) =>
   Math.abs(x - SHOP_DOOR[0]) < 0.6 && Math.abs(y - SHOP_DOOR[1]) < 0.5 && z < -0.5
+
+/** How many alleys round the player has wandered from this one: -1, 0 or 1. */
+export const alleysAway = ({ x, z }: { x: number; z: number }): number => {
+  const [east, south] = [x - ROUNDABOUT.x, z - ROUNDABOUT.z]
+  if (Math.hypot(east, south) < 0.01) return 0
+  const degrees = Math.atan2(-south, east) * 180 / Math.PI
+  return Math.abs(degrees) < TURN / 2 + 0.5 ? 0 : Math.sign(degrees)
+}

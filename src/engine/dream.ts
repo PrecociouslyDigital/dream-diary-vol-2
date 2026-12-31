@@ -1,5 +1,5 @@
 import type { Scene } from 'three'
-import type { Look, Stage } from './stage.ts'
+import type { Look, Repeats, Stage } from './stage.ts'
 import type { Player } from './player.ts'
 import type { Solid } from './physics.ts'
 
@@ -15,6 +15,8 @@ export type World = {
   scene: Scene
   solids: readonly Solid[]
   look: Look
+  /** Draws the scene again at even turns around an upright line. Anything on layer 1 is drawn only once. */
+  repeats?: Repeats
   update(seconds: number, player: Player): Moment
   /** Starts the sounds that play for as long as the player is here, and returns a way to stop them. */
   startSound?(): () => void

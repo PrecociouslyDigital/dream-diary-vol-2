@@ -14,7 +14,7 @@ const query = new URLSearchParams(location.search)
 const stage = new Stage(canvas)
 
 const enter = (world: World, shot: Shot): Player => {
-  stage.show(world.scene, world.look)
+  stage.show(world.scene, world.look, world.repeats)
   const player = new Player(stage.camera, canvas, world.solids, shot)
   world.update(0, player)
   stage.renderer.shadowMap.needsUpdate = true

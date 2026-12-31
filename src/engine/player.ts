@@ -70,6 +70,16 @@ export class Player {
     this.#look()
   }
 
+  /** Swings the player around an upright line, facing and all. */
+  turnAbout(x: number, z: number, degrees: number) {
+    const angle = MathUtils.degToRad(degrees)
+    const [centre, up] = [new Vector3(x, 0, z), new Vector3(0, 1, 0)]
+    this.#body.moveTo(this.feet.clone().sub(centre).applyAxisAngle(up, angle).add(centre))
+    this.#velocity.applyAxisAngle(up, angle)
+    this.#yaw += angle
+    this.#look()
+  }
+
   dispose() {
     this.#listeners.abort()
     this.#body.dispose()

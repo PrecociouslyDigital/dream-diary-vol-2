@@ -14,13 +14,14 @@ I was in the normal world, looking up at a brick building at least eight storeys
 
 ### The street
 
-It was an alley, seen from below at a slant, in overcast twilight lit by the setting sun. The shop building looked like old Paris, in big granite slabs. Its shops had painted wooden fronts with windows starting at thigh height. The mesh scaffolding was bronze. The wall across the alley was flat and featureless, in big sandstone flags, like a government building. There were no signs, no graffiti and nothing strung across. The building stretched off into fog. Behind the player was a street.
+It was an alley, seen from below at a slant, in overcast twilight lit by the setting sun. The shop building looked like old Paris, in big granite slabs. Its shops had painted wooden fronts with windows starting at thigh height. The mesh scaffolding was bronze. The wall across the alley was flat and featureless, in big sandstone flags, like a government building. There were no signs, no graffiti and nothing strung across. The building stretched off into fog. Behind the player was a modern London street.
 
 In the game:
 
 - Stairs are at alternating ends, so the player walks past every shop on a level before going up.
-- A car hits anyone who steps into the street, and they start again.
-- Cars pass now and then, each with its own sound. Footsteps are quiet.
+- The street is a roundabout with a statue in the middle and five identical alleys. Every way out leads to the same alley, so the only way on is up to the shop.
+- A car with no driver comes round about every 30 seconds, and brakes for the player.
+- There is quiet city noise, and the car has its own sound. Footsteps are quiet.
 
 ### The shop
 

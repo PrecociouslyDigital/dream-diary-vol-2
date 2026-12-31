@@ -1,14 +1,15 @@
 import {
   BoxGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, Group, MathUtils, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, TorusGeometry, Vector3, type Material, type Object3D,
+  MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, Scene, TorusGeometry, Vector3, type Material, type Object3D,
 } from 'three'
 import { match } from 'ts-pattern'
 import { material, model, sky } from '../../engine/assets.ts'
 import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { Batch, block, dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
 import { bakeLight } from '../../engine/light.ts'
-import { carNoise, cityMurmur, footstep, honk } from '../../engine/sound.ts'
-import { balconies, BALCONY, BUILDING, facade, flights, isInShop, LANE, OPPOSITE, OUTER, planSolids, RIGHT, SHOP_DOOR, STREET, TOP } from './alley.ts'
+import { carNoise, cityMurmur, footstep } from '../../engine/sound.ts'
+import { alleysAway, balconies, BALCONY, BUILDING, facade, flights, isInShop, LANE, MOUTH, OPPOSITE, OUTER, planSolids, PLINTH, RIGHT, ROUNDABOUT, SHOP_DOOR, TOP, TURN } from './alley.ts'
+import { DRAWN_ONCE } from '../../engine/stage.ts'
 import { theShop } from './shop.ts'
 import { DOOR } from './shop-plan.ts'
 import { BAY, planFacade, STOREY, type Facade, type Front, type Paint, type Tint } from './facade.ts'
@@ -17,11 +18,8 @@ const { left: LEFT, bays: BAYS, storeys: STOREYS } = BUILDING
 const CENTRE = (LEFT + RIGHT) / 2
 const WALL = 0.35
 
-/** The other Paris fronts: the corner by the street, and the houses over the road. */
-const NEIGHBOURS = [
-  { seed: 4, bays: 9, storeys: 6, at: [STREET.kerb, 0, -18], turn: [0, -90, 0] },
-  { seed: 3, bays: 18, storeys: 5, at: [STREET.far, 0, 4], turn: [0, 90, 0] },
-] as const satisfies readonly { seed: number; bays: number; storeys: number; at: Metres; turn: Metres }[]
+/** The house on the corner, where the alley's building meets the roundabout. */
+const CORNER = { seed: 4, bays: 4, storeys: 6, at: [MOUTH, 0, -8], turn: [0, -90, 0] } as const satisfies { seed: number; bays: number; storeys: number; at: Metres; turn: Metres }
 
 /** Whatever faces the shops across the alley has no windows, doors or ornament. */
 const BLANK = { height: 23, slab: { width: 2.4, height: 1.15 } }
@@ -38,16 +36,16 @@ const LIGHT: Record<Tint, Color> = {
 }
 
 const loadMaterials = async () => {
-  const [granite, sandstone, concrete, asphalt] = await Promise.all([
+  const [granite, sandstone, concrete, asphalt, paving] = await Promise.all([
     material('granite', { color: '#a5a29d', roughness: 0.85 }), material('sandstone', { color: '#e2c193', roughness: 0.95 }),
-    material('concrete', { color: '#c9c3b6' }), material('asphalt', { color: '#8a8780', roughness: 0.6 }),
+    material('concrete', { color: '#c9c3b6' }), material('asphalt', { color: '#8a8780', roughness: 0.6 }), material('paving', { color: '#b5b1a8' }),
   ])
   const see = { transparent: true, alphaTest: 0.01, side: DoubleSide, metalness: 0.35, roughness: 0.5, map: null } as const
   const [mesh, railing] = await Promise.all([material('mesh', { ...see, color: '#846440' }), material('meshFine', { ...see, color: '#765634' })])
   return {
     stone: granite, dark: Object.assign(granite.clone(), { color: new Color('#837f79') }),
     sandstone: ['#e2c193', '#d9b688', '#e8cba0'].map(color => Object.assign(sandstone.clone(), { color: new Color(color).multiplyScalar(2.1) })),
-    concrete, asphalt, mesh, railing,
+    concrete, asphalt, paving, mesh, railing,
     bronze: new MeshStandardMaterial({ color: '#7a5a36', metalness: 0.45, roughness: 0.4 }),
     joinery: new MeshStandardMaterial({ color: '#d3cbb8', roughness: 0.6 }),
     zinc: new MeshStandardMaterial({ color: '#5f6a70', roughness: 0.5, metalness: 0.3 }),
@@ -343,61 +341,98 @@ const buildHaze = () => {
   return haze
 }
 
-type Car = { body: Object3D; velocity: number; noise: ReturnType<typeof carNoise> }
-const LANES = [{ x: STREET.kerb - 4.2, velocity: -13 }, { x: STREET.far + 4.2, velocity: 12 }] as const
-const [SIGHT, HIT] = [62, { reach: 2.6, speed: 19 }]
+/** One alley's slice of a ring around the middle of the roundabout. */
+const ringSlice = (inner: number, outer: number, height: number) => {
+  const half = TURN * Math.PI / 360
+  const ring = new RingGeometry(inner, outer, 18, 1, -half, half * 2)
+  const [position, uv] = [ring.getAttribute('position'), ring.getAttribute('uv')]
+  for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i), position.getY(i))
+  return ring.rotateX(-Math.PI / 2).translate(ROUNDABOUT.x, height, ROUNDABOUT.z)
+}
+const KERB = 0.13
 
-/** Taxis go by now and then. Anyone who steps into the road meets one. */
-const buildTraffic = async (random: ReturnType<typeof dice>) => {
-  const taxi = await model('taxi')
-  const garage = new Group()
-  const cars: Car[] = []
-  const send = (x: number, z: number, velocity: number) => {
-    const body = taxi.clone()
-    body.position.set(x, 0, z)
-    body.rotation.y = velocity > 0 ? 0 : Math.PI
-    garage.add(body)
-    const car = { body, velocity, noise: carNoise() }
-    cars.push(car)
-    return car
+/** The part of the roundabout that belongs to this alley. The other alleys draw the rest. */
+const buildRoundabout = async (batch: Batch, m: Materials): Promise<Object3D[]> => {
+  const { x, z, plaza, road, front } = ROUNDABOUT
+  const here: Placement = { at: [0, 0, 0] }
+  batch.add(m.paving, ringSlice(0, plaza, KERB), here)
+  batch.add(m.asphalt, ringSlice(plaza, road, 0), here)
+  batch.add(m.paving, ringSlice(road, front * 1.3, KERB), here)
+  const [white, yellow] = [new MeshStandardMaterial({ color: '#cfcfc8', roughness: 0.8 }), new MeshStandardMaterial({ color: '#c9a227', roughness: 0.8 })]
+  for (const [radius, out] of [[plaza, 1], [road, -1]] as const) {
+    batch.add(m.concrete, ringSlice(radius - 0.12, radius + 0.12, KERB + 0.01), here)
+    for (const lane of [0.32, 0.52]) batch.add(yellow, ringSlice(radius + out * lane - 0.04, radius + out * lane + 0.04, 0.012), here)
   }
-  const retire = (car: Car) => {
-    garage.remove(car.body)
-    car.noise.stop()
-    cars.splice(cars.indexOf(car), 1)
+  const lanes = (plaza + road) / 2
+  for (let i = 0; i < 9; i++) {
+    const angle = ((i + 0.5) / 9 - 0.5) * TURN
+    if (Math.abs(angle) < 9) continue
+    const radians = angle * Math.PI / 180
+    batch.add(white, block(0.1, 0.01, 1.3), { at: [x + lanes * Math.cos(radians), 0.008, z - lanes * Math.sin(radians)], turn: [0, angle, 0] })
   }
-  let [wait, chaser]: [number, Car | undefined] = [2, undefined]
+  for (let stripe = plaza + 0.9; stripe < road - 0.6; stripe += 1.15) batch.add(white, block(0.6, 0.01, 3), { at: [x + stripe, 0.008, z] })
+
+  const [bollard, lamp, bench] = await Promise.all([model('bollard'), model('lampPost'), model('bench')])
+  const around = (radius: number, degrees: number, turn: number, scale = 1): Placement => {
+    const radians = degrees * Math.PI / 180
+    return { at: [x + radius * Math.cos(radians), KERB, z - radius * Math.sin(radians)], turn: [0, degrees + turn, 0], scale }
+  }
+  return [
+    scatter(bollard, [-1, 0, 1].map((n): Placement => ({ at: [MOUTH + 0.8, 0.02, z + n * 2] })).concat([-34, -27, -20, 20, 27, 34].map(d => around(road + 0.7, d, 0)))),
+    scatter(lamp, [around(road + 1.6, -15, 0), around(road + 1.6, 15, 180)]),
+    scatter(bench, [around(plaza - 1.6, 24, 90), around(plaza - 1.6, -24, 90)]),
+  ]
+}
+
+const LANE_RADIUS = (ROUNDABOUT.plaza + ROUNDABOUT.road) / 2 + 2.3
+const SECONDS_PER_LAP = 30
+const CRUISE = LANE_RADIUS * Math.PI * 2 / SECONDS_PER_LAP
+/** The car stops this far short of anyone in its way. */
+const POLITE = 3.4
+
+/** The statue in the middle, and one car with nobody in it that goes round and round, and never hits anyone. */
+const buildMiddle = async (stone: Material) => {
+  const [rider, cab, littleCar] = await Promise.all((['rider', 'cab', 'littleCar'] as const).map(model))
+  const middle = new Group()
+  middle.position.set(ROUNDABOUT.x, 0, ROUNDABOUT.z)
+  const plinth = new Mesh(block(PLINTH.size - 0.4, PLINTH.height, PLINTH.size - 0.4), stone)
+  plinth.position.y = PLINTH.height / 2
+  const step = new Mesh(block(PLINTH.size + 0.6, 0.35, PLINTH.size + 0.6), stone)
+  step.position.y = 0.2
+  rider!.position.y = PLINTH.height
+  const cars = [cab!, littleCar!]
+  middle.add(plinth, step, rider!, ...cars)
+  middle.traverse(part => { part.layers.set(DRAWN_ONCE); part.castShadow = false })
+
+  let [angle, speed, current] = [2.4, CRUISE, 0]
+  let noise: ReturnType<typeof carNoise> | undefined
+  const spot = new Vector3()
   return {
-    garage,
-    clear() { while (cars[0]) retire(cars[0]); chaser = undefined },
-    /** Whether a taxi has just hit the player. */
-    drive(seconds: number, feet: Vector3, looking: Vector3): boolean {
-      wait -= seconds
-      if (wait < 0) {
-        const { x, velocity } = random.pick(LANES)
-        send(x, -Math.sign(velocity) * SIGHT, velocity)
-        wait = random.between(5, 13)
-      }
-      const isInRoad = feet.x < STREET.kerb - 2 && feet.x > STREET.far + 2
-      if (isInRoad && !chaser) {
-        chaser = send(feet.x, feet.z + 46, -HIT.speed)
-        honk()
-      }
-      if (chaser && isInRoad) chaser.body.position.x += (feet.x - chaser.body.position.x) * (1 - Math.exp(-3 * seconds))
+    middle,
+    startSound() {
+      noise = carNoise()
+      return () => { noise?.stop(); noise = undefined }
+    },
+    drive(seconds: number, feet: Vector3, looking: Vector3) {
+      // Traffic in London goes clockwise.
+      const player = middle.worldToLocal(feet.clone())
+      const playerAngle = Math.atan2(-player.z, player.x)
+      const ahead = MathUtils.euclideanModulo(angle - playerAngle, Math.PI * 2) * LANE_RADIUS
+      const isInTheWay = Math.abs(Math.hypot(player.x, player.z) - LANE_RADIUS) < 1.9
+      const room = isInTheWay && ahead < Math.PI * LANE_RADIUS ? ahead - POLITE : Infinity
+      const wanted = MathUtils.clamp(room * 0.9, 0, CRUISE)
+      speed += (wanted - speed) * (1 - Math.exp(-(wanted < speed ? 5 : 0.9) * seconds))
+      angle -= speed / LANE_RADIUS * seconds
 
-      let isHit = false
-      for (const car of [...cars]) {
-        car.body.position.z += car.velocity * seconds
-        const way = car.body.position.clone().sub(feet).setY(0)
-        const right = way.clone().normalize().dot(new Vector3(-looking.z, 0, looking.x).normalize())
-        car.noise.move(way.length(), right, way.z * car.velocity < 0)
-        isHit ||= isInRoad && Math.abs(way.z) < HIT.reach && Math.abs(way.x) < 1.2
-        if (Math.abs(car.body.position.z) > SIGHT + 4) {
-          if (car === chaser) chaser = undefined
-          retire(car)
-        }
-      }
-      return isHit
+      spot.set(Math.cos(angle) * LANE_RADIUS, 0, -Math.sin(angle) * LANE_RADIUS)
+      const way = middle.localToWorld(spot.clone()).sub(feet).setY(0)
+      if (way.length() > 25 && way.dot(looking) < -5) current = Math.floor(angle / (Math.PI * 2)) % 2 === 0 ? 0 : 1
+      cars.forEach((car, i) => {
+        car.visible = i === current
+        car.position.copy(spot)
+        car.rotation.y = angle + Math.PI
+      })
+      noise?.move(way.length(), way.clone().normalize().dot(new Vector3(-looking.z, 0, looking.x).normalize()), speed / CRUISE)
     },
   }
 }
@@ -413,9 +448,9 @@ export const street: DreamScene = {
   picturedAt: 0,
   ending: 'cut',
   closeUps: {
-    behind: { shot: { feet: [-11.6, 0, 5], yaw: 95, pitch: 6, fov: 78 }, picturedAt: 0 },
+    behind: { shot: { feet: [-11.6, 0, 5], yaw: 90, pitch: 4, fov: 78 }, picturedAt: 0 },
+    plaza: { shot: { feet: [-37, 0, 11], yaw: 45, pitch: 7, fov: 88 }, picturedAt: 4 },
     along: { shot: { feet: [-9, 0, 5.4], yaw: -84, pitch: 8, fov: 72 }, picturedAt: 0 },
-    taxi: { shot: { feet: [-21, 0, 4], yaw: 178, pitch: 0, fov: 72 }, picturedAt: 2 },
     door: { shot: { feet: [0.7, 3 * STOREY, 1.45], yaw: 14, pitch: -3, fov: 72 }, picturedAt: 0 },
   },
   async load(stage) {
@@ -433,19 +468,20 @@ export const street: DreamScene = {
     buildCornice(batch, m, CENTRE, BAYS * BAY, TOP)
     batch.add(m.dark, block(BAYS * BAY + 8, TOP + 0.9, 0.3), { at: [CENTRE - 2, TOP / 2, -14] })
     batch.add(m.dark, block(BAYS * BAY + 8, 0.3, 14), { at: [CENTRE - 2, TOP + 0.6, -7.2] })
-    batch.add(m.asphalt, block(100, 0.2, 120), { at: [12, -0.1, 5] })
-    batch.add(m.concrete, block(RIGHT - STREET.kerb, 0.12, 1.6), { at: [(RIGHT + STREET.kerb) / 2, 0, 0.8] })
-    for (const [x, z, length] of [[STREET.kerb - 0.9, -30, 60], [STREET.kerb - 0.9, OPPOSITE + 30, 60], [STREET.far + 0.9, 0, 120]] as const) batch.add(m.concrete, block(1.8, 0.14, length), { at: [x, 0, z] })
+    batch.add(m.asphalt, block(RIGHT - MOUTH, 0.2, OPPOSITE), { at: [(RIGHT + MOUTH) / 2, -0.1, OPPOSITE / 2] })
+    batch.add(m.concrete, block(RIGHT - MOUTH, 0.12, 1.6), { at: [(RIGHT + MOUTH) / 2, 0, 0.8] })
     buildRoof(batch, m, CENTRE, BAYS * BAY, TOP)
-    buildBlankWall(batch, detail, m, { from: STREET.kerb, to: RIGHT, z: OPPOSITE, turn: 180 })
-    buildBlankWall(batch, detail, m, { from: OPPOSITE, to: OPPOSITE + 36, z: STREET.kerb, turn: -90 })
+    buildBlankWall(batch, detail, m, { from: MOUTH, to: RIGHT, z: OPPOSITE, turn: 180 })
+    buildBlankWall(batch, detail, m, { from: OPPOSITE, to: OPPOSITE + 16, z: MOUTH, turn: -90 })
     buildBalconies(batch, detail, m)
     buildStairs(detail, m)
 
-    const [plants, awning, traffic, souvenirs] = await Promise.all([placePlants(), model('awning'), buildTraffic(dice(3)), theShop()])
+    const [plants, awning, middle, souvenirs, furniture] = await Promise.all([
+      placePlants(), model('awning'), buildMiddle(m.sandstone[1]!), theShop(), buildRoundabout(batch, m),
+    ])
     souvenirs.room.position.copy(TO_SHOP)
     const hang = ({ red, green, blue }: Awnings) => [scatter(dyed(awning, '#7a2a24'), red), scatter(dyed(awning, '#2f5240'), green), scatter(dyed(awning, '#2c3f5c'), blue)]
-    const neighbour = ({ seed, bays, storeys, at, turn }: (typeof NEIGHBOURS)[number]) => {
+    const neighbour = ({ seed, bays, storeys, at, turn }: typeof CORNER) => {
       const [solid, fine] = [new Batch(), new Batch()]
       const theirs = noAwnings()
       const [width, height] = [bays * BAY, storeys * STOREY]
@@ -458,10 +494,10 @@ export const street: DreamScene = {
       for (const half of [walls, trimmings]) half.applyMatrix4(matrix({ at, turn }))
       return { walls, trimmings }
     }
-    const neighbours = NEIGHBOURS.map(neighbour)
-    const details = [plants, detail.build(), ...neighbours.map(n => n.trimmings), ...hang(awnings), traffic.garage, souvenirs.room]
+    const corner = neighbour(CORNER)
+    const details = [plants, detail.build(), corner.trimmings, ...hang(awnings), ...furniture, middle.middle, souvenirs.room]
 
-    const sun = new DirectionalLight(new Color(1, 0.6, 0.3), 5.5)
+    const sun = new DirectionalLight(new Color(1, 0.6, 0.3), 3.8)
     sun.position.copy(SUN).multiplyScalar(70).add(new Vector3(4, 14, 3))
     sun.target.position.set(4, 14, 3)
     sun.castShadow = true
@@ -470,10 +506,10 @@ export const street: DreamScene = {
     sun.shadow.bias = -0.002
     sun.shadow.normalBias = 0.05
     sun.shadow.radius = 3
-    scene.add(batch.build(), ...neighbours.map(n => n.walls), ...details, sun, sun.target, buildHaze())
+    scene.add(batch.build(), corner.walls, ...details, sun, sun.target, buildHaze())
 
-    await bakeLight(stage, scene, { centre: [8, 16, 4.2], size: [84, 34, 8.4], probes: [14, 7, 3], bounces: 1, details })
-    await bakeLight(stage, scene, { centre: [-25, 8, 4], size: [17, 18, 110], probes: [3, 2, 8], bounces: 0, details })
+    await bakeLight(stage, scene, { centre: [16.5, 16, 4.2], size: [69, 34, 8.4], probes: [14, 7, 3], bounces: 1, details })
+    await bakeLight(stage, scene, { centre: [-39, 9, ROUNDABOUT.z], size: [42, 20, 46], probes: [5, 2, 5], bounces: 0, details })
     scene.fog = new Fog(HAZE, 15, 58)
     scene.environment = sunset
     scene.environmentRotation.copy(scene.backgroundRotation)
@@ -484,22 +520,29 @@ export const street: DreamScene = {
       scene,
       solids: planSolids(),
       look: { film: 'video', exposure: 1.9, bloom: 0.25, grain: 0.07, vignette: 0.4, saturation: 0.08, contrast: 0.12, fringe: 0.0006 },
+      repeats: { x: ROUNDABOUT.x, z: ROUNDABOUT.z, count: ROUNDABOUT.alleys },
       startSound() {
-        const quiet = cityMurmur()
-        return () => { quiet(); traffic.clear() }
+        const quiet = [cityMurmur(), middle.startSound()]
+        return () => { for (const stop of quiet) stop() }
       },
       handOver: ({ feet, pose }) => ({ ...pose, feet: feet.clone().sub(TO_SHOP).setY(0).toArray() }),
-      update(seconds, { feet, looking, metresWalked }) {
+      update(seconds, player) {
+        const away = alleysAway(player.feet)
+        if (away !== 0) {
+          player.turnAbout(ROUNDABOUT.x, ROUNDABOUT.z, -away * TURN)
+          middle.middle.rotation.y -= away * TURN * Math.PI / 180
+          middle.middle.updateMatrixWorld()
+          scene.backgroundRotation.y -= away * TURN * Math.PI / 180
+        }
+        const { feet, looking, metresWalked } = player
         if (metresWalked - stepped > STRIDE || metresWalked < stepped) {
           stepped = metresWalked
           footstep(feet.y > 0.3 ? 'metal' : 'stone')
         }
         souvenirs.flicker(seconds)
         souvenirs.door.update(seconds, feet.clone().sub(TO_SHOP))
-        if (isInShop(feet)) return 'leaving'
-        if (!traffic.drive(seconds, feet, looking)) return 'staying'
-        traffic.clear()
-        return 'again'
+        middle.drive(seconds, feet, looking)
+        return isInShop(feet) ? 'leaving' : 'staying'
       },
     }
   },

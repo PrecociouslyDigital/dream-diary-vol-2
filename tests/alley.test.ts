@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
-import { BALCONY, BUILDING, flights, isInShop, middle, planSolids, SHOP_DOOR } from '../src/dreams/boardwalk/alley.ts'
+import { Vector3 } from 'three'
+import { alleysAway, BALCONY, BUILDING, flights, isInShop, middle, planSolids, ROUNDABOUT, SHOP_DOOR, TURN } from '../src/dreams/boardwalk/alley.ts'
 import { STOREY } from '../src/dreams/boardwalk/facade.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
 import { walk, type Stop } from './walk.ts'
@@ -35,4 +36,18 @@ test('you can walk from the opening shot to the shop', () => {
   walk(body, [...climbTo(Math.round(SHOP_DOOR[1] / STOREY)), [SHOP_DOOR[0], ALONG], [SHOP_DOOR[0], -0.7]])
   assert.ok(isInShop(body.feet), report(body))
   body.dispose()
+})
+
+test('wandering round the roundabout always brings you back to the same alley', () => {
+  for (let degrees = -180; degrees <= 180; degrees += 7) for (const radius of [5, 12, 24]) {
+    const angle = degrees * Math.PI / 180
+    const spot = new Vector3(radius * Math.cos(angle), 0, -radius * Math.sin(angle))
+    const centre = new Vector3(ROUNDABOUT.x, 0, ROUNDABOUT.z)
+    let turns = 0
+    while (alleysAway(spot.clone().add(centre)) !== 0 && turns < 5) {
+      spot.applyAxisAngle(new Vector3(0, 1, 0), -alleysAway(spot.clone().add(centre)) * TURN * Math.PI / 180)
+      turns++
+    }
+    assert.ok(turns <= 2, `${degrees} degrees round needed ${turns} turns`)
+  }
 })

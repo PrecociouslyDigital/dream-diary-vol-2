@@ -48,5 +48,11 @@ export class Body {
     this.#world.step()
   }
 
+  moveTo(feet: Vector3) {
+    this.feet.copy(feet)
+    this.#collider.setTranslation({ x: feet.x, y: feet.y + FEET_TO_CENTRE, z: feet.z })
+    this.#world.step()
+  }
+
   dispose() { this.#world.free() }
 }

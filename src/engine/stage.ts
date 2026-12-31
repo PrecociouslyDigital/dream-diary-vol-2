@@ -3,7 +3,7 @@ import {
   NoiseEffect, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing'
 import { N8AOPostPass } from 'n8ao'
-import { HalfFloatType, NoToneMapping, PCFShadowMap, PerspectiveCamera, Vector2, WebGLRenderer, type Scene } from 'three'
+import { HalfFloatType, Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Vector2, WebGLRenderer, type Scene } from 'three'
 
 export type Look =
   /** Straight from the renderer, like an old game. */
@@ -11,10 +11,14 @@ export type Look =
   | { film: 'video'; exposure: number; bloom: number; grain: number; vignette: number; saturation: number; contrast: number; fringe: number }
 
 /** Shadow maps only redraw when you set `renderer.shadowMap.needsUpdate`. */
+export type Repeats = { x: number; z: number; count: number }
+export const DRAWN_ONCE = 1
+
 export class Stage {
   readonly camera = new PerspectiveCamera(70, 1, 0.05, 600)
   readonly renderer: WebGLRenderer
   #composer: EffectComposer | undefined
+  #copies: { eye: PerspectiveCamera; turn: Matrix4 }[] = []
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
@@ -34,10 +38,25 @@ export class Stage {
     this.camera.updateProjectionMatrix()
   }
 
-  show(scene: Scene, look: Look) {
+  show(scene: Scene, look: Look, repeats?: Repeats) {
     this.#composer?.dispose()
     this.#composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType })
+    this.camera.layers.enable(DRAWN_ONCE)
     this.#composer.addPass(new RenderPass(scene, this.camera))
+    // Turning the eye one way looks the same as turning the world the other way.
+    this.#copies = repeats === undefined ? [] : Array.from({ length: repeats.count - 1 }, (_, i) => {
+      const eye = new PerspectiveCamera()
+      eye.matrixAutoUpdate = false
+      const pass = new RenderPass(scene, eye)
+      pass.clear = false
+      pass.ignoreBackground = true
+      pass.skipShadowMapUpdate = true
+      this.#composer!.addPass(pass)
+      const turn = new Matrix4().makeTranslation(repeats.x, 0, repeats.z)
+        .multiply(new Matrix4().makeRotationY((i + 1) / repeats.count * Math.PI * 2))
+        .multiply(new Matrix4().makeTranslation(-repeats.x, 0, -repeats.z))
+      return { eye, turn }
+    })
     if (look.film === 'none') return
 
     const occlusion = new N8AOPostPass(scene, this.camera, innerWidth, innerHeight)
@@ -65,5 +84,14 @@ export class Stage {
     this.#composer.addPass(new EffectPass(this.camera, new SMAAEffect()))
   }
 
-  render(seconds: number) { this.#composer?.render(seconds) }
+  render(seconds: number) {
+    this.camera.updateMatrixWorld()
+    for (const { eye, turn } of this.#copies) {
+      eye.matrix.copy(turn).multiply(this.camera.matrixWorld)
+      eye.matrixWorldNeedsUpdate = true
+      eye.projectionMatrix.copy(this.camera.projectionMatrix)
+      eye.projectionMatrixInverse.copy(this.camera.projectionMatrixInverse)
+    }
+    this.#composer?.render(seconds)
+  }
 }

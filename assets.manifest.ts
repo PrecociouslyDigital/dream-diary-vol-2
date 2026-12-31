@@ -28,7 +28,12 @@ export const manifest = define({
     crate: { source: polyhaven('plastic_crate_01'), triangles: 3000, textureSize: 512 },
     pottedPlant: { source: polyhaven('potted_plant_02'), triangles: 5000, textureSize: 512 },
 
-    taxi: { source: objaverse('9e8f92a215784f3d8aaaaeab1bef54c4'), height: 1.6, turn: [0, 90, 0], triangles: 14000, textureSize: 1024 },
+    cab: { source: objaverse('a31187a1168b400594e2a4f21b6cb418'), height: 1.85, triangles: 14000, textureSize: 1024 },
+    littleCar: { source: objaverse('f4eafb342ecb438ba3bff34dbd77cb46'), height: 1.52, triangles: 12000, textureSize: 512 },
+    rider: { source: objaverse('ad3fe0536f4f40c5a2de5b5649b2e639'), height: 4.2, triangles: 16000, textureSize: 1024 },
+    bollard: { source: objaverse('cb3dfbc282e74ac5bb0c83e1a6df37b9'), height: 1.05, triangles: 1500, textureSize: 256 },
+    lampPost: { source: polyhaven('street_lamp_01'), triangles: 5000, textureSize: 512 },
+    bench: { source: objaverse('01a5b64427984632bb44242da3813bb1'), height: 0.85 },
     awning: { source: objaverse('a3cd8618bb91405fb8e475689690f537'), height: 0.8 },
 
     storeShelves: { source: objaverse('8406794ee19b4af49e0ccc02d1132915'), height: 1.6, triangles: 20000 },
@@ -71,6 +76,7 @@ export const manifest = define({
     granite: { source: ambientcg('Granite002B'), metres: 0.9 },
     sandstone: { source: polyhaven('beige_wall_002'), metres: 2.4 },
     concrete: { source: polyhaven('concrete_wall_008'), metres: 3, textureSize: 512 },
+    paving: { source: polyhaven('concrete_pavers_02'), metres: 2 },
     asphalt: { source: polyhaven('asphalt_02'), metres: 3 },
     mesh: { source: ambientcg('MetalWalkway006'), metres: 1.1 },
     meshFine: { source: ambientcg('MetalWalkway003'), metres: 1.6, textureSize: 512 },
