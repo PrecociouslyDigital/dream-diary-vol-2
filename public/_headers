@@ -1,0 +1,7 @@
+# Only these sites may show the game in a frame.
+/*
+  Content-Security-Policy: frame-ancestors 'self' https://itch.io https://*.itch.io https://*.itch.zone https://skyedelaciel.com https://*.skyedelaciel.com
+
+# Vite puts a hash in the name of every script and stylesheet, so they never change.
+/assets/index-*
+  Cache-Control: public, max-age=31536000, immutable
