@@ -9,7 +9,7 @@ import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { Batch, block, dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
 import { bakeLight, blendLight } from '../../engine/light.ts'
 import { cityNoise, footstep, hum } from '../../engine/sound.ts'
-import { alleysAway, balconies, BALCONY, BENCHES, BOLLARDS, BUILDING, facade, flights, isInShop, LAMPS, LANE, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planFurnishings, planSolids, PLANTERS, PLINTH, POLES, RIGHT, ROUNDABOUT, SHOP_DOORS, TOP, TREES, TURN, WHITEOUT } from './alley.ts'
+import { alleysAway, balconies, BALCONY, BENCHES, BOLLARDS, BUILDING, facade, flights, FOG_LOOP, fogOver, isInShop, LAMPS, LANE, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planFurnishings, planSolids, PLANTERS, PLINTH, POLES, RIGHT, ROUNDABOUT, SHOP_DOORS, TOP, TREES, TURN } from './alley.ts'
 import { DRAWN_ONCE } from '../../engine/stage.ts'
 import { buildShutDoor, theShop } from './shop.ts'
 import { DOOR } from './shop-plan.ts'
@@ -444,9 +444,9 @@ const buildWhiteout = () => {
   shell.layers.set(DRAWN_ONCE)
   return {
     shell,
-    thicken(eye: Vector3) {
+    thicken(eye: Vector3, amount: number) {
       shell.position.copy(eye)
-      skin.opacity = MathUtils.smoothstep(eye.x, WHITEOUT.begins, WHITEOUT.total)
+      skin.opacity = amount
       shell.visible = skin.opacity > 0
     },
   }
@@ -735,6 +735,7 @@ export const street: DreamScene = {
         souvenirs.reset()
         openShopAt(0)
         let stepped = 0
+        let loopedAt: number | undefined
         let noise: { city: ReturnType<typeof cityNoise>; tubes: ReturnType<typeof hum> } | undefined
         return {
           startSound() {
@@ -751,8 +752,13 @@ export const street: DreamScene = {
               turnMiddle(-away)
               for (const turned of [scene.backgroundRotation, scene.environmentRotation]) turned.y -= away * TURN * Math.PI / 180
             }
-            if (player.feet.x > WHITEOUT.turnsBack) player.turnAbout(WHITEOUT.turnsBack, player.feet.z, 180)
-            whiteout.thicken(player.eye.position)
+            if (player.feet.x > FOG_LOOP.leaves) {
+              player.shift(new Vector3(FOG_LOOP.returns - FOG_LOOP.leaves, 0, 0))
+              loopedAt = FOG_LOOP.returns
+            }
+            const fog = fogOver(player.eye.position.x, loopedAt)
+            if (fog === 0) loopedAt = undefined
+            whiteout.thicken(player.eye.position, fog)
             const { feet, steps } = player
             if (steps !== stepped) {
               stepped = steps

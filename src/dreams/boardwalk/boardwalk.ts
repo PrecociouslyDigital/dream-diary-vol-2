@@ -7,7 +7,7 @@ import { dice } from '../../engine/kit.ts'
 import type { Gait } from '../../engine/player.ts'
 import { Blocks, texture, type Skin } from './blocks.ts'
 import { buildHand, buildOutline, lookAtBlock, type Box } from './hands.ts'
-import { nextHunt, type Hunt } from './hunt.ts'
+import { explored, isTimeForHim, nextHunt, type Hunt } from './hunt.ts'
 import { pigman } from './pigman.ts'
 import { buildShop, DEPTH } from './shops.ts'
 import { play } from './sounds.ts'
@@ -179,7 +179,6 @@ const buildSky = () => {
 const HOME: Metres = [0.4, FLOOR, 8]
 /** The fog's near and far distances. It closes in while you look around. */
 const FOG_RANGE = { clear: [80, 188], thick: [20, 62] } as const
-const EXPLORING = { atLeast: 26, atMost: 55, metres: 9 }
 const SECONDS_PER_HIT = 0.2
 const MINECRAFT: Gait = { walk: 4.317, run: 5.612, runBy: 'double tap', creep: { speed: 1.295, eyes: 1.27 }, leap: { speed: 8.4, gravity: -28 }, bob: 'blocky' }
 
@@ -226,7 +225,7 @@ export const boardwalk: DreamScene = {
       gait: MINECRAFT,
       look: { film: 'none' },
       begin() {
-        let [time, stepped, sinceHit] = [0, 0, 1]
+        let [time, stepped, sinceHit, farthest] = [0, 0, 1, 0]
         let hunt: Hunt = { kind: 'not here yet' }
         pig.body.visible = false
         for (const door of doors) door.isOpen = false
@@ -234,7 +233,9 @@ export const boardwalk: DreamScene = {
         return {
           update(seconds, player) {
             time += seconds
-            const thickness = MathUtils.smoothstep(time, 8, EXPLORING.atLeast)
+            const wandering = { time, metresAway: Math.max(farthest, Math.abs(player.feet.z - HOME[2])), metresWalked: player.metresWalked }
+            farthest = wandering.metresAway
+            const thickness = MathUtils.smoothstep(explored(wandering), 0.3, 1)
             fog.near = MathUtils.lerp(FOG_RANGE.clear[0], FOG_RANGE.thick[0], thickness)
             fog.far = MathUtils.lerp(FOG_RANGE.clear[1], FOG_RANGE.thick[1], thickness)
 
@@ -259,7 +260,7 @@ export const boardwalk: DreamScene = {
               if (!player.isCreeping) play('woodStep', 0.1)
             }
 
-            hunt = nextHunt(hunt, { seconds, time, home: HOME, player: player.feet, pig: pig.body.position, explored: player.metresWalked > EXPLORING.metres && time > EXPLORING.atLeast || time > EXPLORING.atMost })
+            hunt = nextHunt(hunt, { seconds, time, home: HOME, player: player.feet, pig: pig.body.position, explored: isTimeForHim(wandering) })
             if (hunt.kind === 'not here yet') return 'staying'
             pig.body.visible = true
             if (hunt.opening) use(hunt.opening)

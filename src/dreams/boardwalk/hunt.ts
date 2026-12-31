@@ -26,6 +26,14 @@ const [APPEARS, RUNS, PATIENCE] = [66, 27, 14]
 const ENDS = [DECK.far + 2, DECK.near - 2] as const
 const RETHINK = 0.35
 
+const EXPLORING = { seconds: 26, metresAway: 75, atMost: 55, metresWalked: 9 }
+type Wandering = { time: number; metresAway: number; metresWalked: number }
+/** How far the player is through looking around, from 0 to 1. Walking away from home fills it sooner. */
+export const explored = ({ time, metresAway }: Wandering): number => Math.min(1, Math.max(time / EXPLORING.seconds, metresAway / EXPLORING.metresAway))
+/** Whether the pig man should appear. */
+export const isTimeForHim = (wandering: Wandering): boolean =>
+  explored(wandering) === 1 && wandering.metresWalked > EXPLORING.metresWalked || wandering.time > EXPLORING.atMost
+
 const appear = ({ player, home }: Now): Hunt => {
   const heading = player.z - home[2]
   const ahead = player.z + (heading > 0.5 ? 1 : -1) * APPEARS

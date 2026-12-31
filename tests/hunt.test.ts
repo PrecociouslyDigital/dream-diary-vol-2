@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Vector3 } from 'three'
-import { isClear, nextHunt, type Hunt } from '../src/dreams/boardwalk/hunt.ts'
+import { isClear, isTimeForHim, nextHunt, type Hunt } from '../src/dreams/boardwalk/hunt.ts'
 import { DECK, doors, fencePosts, findPath, isFence, isFloor, isShopWall, planSolids, randomFloor, shops } from '../src/dreams/boardwalk/village.ts'
 import { dice } from '../src/engine/kit.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
@@ -107,6 +107,31 @@ test('the fences hold', () => {
     for (let i = 0; i < 60; i++) body.walk(push, STEP, { speed: 8.4, gravity: -28 })
     assert.ok(Math.abs(body.feet.x - from.x - 0.5) < 0.9 && Math.abs(body.feet.z - from.z - 0.5) < 0.9, `got past the fence at ${x}, ${z}`)
     body.dispose()
+  }
+})
+
+test('nobody sprints to either end before he appears', () => {
+  const [SPRINT, HOME] = [5.612, 8]
+  for (const end of [DECK.far + 1, DECK.near - 1]) {
+    const metresAway = Math.abs(end - HOME) - 10
+    assert.ok(isTimeForHim({ time: metresAway / SPRINT, metresAway, metresWalked: metresAway }), `reached ${end} without him`)
+  }
+  assert.ok(!isTimeForHim({ time: 12, metresAway: 40, metresWalked: 60 }), 'he came before anyone had a look around')
+})
+
+test('he catches someone who sprints straight to either end and waits there', () => {
+  const HOME = 8
+  for (const end of [DECK.far + 1, DECK.near - 1]) {
+    const player = new Vector3(0.5, DECK.y, HOME)
+    let hunt: Hunt = { kind: 'not here yet' }
+    let time = 0
+    for (; time < 90; time += STEP) {
+      player.z += Math.sign(end - player.z) * Math.min(Math.abs(end - player.z), 5.612 * STEP)
+      const metresAway = Math.abs(player.z - HOME)
+      hunt = nextHunt(hunt, { seconds: STEP, time, home: [0.5, DECK.y, HOME], player, pig: player, explored: isTimeForHim({ time, metresAway, metresWalked: metresAway }) })
+      if (hunt.kind !== 'not here yet' && Math.hypot(hunt.x - player.x, hunt.z - player.z) < 0.85) break
+    }
+    assert.ok(time < 50, `${time.toFixed(0)} seconds at ${end}`)
   }
 })
 

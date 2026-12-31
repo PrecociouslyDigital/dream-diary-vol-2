@@ -165,6 +165,12 @@ export class Player {
     this.#look()
   }
 
+  /** Moves the player without changing their velocity. */
+  shift(by: Vector3) {
+    this.#body.moveTo(this.feet.clone().add(by))
+    this.#look()
+  }
+
   /** Swings the player around an upright line, facing and all. */
   turnAbout(x: number, z: number, degrees: number) {
     const angle = MathUtils.degToRad(degrees)

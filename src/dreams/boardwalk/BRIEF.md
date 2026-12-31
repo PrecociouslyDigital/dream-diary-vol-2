@@ -32,7 +32,7 @@ In the game:
 - The ground is brick, with asphalt only on the roundabout. It has no visible seams.
 - The light in the plaza has no direction, because each alley has its own sun. The light changes gradually across the road between them, and never jumps as the player walks round.
 - The trees stand in round beds of earth with a brick trim.
-- Walking into the fog at the end of the alley brings the player back out of it.
+- Walking on into the fog at the end of the alley brings the player out at the start of the same alley, still going forwards.
 - The city is a faint murmur with single sounds in it, such as a passing moped or a church bell. It must not roar like wind. Footsteps are quiet, at an easy walking pace.
 - The shop already looks fullbright through its door, and its tubes can be heard humming as the player comes close. Nothing changes at the moment of going in.
 
@@ -54,7 +54,7 @@ The boardwalk is lit flat, like Minecraft. The street is lit realistically. The 
 
 ## The boardwalk in the full game
 
-- The player gets a while to explore. The pig man then walks out of the fog, from whichever direction the player headed. He breaks into a run when he is close, or after a while if he isn't, and nobody can outrun him.
+- The player gets a while to explore. Running off along the boardwalk brings him sooner, so nobody reaches the end without him. The pig man then walks out of the fog, from whichever direction the player headed. He breaks into a run when he is close, or after a while if he isn't, and nobody can outrun him.
 - It should feel like Minecraft. Ctrl or a double tap of W sprints. Shift sneaks. The player can punch, sees block outlines, and can open and close doors.
 - There are no menus, and blocks don't break. Holding the button keeps hitting them. The arm swings and bobs exactly as it does in Minecraft.
 - The player can't hit or hurt the pig man.

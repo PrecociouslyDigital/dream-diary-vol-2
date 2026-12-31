@@ -44,6 +44,8 @@ export const facade: Facade = planFacade(23, BUILDING.bays, BUILDING.storeys, 0.
     return near.length > 0 ? { kind: 'boarded shop', paint: (storey + bay) % 2 === 0 ? 'walnut' : 'black', seed: storey + bay } : front
   }))
 
+const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x) }
+
 type Span = readonly [low: number, high: number]
 const span = (a: number, b: number): Span => [Math.min(a, b), Math.max(a, b)]
 
@@ -223,5 +225,10 @@ export const alleysAway = ({ x, z }: { x: number; z: number }): number => {
   return Math.abs(degrees) < TURN / 2 + 0.5 ? 0 : Math.sign(degrees)
 }
 
-/** Positions along x. The view fades from `begins` and is blank at `total`. At `turnsBack` you are turned around. */
-export const WHITEOUT = { begins: 24, total: 40, turnsBack: 42 }
+/** Fog hides the jump that loops the alley. Positions are along x. */
+export const FOG_LOOP = { begins: 24, total: 40, leaves: 42, returns: MOUTH + 2, clearsOver: 15 }
+/** How much of the view the fog covers, from 0 to 1. `loopedAt` is where the loop last put the player. */
+export const fogOver = (x: number, loopedAt: number | undefined): number => Math.max(
+  smooth((x - FOG_LOOP.begins) / (FOG_LOOP.total - FOG_LOOP.begins)),
+  loopedAt === undefined ? 0 : 1 - smooth((Math.abs(x - loopedAt) - 1) / FOG_LOOP.clearsOver),
+)
