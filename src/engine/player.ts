@@ -157,7 +157,7 @@ export class Player {
     this.#body.walk(this.#velocity, seconds, this.#isHeld('Space') ? leap : undefined)
     const moved = Math.hypot(this.feet.x - before.x, this.feet.z - before.z)
     this.#walked += moved
-    this.#paces += moved / (this.#gait.bob === 'blocky' ? BLOCKY_BOB.metresPerStep : this.isRunning ? GENTLE_STRIDE.run : GENTLE_STRIDE.walk)
+    if (this.#body.isGrounded) this.#paces += moved / (this.#gait.bob === 'blocky' ? BLOCKY_BOB.metresPerStep : this.isRunning ? GENTLE_STRIDE.run : GENTLE_STRIDE.walk)
     if (seconds > 0) {
       const wantedBob = this.#body.isGrounded ? Math.min(BLOCKY_BOB.reach, moved / seconds / 20) : 0
       this.#bobSize += (wantedBob - this.#bobSize) * (1 - 0.6 ** (seconds * 20))
