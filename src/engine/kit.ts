@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, BufferGeometry, CatmullRomCurve3, Euler, FrontSide, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  Box3, BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, Euler, Float32BufferAttribute, FrontSide, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   Object3D, Quaternion, TubeGeometry, Vector3, type Material,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -24,22 +24,39 @@ export const block = (width: number, height: number, depth: number): BufferGeome
   return geometry
 }
 
-/** Collects static geometry and draws it with one call per material. */
-export class Batch {
-  readonly #parts = new Map<Material, BufferGeometry[]>()
+const painted = new MeshBasicMaterial({ vertexColors: true })
 
-  add(material: Material, geometry: BufferGeometry, placement: Placement) {
-    const parts = this.#parts.get(material) ?? []
-    parts.push((geometry.index ? geometry.toNonIndexed() : geometry.clone()).applyMatrix4(matrix(placement)))
-    this.#parts.set(material, parts)
+const dye = (geometry: BufferGeometry, { r, g, b }: Color) => {
+  const { count } = geometry.getAttribute('position')
+  geometry.setAttribute('color', new Float32BufferAttribute(Array.from({ length: count }, () => [r, g, b]).flat(), 3))
+}
+
+/** Collects static geometry and draws it with one call per material. A plain colour in place of a material ignores light and shadow. */
+export class Batch {
+  readonly #parts: { material: Material; geometry: BufferGeometry }[] = []
+
+  add(paint: Material | Color, shape: BufferGeometry, placement: Placement) {
+    const geometry = (shape.index ? shape.toNonIndexed() : shape.clone()).applyMatrix4(matrix(placement))
+    if (paint instanceof Color) dye(geometry, paint)
+    this.#parts.push({ material: paint instanceof Color ? painted : paint, geometry })
   }
 
-  build(): Group {
+  /** `every` cuts it into lengths of this many metres along x, so that the ones out of view aren't drawn. */
+  build(every = Infinity): Group {
+    const lengthOf = (geometry: BufferGeometry) => {
+      geometry.computeBoundingBox()
+      return Math.floor(geometry.boundingBox!.min.x / every)
+    }
     const group = new Group()
-    for (const [material, parts] of this.#parts) {
-      const mesh = new Mesh(mergeGeometries(parts), material)
-      mesh.castShadow = mesh.receiveShadow = true
-      group.add(mesh)
+    for (const [material, parts] of Map.groupBy(this.#parts, part => part.material)) {
+      const lengths = every === Infinity ? [parts] : Map.groupBy(parts, part => lengthOf(part.geometry)).values()
+      for (const length of lengths) {
+        const mesh = new Mesh(mergeGeometries(length.map(part => part.geometry)), material)
+        mesh.castShadow = mesh.receiveShadow = true
+        // Drawn after the walls, so that pixels behind a wall are skipped.
+        if (material === painted) mesh.renderOrder = 1
+        group.add(mesh)
+      }
     }
     return group
   }

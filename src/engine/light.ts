@@ -59,7 +59,8 @@ export const blendLight = (scene: Scene, { x, z, sun, baked, deep }: Circle) => 
   const number = (n: number) => n.toFixed(3)
   const sunny = swap(ShaderChunk.lights_fragment_begin, /getDirectionalLightInfo\( directionalLight, directLight \);/, `$&
 		directLight.direction = turn( directLight.direction, viewMatrix[ 1 ].xyz, circleAngle );
-		directLight.color *= smoothstep( ${number(sun.from)}, ${number(sun.to)}, circleOut ) * ( 1.0 - smoothstep( ${number(deep.from)}, ${number(deep.to)}, litSpot.x + ${number(x)} ) );`)
+		directLight.color *= smoothstep( ${number(sun.from)}, ${number(sun.to)}, circleOut ) * ( 1.0 - smoothstep( ${number(deep.from)}, ${number(deep.to)}, litSpot.x + ${number(x)} ) );
+		directLight.visible = directLight.visible && directLight.color != vec3( 0.0 );`)
   const blended = swap(sunny, /int probeGrid = - 1;[\s\S]*?#pragma unroll_loop_end[\s\S]*?#pragma unroll_loop_end/, `
 		float inCircle = 1.0 - smoothstep( ${number(baked.from)}, ${number(baked.to)}, circleOut );
 		vec3 onStrip = vec3( ${number(x)} + circleOut, probeWorldPos.y, ${number(z)} );
@@ -69,11 +70,11 @@ export const blendLight = (scene: Scene, { x, z, sun, baked, deep }: Circle) => 
 		float isBaked = 0.0;
 		#pragma unroll_loop_start
 		for ( int i = 0; i < NUM_LIGHT_PROBE_GRIDS; i ++ ) {
-			if ( UNROLLED_LOOP_INDEX == 0 && isInsideLightProbeGrid( nearSpot, probeWorldNormal, probesMin[ i ], probesMax[ i ], probesResolution[ i ] ) ) {
+			if ( UNROLLED_LOOP_INDEX == 0 && inCircle < 1.0 && isInsideLightProbeGrid( nearSpot, probeWorldNormal, probesMin[ i ], probesMax[ i ], probesResolution[ i ] ) ) {
 				bakedLight = getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], nearSpot, probeWorldNormal );
 				isBaked = 1.0;
 			}
-			if ( UNROLLED_LOOP_INDEX == 1 ) {
+			if ( UNROLLED_LOOP_INDEX == 1 && ( isBaked == 0.0 || inCircle > 0.0 ) ) {
 				bakedLight = mix( bakedLight, getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], onStrip, facing ), max( 1.0 - isBaked, inCircle ) );
 			}
 		}
@@ -89,16 +90,25 @@ export const blendLight = (scene: Scene, { x, z, sun, baked, deep }: Circle) => 
 		return way * cos( angle ) + cross( axis, way ) * sin( angle ) + axis * dot( axis, way ) * ( 1.0 - cos( angle ) );
 	}
 	void main() {`
+  // Anything fully in the fog skips lighting.
+  const hazy = `${turn}
+		#if defined( USE_FOG ) && ! defined( FOG_EXP2 )
+			if ( vFogDepth > fogFar ) {
+				gl_FragColor = vec4( fogColor, 1.0 );
+				return;
+			}
+		#endif`
   const done = new Set<Material>()
   scene.traverse(part => {
     if (!(part instanceof Mesh)) return
     for (const material of [part.material].flat() as Material[]) {
       if (done.has(material) || !(material instanceof MeshStandardMaterial || material instanceof MeshPhongMaterial)) continue
       done.add(material)
-      const [before, key] = [material.onBeforeCompile, `${material.customProgramCacheKey()} blended`]
+      const isSolid = !material.transparent && material.alphaTest === 0
+      const [before, key] = [material.onBeforeCompile, `${material.customProgramCacheKey()} blended ${isSolid}`]
       material.onBeforeCompile = (shader, renderer) => {
         before.call(material, shader, renderer)
-        shader.fragmentShader = shader.fragmentShader.replace('void main() {', turn).replace('#include <lights_fragment_begin>', lights)
+        shader.fragmentShader = shader.fragmentShader.replace('void main() {', isSolid ? hazy : turn).replace('#include <lights_fragment_begin>', lights)
       }
       material.customProgramCacheKey = () => key
       material.needsUpdate = true

@@ -18,6 +18,8 @@ import { BAY, planFacade, STOREY, type Facade, type Front, type Paint, type Tint
 const { left: LEFT, bays: BAYS, storeys: STOREYS } = BUILDING
 const CENTRE = (LEFT + RIGHT) / 2
 const WALL = 0.35
+/** The buildings are drawn in lengths this long. */
+const LENGTH = 3 * BAY
 
 /** The house on the corner, where the alley's building meets the roundabout. */
 const CORNER = { seed: 4, bays: 4, storeys: 6, at: [MOUTH, 0, -8], turn: [0, -90, 0] } as const satisfies { seed: number; bays: number; storeys: number; at: Metres; turn: Metres }
@@ -64,33 +66,22 @@ const loadMaterials = async () => {
 const paintwork = new Map(Object.entries(PAINTS).map(([name, color]) => [name, new MeshStandardMaterial({ color, roughness: 0.4 })]))
 type Materials = Awaited<ReturnType<typeof loadMaterials>>
 
-/** Remembers one glowing material per colour, so that rooms share draw calls. */
-const paints = () => {
-  const made = new Map<string, MeshBasicMaterial>()
-  return (colour: Color) => {
-    const key = colour.toArray().map(n => n.toFixed(2)).join()
-    const paint = made.get(key) ?? new MeshBasicMaterial({ color: colour })
-    made.set(key, paint)
-    return paint
-  }
-}
-
 const GOODS = ['#c8452e', '#e0a030', '#3b7a57', '#2f5d9b', '#e8e0cc', '#b04a7a', '#6d4a2f', '#58a6a6'] as const
 const ROOM = { width: 3.3, height: 2.65, depth: 2.6 }
 
 /** The room behind a shop window. Its light is painted on, because nobody walks in. */
-const fillRoom = (batch: Batch, detail: Batch, paint: ReturnType<typeof paints>, tint: Tint, seed: number, x: number, y: number) => {
+const fillRoom = (batch: Batch, detail: Batch, tint: Tint, seed: number, x: number, y: number) => {
   const random = dice(seed)
   const light = LIGHT[tint]
-  const lit = (colour: string, by: number) => paint(new Color(colour).multiply(light).multiplyScalar(by))
+  const lit = (colour: string, by: number) => new Color(colour).multiply(light).multiplyScalar(by)
   const back = -WALL - ROOM.depth
   const wall = random.pick(['#d8d4c4', '#c9d3cf', '#d9c3a6', '#b9c4c9'])
-  const panel = (m: Material, w: number, h: number, d: number, at: Metres, into = batch) => into.add(m, new BoxGeometry(w, h, d), { at })
+  const panel = (colour: Color, w: number, h: number, d: number, at: Metres, into = batch) => into.add(colour, new BoxGeometry(w, h, d), { at })
   panel(lit(wall, 0.62), ROOM.width, ROOM.height, 0.05, [x, y + ROOM.height / 2, back])
   for (const side of [-1, 1]) panel(lit(wall, 0.48), 0.05, ROOM.height, ROOM.depth, [x + side * ROOM.width / 2, y + ROOM.height / 2, back + ROOM.depth / 2])
   panel(lit(wall, 0.7), ROOM.width, 0.05, ROOM.depth, [x, y + ROOM.height, back + ROOM.depth / 2])
   panel(lit('#77706a', 0.4), ROOM.width, 0.05, ROOM.depth, [x, y + 0.02, back + ROOM.depth / 2])
-  for (const z of [-0.9, -2]) panel(paint(light.clone().multiplyScalar(9)), 1.3, 0.05, 0.12, [x, y + ROOM.height - 0.08, z])
+  for (const z of [-0.9, -2]) panel(light.clone().multiplyScalar(9), 1.3, 0.05, 0.12, [x, y + ROOM.height - 0.08, z])
   for (let shelf = 0; shelf < 4; shelf++) {
     const height = y + 0.35 + shelf * 0.52
     panel(lit('#8a8a86', 0.5), ROOM.width - 0.1, 0.03, 0.4, [x, height, back + 0.25], detail)
@@ -143,7 +134,7 @@ const wallAround = (batch: Batch, detail: Batch, m: Materials, stone: Material, 
 const WINDOW = { width: 1.1, bottom: 0.32, top: 2.72 }
 
 /** A tall French window: cream casements, a moulded stone surround, and a bronze guard across the bottom. */
-const buildWindow = (batch: Batch, detail: Batch, m: Materials, pane: Material, x: number, y: number) => {
+const buildWindow = (batch: Batch, detail: Batch, m: Materials, pane: Material | Color, x: number, y: number) => {
   const { width, bottom, top } = WINDOW
   const [height, middle] = [top - bottom, y + (top + bottom) / 2]
   const add = (material: Material, w: number, h: number, d: number, at: Metres) => detail.add(material, block(w, h, d), { at: [x + at[0], at[1], at[2]] })
@@ -202,13 +193,13 @@ const buildShopfront = (batch: Batch, detail: Batch, m: Materials, paint: Paint,
   } else detail.add(m.glass, new PlaneGeometry(FRONT.width, FRONT.head - FRONT.sill), { at: [x, y + (FRONT.sill + FRONT.head) / 2, -0.06] })
 }
 
-const buildFront = (batch: Batch, detail: Batch, m: Materials, paint: ReturnType<typeof paints>, awnings: Awnings, stone: Material, front: Front, x: number, y: number) => {
+const buildFront = (batch: Batch, detail: Batch, m: Materials, awnings: Awnings, stone: Material, front: Front, x: number, y: number) => {
   const wall = (...openings: Opening[]) => wallAround(batch, detail, m, stone, x, y, openings)
   const doorSide = (seed: number) => seed % 2 === 0 ? 1 : -1
   return match(front)
     .with({ kind: 'shop' }, ({ tint, paint: colour, seed, hasAwning }) => {
       wall({ middle: 0, width: FRONT.width, bottom: 0, top: 2.64 })
-      fillRoom(batch, detail, paint, tint, seed, x, y)
+      fillRoom(batch, detail, tint, seed, x, y)
       buildShopfront(batch, detail, m, colour, x, y, doorSide(seed), false)
       if (hasAwning) awnings[(['red', 'green', 'blue'] as const)[seed % 3]!].push({ at: [x, y + 2.2, 0.5], scale: 0.86 })
     })
@@ -217,7 +208,7 @@ const buildFront = (batch: Batch, detail: Batch, m: Materials, paint: ReturnType
       const [width, height, trim] = [0.95, 2.1, 0.09]
       for (const side of [-1, 1]) batch.add(m.joinery, block(trim, height + trim, 0.08), { at: [x + side * ((width + trim) / 2 - 0.004), y + (height + trim) / 2, 0.02] })
       batch.add(m.joinery, block(width, trim, 0.08), { at: [x, y + height + trim / 2, 0.02] })
-      batch.add(paint(LIGHT.white.clone().multiplyScalar(7)), block(0.9, 0.05, 0.08), { at: [x, y + 2.3, 0.1] })
+      batch.add(LIGHT.white.clone().multiplyScalar(7), block(0.9, 0.05, 0.08), { at: [x, y + 2.3, 0.1] })
       detail.add(m.bronze, block(1, 0.05, 0.16), { at: [x, y + 2.35, 0.06] })
     })
     .with({ kind: 'boarded shop' }, ({ paint: colour, seed }) => {
@@ -229,16 +220,16 @@ const buildFront = (batch: Batch, detail: Batch, m: Materials, paint: ReturnType
       wall(...spots.map(middle => ({ middle, ...WINDOW })))
       spots.forEach((middle, i) => {
         const light = lit[i] ?? 'dark'
-        buildWindow(batch, detail, m, light === 'dark' ? m.night : paint(LIGHT[light].clone().multiplyScalar(0.7)), x + middle, y)
+        buildWindow(batch, detail, m, light === 'dark' ? m.night : LIGHT[light].clone().multiplyScalar(0.7), x + middle, y)
       })
     })
     .exhaustive()
 }
 
-const buildFacade = (batch: Batch, detail: Batch, m: Materials, paint: ReturnType<typeof paints>, awnings: Awnings, wall: Material, storeys: Facade, left: number) => {
+const buildFacade = (batch: Batch, detail: Batch, m: Materials, awnings: Awnings, wall: Material, storeys: Facade, left: number) => {
   storeys.forEach((fronts, storey) => {
     const y = storey * STOREY
-    fronts.forEach((front, bay) => buildFront(batch, detail, m, paint, awnings, wall, front, left + (bay + 0.5) * BAY, y))
+    fronts.forEach((front, bay) => buildFront(batch, detail, m, awnings, wall, front, left + (bay + 0.5) * BAY, y))
     const width = fronts.length * BAY
     batch.add(m.concrete, block(width, 0.28, 0.16), { at: [left + width / 2, y + STOREY - 0.14, 0.06] })
   })
@@ -404,7 +395,7 @@ const buildHaze = () => {
   return {
     curtains: [ahead, behind],
     follow(x: number) {
-      const deep = MathUtils.smoothstep(x, REPEAT.from, LOOPS_AT - REPEAT.metres)
+      const deep = MathUtils.smoothstep(x, REPEAT.from, HAZED)
       // High enough to hide the tallest wall beyond.
       for (const curtain of [ahead, behind]) curtain.position.y = 34 + deep * (BLANK.height - 12)
       ahead.position.x = Math.max(RIGHT + 1, x + SIGHT - 1)
@@ -415,11 +406,11 @@ const buildHaze = () => {
   }
 }
 
-const buildStretches = async (m: Materials, paint: ReturnType<typeof paints>, hang: (awnings: Awnings) => Object3D[], floor: number): Promise<Group> => {
+const buildStretches = async (m: Materials, hang: (awnings: Awnings) => Object3D[], floor: number): Promise<Group> => {
   const [batch, detail, awnings] = [new Batch(), new Batch(), noAwnings()]
   const [from, to] = [RIGHT, RIGHT + REPEAT.metres]
   const middle = (from + to) / 2
-  buildFacade(batch, detail, m, paint, awnings, m.stone, stretch, from)
+  buildFacade(batch, detail, m, awnings, m.stone, stretch, from)
   buildCornice(batch, m, middle, REPEAT.metres, TOP)
   buildRoof(batch, m, middle, REPEAT.metres, TOP)
   layGround(batch, m, from, to, floor)
@@ -690,10 +681,9 @@ export const street: DreamScene = {
     scene.backgroundRotation.y = SUN_IN_PHOTO - Math.atan2(SUN.z, SUN.x)
 
     const [batch, detail] = [new Batch(), new Batch()]
-    const paint = paints()
     const awnings = noAwnings()
-    buildFacade(batch, detail, m, paint, awnings, m.stone, facade, LEFT)
-    buildFacade(batch, detail, m, paint, awnings, m.dark, planFacade(5, 1, 5, 0), LEFT - BAY)
+    buildFacade(batch, detail, m, awnings, m.stone, facade, LEFT)
+    buildFacade(batch, detail, m, awnings, m.dark, planFacade(5, 1, 5, 0), LEFT - BAY)
     buildCornice(batch, m, CENTRE, BAYS * BAY, TOP)
     batch.add(m.dark, block(BAYS * BAY + 8, TOP + 0.9, 0.3), { at: [CENTRE - 2, TOP / 2, -14] })
     batch.add(m.dark, block(BAYS * BAY + 8, 0.3, 14), { at: [CENTRE - 2, TOP + 0.6, -7.2] })
@@ -719,7 +709,7 @@ export const street: DreamScene = {
     })
     let turned = 0
     const furnishings = planFurnishings()
-    // There is only one shop. It moves behind whichever door is closest, and the others stay shut.
+    // There is only one shop. It moves behind whichever door is closest.
     let here = 0
     const turnMiddle = (alleys: number) => {
       turned = (turned + alleys + ROUNDABOUT.alleys) % ROUNDABOUT.alleys
@@ -728,7 +718,6 @@ export const street: DreamScene = {
     const openShopAt = (door: number) => {
       here = door
       souvenirs.room.position.copy(TO_SHOPS[door]!)
-      shutDoors.forEach((shut, i) => { shut.visible = i !== door })
     }
     scene.add(souvenirs.room)
     openShopAt(0)
@@ -737,7 +726,7 @@ export const street: DreamScene = {
       const [solid, fine] = [new Batch(), new Batch()]
       const theirs = noAwnings()
       const [width, height] = [bays * BAY, storeys * STOREY]
-      buildFacade(solid, fine, m, paint, theirs, m.dark, planFacade(seed, bays, storeys, 0), -width / 2)
+      buildFacade(solid, fine, m, theirs, m.dark, planFacade(seed, bays, storeys, 0), -width / 2)
       buildCornice(solid, m, 0, width, height)
       buildRoof(solid, m, 0, width, height)
       solid.add(m.dark, block(width, height, 0.2), { at: [0, height / 2, -1] })
@@ -747,9 +736,9 @@ export const street: DreamScene = {
       return { walls, trimmings }
     }
     const corner = neighbour(CORNER)
-    const details = [plants, detail.build(), corner.trimmings, ...hang(awnings), ...furniture, middle, souvenirs.room, ...shutDoors]
+    const details = [plants, detail.build(LENGTH), corner.trimmings, ...hang(awnings), ...furniture, middle, souvenirs.room, ...shutDoors]
 
-    const [haze, stretches] = [buildHaze(), await buildStretches(m, paint, hang, floor)]
+    const [haze, stretches] = [buildHaze(), await buildStretches(m, hang, floor)]
     stretches.visible = false
     const sun = new DirectionalLight(new Color(1, 0.6, 0.3), SUNLIGHT)
     sun.position.copy(SUN).multiplyScalar(70).add(new Vector3(4, 14, 3))
@@ -761,7 +750,7 @@ export const street: DreamScene = {
     sun.shadow.bias = -0.0001
     sun.shadow.normalBias = 0.05
     sun.shadow.radius = 3
-    scene.add(batch.build(), corner.walls, ...details, sun, sun.target, ...haze.curtains, stretches)
+    scene.add(batch.build(LENGTH), corner.walls, ...details, sun, sun.target, ...haze.curtains, stretches)
 
     blendLight(scene, CIRCLE)
     await bakeLight(stage, scene, { centre: [(MOUTH + RIGHT) / 2, 22, 4.2], size: [RIGHT - MOUTH, 46, 8.4], probes: [15, 9, 3], bounces: 1, details })
@@ -780,10 +769,11 @@ export const street: DreamScene = {
       solids: planSolids(),
       gates: furnishings.map(({ gate }) => gate),
       look: { film: 'video', exposure: 1.9, bloom: 0.25, grain: 0.07, vignette: 0.4, saturation: 0.08, contrast: 0.12, fringe: 0.0006 },
-      repeats: { x: ROUNDABOUT.x, z: ROUNDABOUT.z, count: ROUNDABOUT.alleys, within: MOUTH + SIGHT - ROUNDABOUT.x },
+      repeats: { x: ROUNDABOUT.x, z: ROUNDABOUT.z, count: ROUNDABOUT.alleys, until: HAZED, mouth: { x: MOUTH, height: BLANK.height, from: 0, to: OPPOSITE } },
       doorway: { room: souvenirs.room, at: () => new Vector3(...SHOP_DOORS[here]!), opening: DOOR },
       begin() {
         scene.add(souvenirs.room)
+        souvenirs.room.visible = false
         souvenirs.reset()
         openShopAt(0)
         let stepped = 0
@@ -806,14 +796,18 @@ export const street: DreamScene = {
             if (player.feet.x > LOOPS_AT) player.shift(new Vector3(-REPEAT.metres, 0, 0))
             haze.follow(player.feet.x)
             stretches.visible = player.feet.x + SIGHT > RIGHT
+            middle.visible = player.feet.x < HAZED
             const { feet, steps } = player
             if (steps !== stepped) {
               stepped = steps
               footstep(feet.y > 0.3 ? 'metal' : 'stone')
             }
             souvenirs.flicker(seconds)
+            souvenirs.hideBacks(player.eye.position)
             const closest = nearestDoor(feet)
             if (closest !== here) openShopAt(closest)
+            // The stand-in is hidden as the player walks in through it.
+            shutDoors.forEach((shut, i) => { shut.visible = i !== here || feet.z > 0.4 })
             souvenirs.door.update(seconds, feet.clone().sub(TO_SHOPS[here]!))
             const toDoor = feet.distanceTo(new Vector3(...SHOP_DOORS[here]!))
             noise?.tubes.setNearness(MathUtils.smoothstep(HEARD - toDoor, 0, HEARD - 0.5))

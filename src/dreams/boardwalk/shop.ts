@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, Shape,
+  Box3, BoxGeometry, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Plane, PlaneGeometry, Scene, Shape,
   PointLight, ShapeGeometry, SphereGeometry, Vector2, Vector3, Object3D,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -120,7 +120,7 @@ const liningBoxes = () => {
   ]
 }
 
-/** A cheap stand-in for the door, shut and lit from behind. It fills the doorways the shop is not behind. */
+/** A cheap stand-in for a shop door, shut and lit from behind. The real shop is drawn over it up close. */
 export const buildShutDoor = (): Mesh => {
   const painted = (piece: BufferGeometry, colour: string) => {
     const { r, g, b } = new Color(colour)
@@ -219,15 +219,30 @@ const itemsIn = (display: Display): Item[] => match(display)
   .with({ kind: 'hooks' }, ({ rows, deck }) => [...rows, ...deck])
   .exhaustive()
 
-const stockShop = async (): Promise<Object3D[]> => {
+/** Each face is stocked separately, so that it can be hidden. */
+const stockShop = async () => {
   const items = [...new Set(FACES.flatMap(f => itemsIn(f.display)))]
   const models = new Map(await Promise.all(items.map(async item => [item, item === 'chocolate kit' ? chocolateKit() : await model(item)] as const)))
   const sizes = new Map([...models].map(([item, m]): [Item, Goods] => {
     const size = new Box3().setFromObject(m).getSize(new Vector3())
     return [item, item === 'chocolate kit' ? { item, ...PACK } : { item, width: size.x, height: size.y, depth: size.z }]
   }))
-  const { goods, hooks } = stock(FACES, sizes, 14)
-  return [scatter(buildHook(), hooks), ...[...goods].map(([item, placements]) => scatter(models.get(item)!, placements))]
+  const hook = buildHook()
+  const goods = new Group()
+  const faces = stock(FACES, sizes, 14).map((stocked, i) => {
+    const { unit, side } = FACES[i]!
+    const [panel, out] = [unit, within(unit, { at: [side, 0, 0] })].map(({ at }) => new Vector3(...at)) as [Vector3, Vector3]
+    const shown = new Group()
+    if (stocked.hooks.length > 0) shown.add(scatter(hook, stocked.hooks))
+    for (const [item, placements] of stocked.goods) shown.add(scatter(models.get(item)!, placements))
+    goods.add(shown)
+    return { shown, front: new Plane().setFromNormalAndCoplanarPoint(out.sub(panel).normalize(), panel) }
+  })
+  return {
+    goods,
+    /** Hides the goods behind back panels. `eye` is in the shop's own coordinates. */
+    hideBacks(eye: Vector3) { for (const { shown, front } of faces) shown.visible = front.distanceToPoint(eye) > 0 },
+  }
 }
 
 const DISH = { bowl: 0.128, floor: 0.0062, rim: { height: 0.045, radius: 0.096 }, handle: 0.33, scale: 1.55 }
@@ -377,11 +392,11 @@ const buildRoom = async () => {
   buildHookSides(fine)
   const { group: tubes, lamps } = buildTubes()
   const door = buildDoor()
-  const [units, goods, pan, clutter, wet, camera] = await Promise.all([shelfSides(), stockShop(), buildPan(), buildClutter(), buildSign(), buildCamera()])
+  const [units, { goods, hideBacks }, pan, clutter, wet, camera] = await Promise.all([shelfSides(), stockShop(), buildPan(), buildClutter(), buildSign(), buildCamera()])
   const [clerk, woman] = await Promise.all([cashier(at(-3.05, -1.9)), panHolder({ beside: new Vector3(...BESIDE_PAN), pan: new Vector3(...PAN), grip: pan.grip })])
 
   const room = new Group()
-  for (const part of [batch.build(), door.hinge, units, fine.build(), ...goods, pan.burner, ...clutter, wet.sign, camera.body, clerk.body, woman.body, ...surfaces]) room.add(fullbright(part))
+  for (const part of [batch.build(), door.hinge, units, fine.build(), goods, pan.burner, ...clutter, wet.sign, camera.body, clerk.body, woman.body, ...surfaces]) room.add(fullbright(part))
   room.add(tubes, pan.pan)
 
   const flicker = lamps[FLICKERING]!
@@ -395,6 +410,8 @@ const buildRoom = async () => {
     woman,
     wet,
     camera,
+    /** Hides the goods behind back panels. `eye` is in world coordinates. */
+    hideBacks(eye: Vector3) { hideBacks(room.worldToLocal(eye.clone())) },
     reset() {
       wet.standUp()
       woman.leave()
@@ -430,7 +447,7 @@ export const shop: DreamScene = {
     outside: { shot: { feet: [0.75, 0, -0.8], yaw: 172, pitch: 0, fov: 78 }, picturedAt: 2 },
   },
   async load(stage) {
-    const { room, door, pan, clerk, woman, wet, camera, flicker, reset } = await theShop()
+    const { room, door, pan, clerk, woman, wet, camera, flicker, hideBacks, reset } = await theShop()
     const scene = new Scene()
     scene.background = new Color(OUTSIDE)
 
@@ -441,6 +458,7 @@ export const shop: DreamScene = {
 
     const moveIn = () => {
       room.position.set(0, 0, 0)
+      room.visible = true
       scene.add(room)
     }
     moveIn()
@@ -468,6 +486,7 @@ export const shop: DreamScene = {
           },
           update(seconds, player) {
             flicker(seconds)
+            hideBacks(player.eye.position)
             if (Math.hypot(player.feet.x - DOOR.x, player.feet.z) > GREETING) sayOnce(LINES.hello)
             wet.rest(seconds)
             clerk.update(player)

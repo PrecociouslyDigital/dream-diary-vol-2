@@ -88,7 +88,10 @@ const live = (visit: Visit, player: Player) => new Promise<Ending>(end => {
     const moment = isNudging ? 'staying' : visit.update(seconds, player)
     tickSubtitles(seconds)
     stage.render(seconds)
-    if (import.meta.env.DEV) document.documentElement.dataset['feet'] = player.feet.toArray().map(n => n.toFixed(2)).join()
+    if (import.meta.env.DEV) Object.assign(document.documentElement.dataset, {
+      feet: player.feet.toArray().map(n => n.toFixed(2)).join(),
+      triangles: stage.renderer.info.render.triangles,
+    })
     match(moment).with('staying', () => { requestAnimationFrame(frame) }).with('leaving', () => end('left')).exhaustive()
   }
   frame(performance.now())

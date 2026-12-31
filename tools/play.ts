@@ -11,12 +11,13 @@ page.on('pageerror', e => problems.push(e.message))
 page.on('console', m => { if (m.type() === 'error') problems.push(m.text()) })
 
 await page.addInitScript(() => {
-  const frames: { scene: string; took: number }[] = []
+  const frames: { scene: string; took: number; triangles: number; feet: string }[] = []
   Object.assign(window, { frames })
   let last = performance.now()
   const frame = () => {
     const now = performance.now()
-    frames.push({ scene: document.documentElement.dataset['scene'] ?? 'loading', took: now - last })
+    const { scene = 'loading', triangles, feet = '' } = document.documentElement.dataset
+    frames.push({ scene, took: now - last, triangles: Number(triangles ?? 0), feet })
     last = now
     requestAnimationFrame(frame)
   }
@@ -32,13 +33,16 @@ await page.mouse.down()
 await page.waitForTimeout(Number(seconds) * 1000)
 await page.screenshot({ path: 'shots/play.png' })
 
-type Frame = { scene: string; took: number }
+type Frame = { scene: string; took: number; triangles: number; feet: string }
 const frames = await page.evaluate(() => (window as unknown as { frames: Frame[] }).frames)
 const scenes = [...new Set(frames.map(f => f.scene))].filter(s => s !== 'loading')
 for (const scene of scenes) {
-  const inScene = frames.filter(f => f.scene === scene).map(f => f.took)
+  const theirs = frames.filter(f => f.scene === scene)
+  const inScene = theirs.map(f => f.took)
   const usual = inScene.toSorted((a, b) => a - b)[Math.floor(inScene.length / 2)]!
   console.log(`${scene}: a usual frame took ${usual.toFixed(0)} ms, the first ones ${inScene.slice(0, 5).map(t => t.toFixed(0)).join(', ')}, and the slowest ${Math.max(...inScene).toFixed(0)}`)
+  const busiest = theirs.reduce((a, b) => b.triangles > a.triangles ? b : a)
+  if (busiest.triangles > 0) console.log(`${scene}: drew up to ${(busiest.triangles / 1e6).toFixed(1)} million triangles, at ${busiest.feet}`)
 }
 console.log(`feet ended at ${await page.evaluate(() => document.documentElement.dataset['feet'])}`)
 if (problems.length > 0) { console.error([...new Set(problems)].join('\n')); process.exitCode = 1 }

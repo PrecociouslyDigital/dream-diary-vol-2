@@ -20,20 +20,18 @@ export type Display =
 export type Face = { unit: Placement; side: 1 | -1; display: Display }
 
 export type Hook = Placement
-export type Stock = { goods: ReadonlyMap<Item, Placement[]>; hooks: Hook[] }
+export type Stock = { goods: ReadonlyMap<Item, Placement[]>; hooks: readonly Hook[] }
 
-/** Stocks the shop in rows, a little crooked, with some gaps. */
-export const stock = (faces: readonly Face[], sizes: ReadonlyMap<Item, Goods>, seed: number): Stock => {
+/** Stocks each face in rows, a little crooked, with some gaps. */
+export const stock = (faces: readonly Face[], sizes: ReadonlyMap<Item, Goods>, seed: number): Stock[] => {
   const random = dice(seed)
-  const goods = new Map<Item, Placement[]>()
-  const hooks: Hook[] = []
   const sizeOf = (item: Item): Goods => {
     const size = sizes.get(item)
     if (!size) throw new Error(`Nobody measured the ${item}`)
     return size
   }
 
-  const fillShelf = (put: (at: Metres, spin: number) => Placement, theme: Theme, height: number, room: number) => {
+  const fillShelf = (goods: Map<Item, Placement[]>, put: (at: Metres, spin: number) => Placement, theme: Theme, height: number, room: number) => {
     const reach = UNIT.depth - 0.06
     const fitting = theme.map(sizeOf).filter(g => g.height <= room && g.depth <= reach)
     const [first, ...rest] = fitting
@@ -51,7 +49,7 @@ export const stock = (faces: readonly Face[], sizes: ReadonlyMap<Item, Goods>, s
     }
   }
 
-  const fillHooks = (put: (at: Metres, spin: number) => Placement, item: Item, height: number) => {
+  const fillHooks = (goods: Map<Item, Placement[]>, hooks: Hook[], put: (at: Metres, spin: number) => Placement, item: Item, height: number) => {
     const { width, height: tall } = sizeOf(item)
     const count = Math.floor((UNIT.length - 0.04) / (width * 1.08))
     const spacing = UNIT.length / count
@@ -66,19 +64,21 @@ export const stock = (faces: readonly Face[], sizes: ReadonlyMap<Item, Goods>, s
     }
   }
 
-  for (const { unit, side, display } of faces) {
+  return faces.map(({ unit, side, display }) => {
+    const goods = new Map<Item, Placement[]>()
+    const hooks: Hook[] = []
     const put = ([out, up, along]: Metres, spin: number) => within(unit, { at: [side * out, up, along], turn: [0, side * 90 + spin, 0] })
     match(display)
       .with({ kind: 'shelves' }, ({ theme, isTopClear }) => SHELVES.forEach((height, i) => {
         const above = SHELVES[i + 1]
         if (isTopClear && above === undefined) return
-        fillShelf(put, theme, height + 0.004, above === undefined ? 0.4 : above - height - 0.02)
+        fillShelf(goods, put, theme, height + 0.004, above === undefined ? 0.4 : above - height - 0.02)
       }))
       .with({ kind: 'hooks' }, ({ rows, deck }) => {
-        rows.forEach((item, i) => fillHooks(put, item, HOOKS.rows[i]!))
-        fillShelf(put, deck, HOOKS.deck, 0.32)
+        rows.forEach((item, i) => fillHooks(goods, hooks, put, item, HOOKS.rows[i]!))
+        fillShelf(goods, put, deck, HOOKS.deck, 0.32)
       })
       .exhaustive()
-  }
-  return { goods, hooks }
+    return { goods, hooks }
+  })
 }

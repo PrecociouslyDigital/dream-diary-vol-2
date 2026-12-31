@@ -4,20 +4,45 @@ import {
 } from 'postprocessing'
 import { N8AOPostPass } from 'n8ao'
 import { DoorwayEffect, type Doorway } from './doorway.ts'
-import { HalfFloatType, Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Vector2, WebGLRenderer, type Object3D, type Scene } from 'three'
+import { Box2, HalfFloatType, Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Vector2, Vector3, WebGLRenderer, type Object3D, type Scene, type WebGLRenderTarget } from 'three'
+import { openingOnScreen } from './opening.ts'
 
 export type Look =
   /** Straight from the renderer, like an old game. */
   | { film: 'none' }
   | { film: 'video'; exposure: number; bloom: number; grain: number; vignette: number; saturation: number; contrast: number; fringe: number }
 
-/** Copies are drawn only while the player is within `within` metres of the centre. */
-export type Repeats = { x: number; z: number; count: number; within: number }
+/** Turned copies of the scene. Past `mouth.x`, they are only visible through the mouth. Past `until` along x, they are not drawn. */
+export type Repeats = { x: number; z: number; count: number; until: number; mouth: Mouth }
+/** An upright rectangle at `x`. It spans `from` to `to` along z. */
+export type Mouth = { x: number; height: number; from: number; to: number }
 export const DRAWN_ONCE = 1
 const NOTHING = 31
 
 type View = { scene: Scene; look: Look; repeats?: Repeats; held?: Scene; doorway?: Doorway }
-type Show = { composer: EffectComposer; doorway?: { effect: DoorwayEffect; pass: EffectPass }; copies: { eye: PerspectiveCamera; turn: Matrix4; pass: RenderPass; repeats: Repeats }[] }
+type Show = { composer: EffectComposer; doorway?: { effect: DoorwayEffect; pass: EffectPass }; copies: { eye: PerspectiveCamera; turn: Matrix4; pass: CopyPass; repeats: Repeats }[] }
+
+/** Leaves shadow redraws to a later pass. This one sees nothing that casts shadows, so it would draw an empty shadow map. */
+class SkyPass extends RenderPass {
+  override render(renderer: WebGLRenderer, input: WebGLRenderTarget, output: WebGLRenderTarget, seconds?: number, stencil?: boolean) {
+    const { needsUpdate } = renderer.shadowMap
+    renderer.shadowMap.needsUpdate = false
+    super.render(renderer, input, output, seconds, stencil)
+    renderer.shadowMap.needsUpdate = needsUpdate
+  }
+}
+
+/** Draws inside `area` only, which is in pixels from the top left. */
+class CopyPass extends RenderPass {
+  readonly area = new Box2()
+  override render(renderer: WebGLRenderer, input: WebGLRenderTarget, output: WebGLRenderTarget, seconds?: number, stencil?: boolean) {
+    const { min, max } = this.area
+    input.scissor.set(min.x, input.height - max.y, max.x - min.x, max.y - min.y)
+    input.scissorTest = true
+    super.render(renderer, input, output, seconds, stencil)
+    input.scissorTest = false
+  }
+}
 
 /** Shadow maps only redraw when you set `renderer.shadowMap.needsUpdate`. */
 export class Stage {
@@ -34,6 +59,8 @@ export class Stage {
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFShadowMap
     this.renderer.shadowMap.autoUpdate = false
+    // Otherwise each pass would reset the triangle count.
+    this.renderer.info.autoReset = false
     this.#fit()
     addEventListener('resize', () => this.#fit())
   }
@@ -79,28 +106,28 @@ export class Stage {
 
   #build({ scene, look, repeats, held, doorway }: View): Show {
     const composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType, multisampling: look.film === 'none' ? 4 : 0 })
-    const draw = (eye: PerspectiveCamera, isFirst: boolean) => {
-      const pass = new RenderPass(scene, eye)
-      pass.clear = isFirst
-      pass.ignoreBackground = !isFirst
-      pass.skipShadowMapUpdate = isFirst
+    const draw = <P extends RenderPass>(pass: P): P => {
+      pass.clear = false
+      pass.ignoreBackground = true
       composer.addPass(pass)
       return pass
     }
     // The sky goes first, then the copies, then the real thing, so that glass always has something behind it.
     this.#sky.layers.set(NOTHING)
-    draw(this.#sky, true)
+    // Lights must be on the sky's layer too. Otherwise three.js looks up every material's shader again every frame.
+    scene.traverse(part => { if ('isLight' in part) part.layers.enable(NOTHING) })
+    composer.addPass(new SkyPass(scene, this.#sky))
     // Turning the eye one way looks the same as turning the world the other way.
     const copies = repeats === undefined ? [] : Array.from({ length: repeats.count - 1 }, (_, i) => {
       const eye = new PerspectiveCamera()
-      const pass = draw(eye, false)
+      const pass = draw(new CopyPass(scene, eye))
       const turn = new Matrix4().makeTranslation(repeats.x, 0, repeats.z)
         .multiply(new Matrix4().makeRotationY((i + 1) / repeats.count * Math.PI * 2))
         .multiply(new Matrix4().makeTranslation(-repeats.x, 0, -repeats.z))
       return { eye, turn, pass, repeats }
     })
     this.camera.layers.enable(DRAWN_ONCE)
-    draw(this.camera, false)
+    draw(new RenderPass(scene, this.camera))
     if (held) {
       const pass = new RenderPass(held, this.#handEye)
       pass.clearPass.setClearFlags(false, true, false)
@@ -120,6 +147,7 @@ export class Stage {
     occlusion.configuration.distanceFalloff = 0.6
     occlusion.configuration.gammaCorrection = false
     occlusion.setQualityMode('Medium')
+    occlusion.configuration.halfRes = true
     composer.addPass(occlusion)
 
     const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY })
@@ -142,14 +170,25 @@ export class Stage {
     return { composer, copies, ...through && seeThrough ? { doorway: { effect: through, pass: seeThrough } } : {} }
   }
 
-  /** `isWhole` also draws what is too far off to matter. */
+  /** The part of the picture where the copies can be seen. */
+  #seenOf({ until, mouth: { x, height, from, to } }: Repeats, isWhole: boolean): Box2 {
+    const size = this.renderer.getDrawingBufferSize(new Vector2())
+    if (isWhole || this.camera.position.x < x) return new Box2(new Vector2(), size)
+    if (this.camera.position.x > until) return new Box2()
+    return openingOnScreen(this.camera, [[0, from], [0, to], [height, to], [height, from]].map(([y, z]) => new Vector3(x, y, z)), { width: size.x, height: size.y })
+  }
+
+  /** Draws one frame. `isWhole` also draws what is out of sight. */
   render(seconds: number, isWhole = false) {
     if (!this.#current) return
+    this.renderer.info.reset()
     const { composer, copies, doorway } = this.#current
     this.camera.updateMatrixWorld()
-    if (doorway) doorway.pass.enabled = isWhole || doorway.effect.clearness > 0
-    const { x, z } = this.camera.position
-    for (const { pass, repeats } of copies) pass.enabled = isWhole || Math.hypot(x - repeats.x, z - repeats.z) < repeats.within
+    if (doorway) doorway.pass.enabled = isWhole || doorway.effect.isInSight
+    for (const { pass, repeats } of copies) {
+      pass.area.copy(this.#seenOf(repeats, isWhole))
+      pass.enabled = !pass.area.isEmpty()
+    }
     const still = { eye: this.#sky, turn: new Matrix4() }
     for (const { eye, turn } of [still, ...copies]) {
       eye.matrixAutoUpdate = false
