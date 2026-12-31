@@ -38,7 +38,11 @@ export const bakeLight = async ({ renderer }: Stage, scene: Scene, { details, st
 
 type Fade = { from: number; to: number }
 /** `sun` and `baked` are metres from the centre. The sun fades in across the first, and the circle's baked light fades out across the second. */
-type Circle = { x: number; z: number; sun: Fade; baked: Fade }
+type Circle = {
+  x: number; z: number; sun: Fade; baked: Fade
+  /** Positions along x. The sun fades out between them, Past `to`, the baked light stops changing. */
+  deep: Fade
+}
 
 const swap = (text: string, from: RegExp, to: string) => {
   if (!from.test(text)) throw new Error(`three.js has changed its lights: ${from}`)
@@ -51,21 +55,22 @@ const swap = (text: string, from: RegExp, to: string) => {
  * Expects two bakes: first the surroundings, then a strip running along +x from the centre of the circle.
  * The rest of the circle reuses the strip's light, rotated around the centre. The sun is rotated too.
  */
-export const blendLight = (scene: Scene, { x, z, sun, baked }: Circle) => {
+export const blendLight = (scene: Scene, { x, z, sun, baked, deep }: Circle) => {
   const number = (n: number) => n.toFixed(3)
   const sunny = swap(ShaderChunk.lights_fragment_begin, /getDirectionalLightInfo\( directionalLight, directLight \);/, `$&
 		directLight.direction = turn( directLight.direction, viewMatrix[ 1 ].xyz, circleAngle );
-		directLight.color *= smoothstep( ${number(sun.from)}, ${number(sun.to)}, circleOut );`)
+		directLight.color *= smoothstep( ${number(sun.from)}, ${number(sun.to)}, circleOut ) * ( 1.0 - smoothstep( ${number(deep.from)}, ${number(deep.to)}, litSpot.x + ${number(x)} ) );`)
   const blended = swap(sunny, /int probeGrid = - 1;[\s\S]*?#pragma unroll_loop_end[\s\S]*?#pragma unroll_loop_end/, `
 		float inCircle = 1.0 - smoothstep( ${number(baked.from)}, ${number(baked.to)}, circleOut );
 		vec3 onStrip = vec3( ${number(x)} + circleOut, probeWorldPos.y, ${number(z)} );
 		vec3 facing = turn( probeWorldNormal, vec3( 0.0, 1.0, 0.0 ), - circleAngle );
+		vec3 nearSpot = vec3( min( probeWorldPos.x, ${number(deep.to)} ), probeWorldPos.yz );
 		vec3 bakedLight = vec3( 0.0 );
 		float isBaked = 0.0;
 		#pragma unroll_loop_start
 		for ( int i = 0; i < NUM_LIGHT_PROBE_GRIDS; i ++ ) {
-			if ( UNROLLED_LOOP_INDEX == 0 && isInsideLightProbeGrid( probeWorldPos, probeWorldNormal, probesMin[ i ], probesMax[ i ], probesResolution[ i ] ) ) {
-				bakedLight = getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], probeWorldPos, probeWorldNormal );
+			if ( UNROLLED_LOOP_INDEX == 0 && isInsideLightProbeGrid( nearSpot, probeWorldNormal, probesMin[ i ], probesMax[ i ], probesResolution[ i ] ) ) {
+				bakedLight = getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], nearSpot, probeWorldNormal );
 				isBaked = 1.0;
 			}
 			if ( UNROLLED_LOOP_INDEX == 1 ) {

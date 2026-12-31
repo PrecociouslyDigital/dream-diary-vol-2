@@ -384,6 +384,14 @@
     "url": "https://polyhaven.com/a/roots"
   },
   {
+    "kind": "materials",
+    "name": "rust",
+    "title": "Rusty Metal 02",
+    "author": "Rob Tuytel",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/rusty_metal_02"
+  },
+  {
     "kind": "sounds",
     "name": "moped",
     "title": "scooter pass by medium speed echo off building.flac",

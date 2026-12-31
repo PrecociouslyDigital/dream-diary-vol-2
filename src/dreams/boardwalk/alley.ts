@@ -2,10 +2,22 @@ import type { Metres } from '../../engine/dream.ts'
 import type { Gate, Solid } from '../../engine/physics.ts'
 import { BAY, planFacade, STOREY, type Facade, type Front } from './facade.ts'
 
-/** The building runs along x with its front at z = 0. Its left end is by the street, and its right end is lost in fog. */
+/** The building runs along x with its front at z = 0. The street is at its left end. */
 export const BUILDING = { left: -14, bays: 19, storeys: 9 }
 export const RIGHT = BUILDING.left + BUILDING.bays * BAY
 export const TOP = BUILDING.storeys * STOREY
+
+/** How far anyone can see along the alley, in metres. */
+export const SIGHT = 58
+/** The part of the alley that repeats. */
+export const REPEAT = { from: BUILDING.left + 11 * BAY, bays: 5, metres: 5 * BAY }
+/** Copies of the repeating stretch past `RIGHT`. */
+export const STRETCHES = 6
+const END = RIGHT + STRETCHES * REPEAT.metres
+/** A player who gets this far is moved back by one repeat without noticing. */
+export const LOOPS_AT = REPEAT.from + SIGHT + REPEAT.metres
+/** The bay that a bay looks like. */
+export const likeBay = (bay: number) => bay < 11 ? bay : 11 + (bay - 11) % REPEAT.bays
 export const BALCONY = 1.7
 export const OPPOSITE = 8.2
 
@@ -36,15 +48,17 @@ const SHOPS: readonly ShopSpot[] = [
 ]
 export const SHOP_DOORS: readonly Metres[] = SHOPS.map(({ storey, bay }) => [BUILDING.left + (bay + 0.5) * BAY, storey * STOREY, 0])
 
-export const facade: Facade = planFacade(23, BUILDING.bays, BUILDING.storeys, 0.6).map((fronts, storey) =>
+const plain = planFacade(23, BUILDING.bays, BUILDING.storeys, 0.6)
+const bays = (from: number, count: number) => Array.from({ length: count }, (_, i) => likeBay(from + i))
+/** The fronts of the repeating stretch that starts at `RIGHT`. */
+export const stretch: Facade = plain.map(fronts => bays(BUILDING.bays, REPEAT.bays).map(bay => fronts[bay]!))
+export const facade: Facade = plain.map(fronts => bays(0, BUILDING.bays).map(bay => fronts[bay]!)).map((fronts, storey) =>
   fronts.map((front, bay): Front => {
     const near = SHOPS.filter(shop => shop.storey === storey && Math.abs(shop.bay - bay) <= 1)
     if (near.some(shop => shop.bay === bay)) return { kind: 'dream shop' }
     // The shop is wider than its bay, so the bays beside it can't have rooms of their own.
     return near.length > 0 ? { kind: 'boarded shop', paint: (storey + bay) % 2 === 0 ? 'walnut' : 'black', seed: storey + bay } : front
   }))
-
-const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x) }
 
 type Span = readonly [low: number, high: number]
 const span = (a: number, b: number): Span => [Math.min(a, b), Math.max(a, b)]
@@ -82,7 +96,7 @@ const landings = (storey: number): { gap: Span; open: number }[] => [
 ]
 
 /** The x of each scaffolding pole along the front of the balconies. */
-export const POLES: readonly number[] = Array.from({ length: BUILDING.bays + 1 }, (_, bay) => BUILDING.left + bay * BAY)
+export const POLES: readonly number[] = Array.from({ length: (END - BUILDING.left) / BAY + 1 }, (_, bay) => BUILDING.left + bay * BAY)
 
 export type Balcony = { y: number; landings: readonly Span[]; railings: readonly (readonly [from: Metres, to: Metres])[] }
 export const balconies: readonly Balcony[] = Array.from({ length: BUILDING.storeys - 1 }, (_, i) => {
@@ -95,7 +109,7 @@ export const balconies: readonly Balcony[] = Array.from({ length: BUILDING.store
     const shut = open === low ? high : low
     return [[[low, y, OUTER], [high, y, OUTER]], [[shut, y, BALCONY], [shut, y, OUTER]]] as const
   })
-  const ends = [BUILDING.left, RAILED_OFF, RIGHT].map(x => [[x, y, 0], [x, y, BALCONY]] as const)
+  const ends = [BUILDING.left, RAILED_OFF].map(x => [[x, y, 0], [x, y, BALCONY]] as const)
   return { y, landings: outriggers.map(l => l.gap), railings: [...front, ...around, ...ends] }
 })
 
@@ -128,7 +142,7 @@ const frontWall = (): Solid[] => Array.from({ length: BUILDING.storeys }, (_, st
     centre: [(left + right) / 2, (low + top) / 2, -DOORWAY.depth / 2], size: [right - left, top - low, DOORWAY.depth],
   })
   const doors = SHOP_DOORS.filter(([, y]) => y === bottom).map(([x]): Span => [x - DOORWAY.width / 2, x + DOORWAY.width / 2]).toSorted((a, b) => a[0] - b[0])
-  const edges = [MOUTH, ...doors.flat(), RIGHT]
+  const edges = [MOUTH, ...doors.flat(), END]
   return [
     ...Array.from({ length: edges.length / 2 }, (_, i) => part(edges[i * 2]!, edges[i * 2 + 1]!, bottom)),
     ...doors.map(([low, high]) => part(low, high, bottom + DOORWAY.height)),
@@ -195,9 +209,9 @@ export const planFurnishings = (): { gate: Gate; turn: number }[] => Array.from(
 }).flat()
 
 export const planSolids = (): Solid[] => [
-  { centre: [0, -0.5, 5], size: [180, 1, 120] },
+  { centre: [(END - 90) / 2, -0.5, 5], size: [END + 90, 1, 120] },
   ...frontWall(),
-  { centre: [(MOUTH + RIGHT) / 2, 5, OPPOSITE + 0.5], size: [RIGHT - MOUTH, 10, 1] },
+  { centre: [(MOUTH + END) / 2, 5, OPPOSITE + 0.5], size: [END - MOUTH, 10, 1] },
   ...fronts(),
   ...ministrySteps(),
   ...plinth(),
@@ -224,11 +238,3 @@ export const alleysAway = ({ x, z }: { x: number; z: number }): number => {
   const degrees = Math.atan2(-south, east) * 180 / Math.PI
   return Math.abs(degrees) < TURN / 2 + 0.5 ? 0 : Math.sign(degrees)
 }
-
-/** Fog hides the jump that loops the alley. Positions are along x. */
-export const FOG_LOOP = { begins: 24, total: 40, leaves: 42, returns: MOUTH + 2, clearsOver: 15 }
-/** How much of the view the fog covers, from 0 to 1. `loopedAt` is where the loop last put the player. */
-export const fogOver = (x: number, loopedAt: number | undefined): number => Math.max(
-  smooth((x - FOG_LOOP.begins) / (FOG_LOOP.total - FOG_LOOP.begins)),
-  loopedAt === undefined ? 0 : 1 - smooth((Math.abs(x - loopedAt) - 1) / FOG_LOOP.clearsOver),
-)

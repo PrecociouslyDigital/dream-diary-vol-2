@@ -14,6 +14,11 @@
     "normal",
     "roughness"
   ],
+  "rust": [
+    "color",
+    "normal",
+    "roughness"
+  ],
   "rootySoil": [
     "color",
     "normal",

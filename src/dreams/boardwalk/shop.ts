@@ -14,6 +14,7 @@ import { captureReflections } from '../../engine/light.ts'
 import { hum, loopSound, playSound, popBubble, ringBell } from '../../engine/sound.ts'
 import { caramelMess } from './caramel.ts'
 import { cashier, panHolder } from './clerk.ts'
+import { gasRing } from './flames.ts'
 import { chocolateKit, PACK } from './snacks.ts'
 import { BESIDE_PAN, BURNER, CARTONS, CEILING, CORNERS, COUNTER, COUNTER_TOP, DOOR, FACES, GUMBALLS, lengthOf, middleOf, PAN, PAN_SHELF, planSolids, RIGHT, turnOf, WALLS, type Point } from './shop-plan.ts'
 import { HOOKS, SHELVES, stock, UNIT, type Display, type Goods, type Item } from './stock.ts'
@@ -237,6 +238,8 @@ const TOWARDS_PLAYER = 32
 
 const buildPan = async () => {
   const [pan, burner] = await Promise.all([model('pan'), model('burner')])
+  const ring = gasRing()
+  burner.add(ring.mesh)
   let loudness = 0
   let loops: ReturnType<typeof loopSound>[] = []
   const { food, cook } = caramelMess(size => { if (loudness > 0.05) popBubble(size, 0.12 * loudness) })
@@ -268,6 +271,7 @@ const buildPan = async () => {
       dish.rotation.x = angle
       dish.position.y = Math.max(0, DISH.rim.radius * Math.sin(angle) - DISH.rim.height * Math.cos(angle)) * DISH.scale
       cook(seconds, angle, tilt)
+      ring.burn(seconds)
     },
   }
 }

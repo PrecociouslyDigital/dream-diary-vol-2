@@ -20,7 +20,7 @@ The player should never meet an invisible wall. Something they can see has to st
 
 ### The street
 
-It was an alley, seen from below at a slant, in overcast twilight lit by the setting sun. The shop building looked like old Paris, in big granite slabs. Its shops had painted wooden fronts with windows starting at thigh height. The mesh scaffolding was bronze. The wall across the alley was flat and featureless, in big sandstone flags, like a government building. It is taller than the shops. There were no signs, no graffiti and nothing strung across. The building stretched off into fog. Behind the player was a modern London street.
+It was an alley, seen from below at a slant, in overcast twilight lit by the setting sun. The shop building looked like old Paris, in big granite slabs. Its shops had painted wooden fronts with windows starting at thigh height. The mesh scaffolding was bronze, and it is slightly rusted. The wall across the alley was flat and featureless, in big sandstone flags, like a government building. It is taller than the shops. There were no signs, no graffiti and nothing strung across. The building stretched off into fog. Behind the player was a modern London street.
 
 In the game:
 
@@ -32,7 +32,7 @@ In the game:
 - The ground is brick, with asphalt only on the roundabout. It has no visible seams.
 - The light in the plaza has no direction, because each alley has its own sun. The light changes gradually across the road between them, and never jumps as the player walks round.
 - The trees stand in round beds of earth with a brick trim.
-- Walking on into the fog at the end of the alley brings the player out at the start of the same alley, still going forwards.
+- The alley never ends. Past the stairs it repeats, and the player is put back by one repeat without seeing it. Haze closes off the roundabout behind them before that happens. They can still turn round and walk back out.
 - The city is a faint murmur with single sounds in it, such as a passing moped or a church bell. It must not roar like wind. Footsteps are quiet, at an easy walking pace.
 - The shop already looks fullbright through its door, and its tubes can be heard humming as the player comes close. Nothing changes at the moment of going in.
 
@@ -45,9 +45,9 @@ In the game:
 - The chocolate Eiffel Tower came as loose pieces in clear bags, with nothing to say what it was.
 - A plastic wet floor sign stands in the way of the first aisle. The player knocks it over.
 - The security camera follows the player.
-- The caramel snack was in a small pan on a burner on the top shelf at the very back, too high to see into. The shelf stands on a box, and nothing else is on its top shelf. It was mostly chips, with a couple of peeled shrimp, tails on. A goopy coat of caramel stuck to them. It should move like a clinging liquid and froth like foam. It is a pale gold. The chips are thin and translucent, like Lay's. This is the centrepiece, so its sound and movement matter most.
+- The caramel snack was in a small pan on a burner on the top shelf at the very back, too high to see into. A ring of small blue gas flames burns under it. The shelf stands on a box, and nothing else is on its top shelf. It was mostly chips, with a couple of peeled shrimp, tails on. A goopy coat of caramel stuck to them. It should move like a clinging liquid and froth like foam. It is a pale gold. The chips are thin and translucent, like Lay's. This is the centrepiece, so its sound and movement matter most.
 - The woman behind the counter is four feet tall. The moment the player looks closely at the pan she is right behind them. She grows to six feet as she comes round. She keeps facing the player and rolls the pan towards them with one hand. She then holds it up for good. A second one of her stays behind the counter the whole time.
-- She wears a blank nametag.
+- She wears a blank, solid black nametag.
 - She says "Let me know if you need help finding anything" once the player has walked a little way in, "Our house special: caramel kettle chip and shrimp" once she starts lifting the pan, and "Stop by again anytime" as they open the door to leave after that. These are subtitles for now.
 
 The boardwalk is lit flat, like Minecraft. The street is lit realistically. The shop is fullbright.

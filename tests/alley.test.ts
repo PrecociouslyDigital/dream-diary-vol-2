@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Vector3 } from 'three'
-import { alleysAway, BALCONY, BOLLARDS, BUILDING, flights, FOG_LOOP, fogOver, isInShop, middle, planFurnishings, planSolids, POLES, ROUNDABOUT, SHOP_DOORS, TURN } from '../src/dreams/boardwalk/alley.ts'
-import { STOREY } from '../src/dreams/boardwalk/facade.ts'
+import { alleysAway, BALCONY, BOLLARDS, BUILDING, facade, flights, isInShop, LOOPS_AT, middle, planFurnishings, planSolids, POLES, REPEAT, RIGHT, ROUNDABOUT, SHOP_DOORS, SIGHT, stretch, STRETCHES, TURN } from '../src/dreams/boardwalk/alley.ts'
+import { BAY, STOREY } from '../src/dreams/boardwalk/facade.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
 import { WALK, walk, type Stop } from './walk.ts'
 
@@ -100,28 +100,23 @@ test('nobody walks through the bollards, benches, planters or trees, whichever w
   }
 })
 
-test('the alley starts again without the fog ever flickering', () => {
-  const seen: number[] = []
-  let [x, loopedAt]: [number, number | undefined] = [10, undefined]
-  for (let walked = 0; walked < 130; walked += 0.1) {
-    x += 0.1
-    if (x > FOG_LOOP.leaves) x = loopedAt = FOG_LOOP.returns
-    const fog = fogOver(x, loopedAt)
-    if (fog === 0) loopedAt = undefined
-    seen.push(fog)
+test('the alley repeats for as far as anyone can see when they are put back', () => {
+  const frontAt = (storey: number, x: number) => {
+    const bay = Math.floor((x - BUILDING.left) / BAY)
+    return bay < BUILDING.bays ? facade[storey]![bay] : stretch[storey]![(bay - BUILDING.bays) % REPEAT.bays]
   }
-  assert.ok(seen.includes(0) && seen.includes(1))
-  for (const [i, fog] of seen.slice(1).entries()) assert.ok(Math.abs(fog - seen[i]!) < 0.03, `the fog jumped by ${Math.abs(fog - seen[i]!).toFixed(2)}`)
+  for (let ahead = -SIGHT; ahead <= SIGHT; ahead += 1) for (let storey = 0; storey < BUILDING.storeys; storey++) {
+    assert.deepEqual(frontAt(storey, LOOPS_AT + ahead), frontAt(storey, LOOPS_AT - REPEAT.metres + ahead), `storey ${storey}, ${ahead} metres ahead`)
+  }
+  for (const x of POLES.filter(x => x >= REPEAT.from && x + REPEAT.metres <= Math.max(...POLES))) assert.ok(POLES.includes(x + REPEAT.metres))
+  assert.ok(RIGHT + STRETCHES * REPEAT.metres >= LOOPS_AT + SIGHT, 'you could see the end of it')
 })
 
-test('you can walk all the way into the fog, and out at the start', () => {
-  for (const z of [3, 4.5, 6.5]) {
+test('nothing stops you walking along the alley until you are put back', () => {
+  for (const z of [3, 4.5, 7]) {
     const body = new Body(planSolids(), [10, 0, z])
-    walk(body, [[FOG_LOOP.leaves + 0.5, z]])
-    assert.ok(body.feet.x > FOG_LOOP.leaves, report(body))
-    body.moveTo(new Vector3(FOG_LOOP.returns, 0, body.feet.z))
-    walk(body, [[0, z]])
-    assert.ok(Math.abs(body.feet.x) < 0.2, report(body))
+    walk(body, [[60, z], [LOOPS_AT + 1, z]])
+    assert.ok(body.feet.x > LOOPS_AT, report(body))
     body.dispose()
   }
 })

@@ -42,3 +42,25 @@ jobs:
           path: dist
       - if: env.CLOUDFLARE_API_TOKEN != ''
         run: npx --yes wrangler@4 deploy
+
+  itch:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency: itch
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+    steps:
+      - if: env.BUTLER_API_KEY == ''
+        run: echo "::notice::Add the BUTLER_API_KEY secret to update itch.io."
+      - if: env.BUTLER_API_KEY != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: itch
+          path: dist
+      - if: env.BUTLER_API_KEY != ''
+        run: |
+          curl --fail --silent --show-error --location --output butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          butler/butler push dist skyedelaciel/dreams-vol-2:html5 --userversion "$GITHUB_SHA"

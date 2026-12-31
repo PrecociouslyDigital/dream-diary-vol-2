@@ -9,7 +9,7 @@ import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { Batch, block, dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
 import { bakeLight, blendLight } from '../../engine/light.ts'
 import { cityNoise, footstep, hum } from '../../engine/sound.ts'
-import { alleysAway, balconies, BALCONY, BENCHES, BOLLARDS, BUILDING, facade, flights, FOG_LOOP, fogOver, isInShop, LAMPS, LANE, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planFurnishings, planSolids, PLANTERS, PLINTH, POLES, RIGHT, ROUNDABOUT, SHOP_DOORS, TOP, TREES, TURN } from './alley.ts'
+import { alleysAway, balconies, BALCONY, BENCHES, BOLLARDS, BUILDING, facade, flights, isInShop, LAMPS, LANE, likeBay, LOOPS_AT, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planFurnishings, planSolids, PLANTERS, PLINTH, POLES, REPEAT, RIGHT, ROUNDABOUT, SHOP_DOORS, SIGHT, stretch, STRETCHES, TOP, TREES, TURN } from './alley.ts'
 import { DRAWN_ONCE } from '../../engine/stage.ts'
 import { buildShutDoor, theShop } from './shop.ts'
 import { DOOR } from './shop-plan.ts'
@@ -23,7 +23,9 @@ const WALL = 0.35
 const CORNER = { seed: 4, bays: 4, storeys: 6, at: [MOUTH, 0, -8], turn: [0, -90, 0] } as const satisfies { seed: number; bays: number; storeys: number; at: Metres; turn: Metres }
 
 /** The government building's walls have no windows or ornament. */
-const BLANK = { height: 41, slab: { width: 2.4, height: 1.15 } }
+const BLANK = { height: 41, slab: { width: 2.5, height: 1.15 } }
+/** Slab colours start repeating after `vary` columns, in step with the alley. */
+const SLABS = { vary: 19, repeat: REPEAT.metres / BLANK.slab.width }
 
 const SUN = new Vector3(-0.9, 0.36, 0.25).normalize()
 /** The sun's compass angle in the sky photo, in radians. */
@@ -42,14 +44,14 @@ const loadMaterials = async () => {
     material('concrete', { color: '#c9c3b6' }), material('asphalt', { color: '#8a8780', roughnessMap: null, roughness: 1 }), material('paving', { color: '#b5b1a8' }),
   ])
   const see = { transparent: true, alphaTest: 0.01, side: DoubleSide, metalness: 0.35, roughness: 0.5, map: null } as const
-  const [mesh, railing] = await Promise.all([material('mesh', { ...see, color: '#846440' }), material('meshFine', { ...see, color: '#765634' })])
+  const [bronze, mesh, railing] = await Promise.all([material('rust', { color: '#86745a', metalness: 0.45 }), material('mesh', { ...see, color: '#846440' }), material('meshFine', { ...see, color: '#765634' })])
   return {
     stone: granite, dark: Object.assign(granite.clone(), { color: new Color('#837f79') }),
     sandstone: ['#e2c193', '#d9b688', '#e8cba0'].map(color => Object.assign(sandstone.clone(), { color: new Color(color).multiplyScalar(2.1) })),
     // The side by the roundabout is in full sun, so it needs a darker stone to look the same.
     sunnySandstone: ['#d8b88c', '#cfae82', '#dcbf95'].map(color => Object.assign(sandstone.clone(), { color: new Color(color).multiplyScalar(0.8) })),
     concrete, asphalt, paving, mesh, railing,
-    bronze: new MeshStandardMaterial({ color: '#7a5a36', metalness: 0.45, roughness: 0.4 }),
+    bronze,
     oldBronze: new MeshStandardMaterial({ color: '#3f2f1e', metalness: 0.35, roughness: 0.55 }),
     joinery: new MeshStandardMaterial({ color: '#d3cbb8', roughness: 0.6 }),
     zinc: new MeshStandardMaterial({ color: '#5f6a70', roughness: 0.5, metalness: 0.3 }),
@@ -242,9 +244,21 @@ const buildFacade = (batch: Batch, detail: Batch, m: Materials, paint: ReturnTyp
   })
 }
 
-const buildBalconies = (batch: Batch, detail: Batch, m: Materials) => {
-  const pole = (x: number, z: number, height: number) => detail.add(m.bronze, new CylinderGeometry(0.045, 0.045, height, 8), { at: [x, height / 2, z] })
-  const rail = (from: Metres, to: Metres) => {
+const scaffolding = (batch: Batch, detail: Batch, m: Materials) => ({
+  pole(x: number) {
+    const height = TOP + 1.4
+    const pole = new CylinderGeometry(0.045, 0.045, height, 8)
+    const uv = pole.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.28, uv.getY(i) * height)
+    detail.add(m.bronze, pole, { at: [x, height / 2, BALCONY] })
+  },
+  deck(from: number, to: number, y: number) {
+    const [width, middle] = [to - from, (from + to) / 2]
+    batch.add(m.mesh, tiled(width, BALCONY), { at: [middle, y, BALCONY / 2], turn: [-90, 0, 0] })
+    for (const z of [0.08, BALCONY]) batch.add(m.bronze, block(width, 0.14, 0.06), { at: [middle, y - 0.08, z] })
+    for (let x = from; x < to; x += 2) detail.add(m.bronze, block(0.05, 0.1, BALCONY), { at: [x, y - 0.07, BALCONY / 2] })
+  },
+  rail(from: Metres, to: Metres) {
     const length = Math.hypot(to[0] - from[0], to[2] - from[2])
     const turn: Metres = [0, Math.abs(to[2] - from[2]) > 0.01 ? 90 : 0, 0]
     const middle = (height: number): Metres => [(from[0] + to[0]) / 2, from[1] + height, (from[2] + to[2]) / 2]
@@ -254,14 +268,14 @@ const buildBalconies = (batch: Batch, detail: Batch, m: Materials) => {
     for (let i = 0; i <= posts; i++) detail.add(m.bronze, block(0.04, 1.08, 0.04), {
       at: [from[0] + (to[0] - from[0]) * i / posts, from[1] + 0.54, from[2] + (to[2] - from[2]) * i / posts],
     })
-  }
+  },
+})
 
-  for (const x of POLES) pole(x, BALCONY, TOP + 1.4)
-
+const buildBalconies = (batch: Batch, detail: Batch, m: Materials) => {
+  const { pole, deck, rail } = scaffolding(batch, detail, m)
+  for (const x of POLES.filter(x => x <= RIGHT)) pole(x)
   for (const { y, landings, railings } of balconies) {
-    batch.add(m.mesh, tiled(RIGHT - LEFT, BALCONY), { at: [CENTRE, y, BALCONY / 2], turn: [-90, 0, 0] })
-    for (const z of [0.08, BALCONY]) batch.add(m.bronze, block(RIGHT - LEFT, 0.14, 0.06), { at: [CENTRE, y - 0.08, z] })
-    for (let x = LEFT; x <= RIGHT; x += 2) detail.add(m.bronze, block(0.05, 0.1, BALCONY), { at: [x, y - 0.07, BALCONY / 2] })
+    deck(LEFT, RIGHT, y)
     for (const [low, high] of landings) {
       batch.add(m.mesh, tiled(high - low, LANE), { at: [(low + high) / 2, y, (BALCONY + OUTER) / 2], turn: [-90, 0, 0] })
       detail.add(m.bronze, block(high - low, 0.14, 0.06), { at: [(low + high) / 2, y - 0.08, OUTER] })
@@ -304,8 +318,7 @@ const buildCornice = (batch: Batch, m: Materials, middle: number, width: number,
 }
 
 /** A plain wall of big sandstone flags. */
-const buildBlankWall = (batch: Batch, detail: Batch, m: Materials, { from, to, z, turn, stones }: { from: number; to: number; z: number; turn: number; stones: readonly Material[] }) => {
-  const random = dice(from)
+const buildBlankWall = (batch: Batch, detail: Batch, m: Materials, { from, to, z, turn, stones, origin = from }: { from: number; to: number; z: number; turn: number; stones: readonly Material[]; origin?: number }) => {
   const { slab, height } = BLANK
   const put = (material: Material, w: number, h: number, d: number, along: number, up: number, out: number, into: Batch) => {
     const at: Metres = turn === 180 ? [along, up, z - out] : [z - out, up, along]
@@ -313,11 +326,14 @@ const buildBlankWall = (batch: Batch, detail: Batch, m: Materials, { from, to, z
   }
   const JOINT = 0.012
   for (let row = 0; row * slab.height < height; row++) put(m.joint, to - from, JOINT, JOINT, (from + to) / 2, row * slab.height, 0, detail)
-  for (let row = 0; row * slab.height < height; row++) for (let left = from - (row % 2) * slab.width / 2; left < to; left += slab.width) {
+  for (let row = 0; row * slab.height < height; row++) for (let column = 0; ; column++) {
+    const left = origin + (column - (row % 2) / 2) * slab.width
     const [low, high] = [Math.max(left, from), Math.min(left + slab.width, to)]
+    if (left >= to) break
     if (high - low < 0.01) continue
+    const random = dice(row * 997 + (column < SLABS.vary ? column : SLABS.vary + (column - SLABS.vary) % SLABS.repeat))
     put(random.pick([stones[0]!, stones[1]!, stones[2]!]), high - low, slab.height, 0.4, (low + high) / 2, (row + 0.5) * slab.height, -0.2, batch)
-    put(m.joint, JOINT, slab.height, JOINT, low, (row + 0.5) * slab.height, 0, detail)
+    if (left >= from - 0.001) put(m.joint, JOINT, slab.height, JOINT, left, (row + 0.5) * slab.height, 0, detail)
   }
   put(stones[0]!, to - from, 0.3, 0.5, (from + to) / 2, height + 0.4, -0.2, batch)
 }
@@ -363,24 +379,77 @@ const buildRoof = (batch: Batch, m: Materials, middle: number, width: number, to
   }
 }
 
-const placePlants = async (): Promise<Object3D> => {
-  const random = dice(41)
-  const spots = Array.from({ length: STOREYS - 1 }, (_, i) => i + 1).flatMap(storey => Array.from({ length: BAYS * 2 }, (_, i) => i)
-    .filter(() => random.chance(0.2))
-    .map((i): Placement => ({ at: [LEFT + 0.7 + i * BAY / 2, storey * STOREY, BALCONY - 0.34], turn: [0, random.between(0, 360), 0], scale: random.between(0.6, 0.95) })))
+const placePlants = async (from: number, count: number): Promise<Object3D> => {
+  const spots = Array.from({ length: STOREYS - 1 }, (_, i) => i + 1).flatMap(storey => Array.from({ length: count * 2 }, (_, i): Placement[] => {
+    const [bay, side] = [from + Math.floor(i / 2), i % 2]
+    const random = dice(storey * 1000 + likeBay(bay) * 2 + side)
+    if (!random.chance(0.2)) return []
+    return [{ at: [LEFT + 0.7 + (bay + side / 2) * BAY, storey * STOREY, BALCONY - 0.34], turn: [0, random.between(0, 360), 0], scale: random.between(0.6, 0.95) }]
+  }).flat())
   return scatter(await model('pottedPlant'), spots)
 }
 
-/** The far end of the alley fades into this, so that nobody can see where it goes. */
+/** Haze at the edge of sight, ahead of the player and behind. It hides the entrance when they look back. */
 const buildHaze = () => {
-  const curtain = new PlaneGeometry(60, 70, 1, 10)
-  const heights = curtain.getAttribute('position')
-  const colours = Array.from({ length: heights.count }, (_, i) => [HAZE.r, HAZE.g, HAZE.b, 1 - MathUtils.smoothstep(heights.getY(i), -22, 30)]).flat()
-  curtain.setAttribute('color', new Float32BufferAttribute(colours, 4))
-  const haze = new Mesh(curtain, new MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, depthWrite: false }))
-  haze.position.set(RIGHT + 1, 34, 4)
-  haze.rotation.y = -Math.PI / 2
-  return haze
+  const curtain = () => {
+    const sheet = new PlaneGeometry(60, 140, 1, 40)
+    const heights = sheet.getAttribute('position')
+    const colours = Array.from({ length: heights.count }, (_, i) => [HAZE.r, HAZE.g, HAZE.b, 1 - MathUtils.smoothstep(heights.getY(i), -22, 30)]).flat()
+    sheet.setAttribute('color', new Float32BufferAttribute(colours, 4))
+    const haze = new Mesh(sheet, new MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, depthWrite: false }))
+    haze.position.set(RIGHT + 1, 34, 4)
+    // Drawn first, or the see-through scaffolding mesh hides it.
+    haze.renderOrder = -1
+    return haze
+  }
+  const [ahead, behind] = [curtain(), curtain()]
+  ahead.rotation.y = -Math.PI / 2
+  behind.rotation.y = Math.PI / 2
+  behind.layers.set(DRAWN_ONCE)
+  return {
+    curtains: [ahead, behind],
+    follow(x: number) {
+      const deep = MathUtils.smoothstep(x, REPEAT.from, LOOPS_AT - REPEAT.metres)
+      // High enough to hide the tallest wall beyond.
+      for (const curtain of [ahead, behind]) curtain.position.y = 34 + deep * (BLANK.height - 12)
+      ahead.position.x = Math.max(RIGHT + 1, x + SIGHT - 1)
+      behind.position.x = x - SIGHT + 1
+      behind.material.opacity = deep
+      behind.visible = deep > 0
+    },
+  }
+}
+
+const buildStretches = async (m: Materials, paint: ReturnType<typeof paints>, hang: (awnings: Awnings) => Object3D[], floor: number): Promise<Group> => {
+  const [batch, detail, awnings] = [new Batch(), new Batch(), noAwnings()]
+  const [from, to] = [RIGHT, RIGHT + REPEAT.metres]
+  const middle = (from + to) / 2
+  buildFacade(batch, detail, m, paint, awnings, m.stone, stretch, from)
+  buildCornice(batch, m, middle, REPEAT.metres, TOP)
+  buildRoof(batch, m, middle, REPEAT.metres, TOP)
+  layGround(batch, m, from, to, floor)
+  buildBlankWall(batch, detail, m, { from, to, origin: MOUTH + 0.4, z: OPPOSITE, turn: 180, stones: m.sandstone })
+  const { pole, deck, rail } = scaffolding(batch, detail, m)
+  for (let bay = 1; bay <= REPEAT.bays; bay++) pole(from + bay * BAY)
+  for (const { y } of balconies) {
+    deck(from, to, y)
+    rail([from, y, BALCONY], [to, y, BALCONY])
+  }
+  const one = new Group()
+  one.add(batch.build(), detail.build(), ...hang(awnings), await placePlants(BAYS, REPEAT.bays))
+  const all = new Group()
+  for (let i = 0; i < STRETCHES; i++) {
+    const copy = one.clone()
+    copy.position.x = i * REPEAT.metres
+    all.add(copy)
+  }
+  all.traverse(part => { part.layers.set(DRAWN_ONCE); part.castShadow = false })
+  return all
+}
+
+const layGround = (batch: Batch, m: Materials, from: number, to: number, floor: number) => {
+  batch.add(m.paving, block(to - from, 0.2, OPPOSITE + 0.4), { at: [(from + to) / 2, floor - 0.1, OPPOSITE / 2 + 0.2] })
+  batch.add(m.concrete, block(to - from, 0.12, 1.6), { at: [(from + to) / 2, floor - 0.02, 0.8] })
 }
 
 /**
@@ -435,23 +504,6 @@ const buildRoundabout = async (batch: Batch, m: Materials): Promise<Object3D[]> 
     scatter(lamp, LAMPS.map(({ at: [x, z], turn }): Placement => ({ at: [x, KERB, z], turn: [0, turn, 0] }))),
   ]
 }
-
-/** A shell around the camera that fades the whole view to fog. */
-const buildWhiteout = () => {
-  const skin = new MeshBasicMaterial({ color: HAZE, transparent: true, opacity: 0, side: BackSide, fog: false, depthTest: false, depthWrite: false })
-  const shell = new Mesh(new SphereGeometry(0.5, 12, 8), skin)
-  shell.renderOrder = 1000
-  shell.layers.set(DRAWN_ONCE)
-  return {
-    shell,
-    thicken(eye: Vector3, amount: number) {
-      shell.position.copy(eye)
-      skin.opacity = amount
-      shell.visible = skin.opacity > 0
-    },
-  }
-}
-
 
 /** A spot measured from the centre of the roundabout, facing outwards. */
 const ringSpot = (degrees: number, out: number, turn: number, scale = 1): Placement => {
@@ -604,6 +656,7 @@ const CIRCLE = {
   x: ROUNDABOUT.x, z: ROUNDABOUT.z,
   sun: { from: ROUNDABOUT.plaza, to: ROUNDABOUT.front + 2 },
   baked: { from: ROUNDABOUT.front, to: ROUNDABOUT.front + 12 },
+  deep: { from: 10, to: REPEAT.from },
 }
 /** The shop's tubes can be heard humming from this many metres away. */
 const HEARD = 8
@@ -625,6 +678,10 @@ export const street: DreamScene = {
     steps: { shot: { feet: [-26, 0, 17], yaw: -110, pitch: -22, fov: 84 }, picturedAt: 1 },
     top: { shot: { feet: [-4, 8 * STOREY, 1], yaw: 150, pitch: -4, fov: 86 }, picturedAt: 0 },
     deadEnd: { shot: { feet: [18, 5 * STOREY, 0.95], yaw: -84, pitch: -2, fov: 74 }, picturedAt: 0 },
+    loopEnd: { shot: { feet: [LOOPS_AT - 0.05, 0, 4.5], yaw: -88, pitch: 4, fov: 78 }, picturedAt: 0 },
+    loopStart: { shot: { feet: [LOOPS_AT - 0.05 - REPEAT.metres, 0, 4.5], yaw: -88, pitch: 4, fov: 78 }, picturedAt: 0 },
+    backEnd: { shot: { feet: [LOOPS_AT - 0.05, 0, 4.5], yaw: 88, pitch: 4, fov: 78 }, picturedAt: 0 },
+    backStart: { shot: { feet: [LOOPS_AT - 0.05 - REPEAT.metres, 0, 4.5], yaw: 88, pitch: 4, fov: 78 }, picturedAt: 0 },
     fog: { shot: { feet: [27, 0, 4.5], yaw: -88, pitch: 4, fov: 78 }, picturedAt: 0 },
     along: { shot: { feet: [-9, 0, 5.4], yaw: -84, pitch: 8, fov: 72 }, picturedAt: 0 },
     door: { shot: { feet: [0.7, 3 * STOREY, 1.45], yaw: 14, pitch: -3, fov: 72 }, picturedAt: 0 },
@@ -646,8 +703,7 @@ export const street: DreamScene = {
     batch.add(m.dark, block(BAYS * BAY + 8, TOP + 0.9, 0.3), { at: [CENTRE - 2, TOP / 2, -14] })
     batch.add(m.dark, block(BAYS * BAY + 8, 0.3, 14), { at: [CENTRE - 2, TOP + 0.6, -7.2] })
     const floor = KERB + 0.012
-    batch.add(m.paving, block(RIGHT - MOUTH, 0.2, OPPOSITE + 0.4), { at: [(RIGHT + MOUTH) / 2, floor - 0.1, OPPOSITE / 2 + 0.2] })
-    batch.add(m.concrete, block(RIGHT - MOUTH, 0.12, 1.6), { at: [(RIGHT + MOUTH) / 2, floor - 0.02, 0.8] })
+    layGround(batch, m, MOUTH, RIGHT, floor)
     // A stone sill hides where the alley's straight brick meets the round brick outside.
     batch.add(m.concrete, block(0.45, 0.12, OPPOSITE), { at: [MOUTH + 0.1, floor - 0.05, OPPOSITE / 2] })
     buildRoof(batch, m, CENTRE, BAYS * BAY, TOP)
@@ -658,7 +714,7 @@ export const street: DreamScene = {
     buildStairs(detail, m)
 
     const [plants, awning, middle, souvenirs, furniture] = await Promise.all([
-      placePlants(), model('awning'), buildMiddle(m.sandstone[1]!, m.joint), theShop(), buildRoundabout(batch, m),
+      placePlants(0, BAYS), model('awning'), buildMiddle(m.sandstone[1]!, m.joint), theShop(), buildRoundabout(batch, m),
     ])
     const shutDoor = buildShutDoor()
     const shutDoors = SHOP_DOORS.map(([x, y]) => {
@@ -698,6 +754,8 @@ export const street: DreamScene = {
     const corner = neighbour(CORNER)
     const details = [plants, detail.build(), corner.trimmings, ...hang(awnings), ...furniture, middle, souvenirs.room, ...shutDoors]
 
+    const [haze, stretches] = [buildHaze(), await buildStretches(m, paint, hang, floor)]
+    stretches.visible = false
     const sun = new DirectionalLight(new Color(1, 0.6, 0.3), SUNLIGHT)
     sun.position.copy(SUN).multiplyScalar(70).add(new Vector3(4, 14, 3))
     sun.target.position.set(4, 14, 3)
@@ -707,7 +765,7 @@ export const street: DreamScene = {
     sun.shadow.bias = -0.002
     sun.shadow.normalBias = 0.05
     sun.shadow.radius = 3
-    scene.add(batch.build(), corner.walls, ...details, sun, sun.target, buildHaze())
+    scene.add(batch.build(), corner.walls, ...details, sun, sun.target, ...haze.curtains, stretches)
 
     blendLight(scene, CIRCLE)
     await bakeLight(stage, scene, { centre: [(MOUTH + RIGHT) / 2, 22, 4.2], size: [RIGHT - MOUTH, 46, 8.4], probes: [15, 9, 3], bounces: 1, details })
@@ -716,26 +774,23 @@ export const street: DreamScene = {
     await bakeLight(stage, scene, { centre: [ROUNDABOUT.x + CIRCLE.baked.to / 2, 22, ROUNDABOUT.z], size: [CIRCLE.baked.to, 46, 4], probes: [8, 6, 1], bounces: 2, details, standIns: buildOtherSides(m.sunnySandstone[1]!) })
     scene.background = sunset
     sun.intensity = SUNLIGHT
-    scene.fog = new Fog(HAZE, 15, 58)
+    scene.fog = new Fog(HAZE, 15, SIGHT)
     scene.environment = sunset
     scene.environmentRotation.copy(scene.backgroundRotation)
     scene.environmentIntensity = 0.06
 
-    const whiteout = buildWhiteout()
-    scene.add(whiteout.shell)
     return {
       scene,
       solids: planSolids(),
       gates: furnishings.map(({ gate }) => gate),
       look: { film: 'video', exposure: 1.9, bloom: 0.25, grain: 0.07, vignette: 0.4, saturation: 0.08, contrast: 0.12, fringe: 0.0006 },
-      repeats: { x: ROUNDABOUT.x, z: ROUNDABOUT.z, count: ROUNDABOUT.alleys },
+      repeats: { x: ROUNDABOUT.x, z: ROUNDABOUT.z, count: ROUNDABOUT.alleys, within: MOUTH + SIGHT - ROUNDABOUT.x },
       doorway: { room: souvenirs.room, at: () => new Vector3(...SHOP_DOORS[here]!), opening: DOOR },
       begin() {
         scene.add(souvenirs.room)
         souvenirs.reset()
         openShopAt(0)
         let stepped = 0
-        let loopedAt: number | undefined
         let noise: { city: ReturnType<typeof cityNoise>; tubes: ReturnType<typeof hum> } | undefined
         return {
           startSound() {
@@ -752,13 +807,9 @@ export const street: DreamScene = {
               turnMiddle(-away)
               for (const turned of [scene.backgroundRotation, scene.environmentRotation]) turned.y -= away * TURN * Math.PI / 180
             }
-            if (player.feet.x > FOG_LOOP.leaves) {
-              player.shift(new Vector3(FOG_LOOP.returns - FOG_LOOP.leaves, 0, 0))
-              loopedAt = FOG_LOOP.returns
-            }
-            const fog = fogOver(player.eye.position.x, loopedAt)
-            if (fog === 0) loopedAt = undefined
-            whiteout.thicken(player.eye.position, fog)
+            if (player.feet.x > LOOPS_AT) player.shift(new Vector3(-REPEAT.metres, 0, 0))
+            haze.follow(player.feet.x)
+            stretches.visible = player.feet.x + SIGHT > RIGHT
             const { feet, steps } = player
             if (steps !== stepped) {
               stepped = steps

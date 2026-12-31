@@ -137,12 +137,7 @@ const person = async () => {
     settle()
     const [hit] = new Raycaster(new Vector3(0.048, 0.985, 1), new Vector3(0, 0, -1)).intersectObject(body, true)
     if (!hit?.face) throw new Error('The nametag missed her')
-    const tag = new Group()
-    const { width, height } = NAMETAG
-    const edge = new Mesh(new BoxGeometry(width + 0.004, height + 0.004, 0.003), new MeshBasicMaterial({ color: '#77736c' }))
-    const card = new Mesh(new BoxGeometry(width, height, 0.003), new MeshBasicMaterial({ color: '#ffffff' }))
-    card.position.z = 0.001
-    tag.add(edge, card)
+    const tag = new Mesh(new BoxGeometry(NAMETAG.width, NAMETAG.height, 0.003), new MeshBasicMaterial({ color: '#000000' }))
     tag.position.copy(hit.point).add(new Vector3(0, 0, 0.003))
     tag.lookAt(tag.position.clone().add(new Vector3(0.12, 0.1, 1)))
     woman.add(tag)
