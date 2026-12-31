@@ -9,21 +9,30 @@ I was in the normal world, looking up at a brick building at least eight storeys
 ## The shots
 
 1. The boardwalk. Approved.
-2. Looking up at the shopping district.
+2. Looking up at the shopping district. The alley and its fog looked good.
 3. Just inside the shop.
 
 ### The street
 
-It was an enclosed alley with an old Manhattan feel, seen from below at a slant. The light was overcast twilight, lit by the setting sun. The brick was greyish, more like stone. There was little or no neon.
+It was an alley, seen from below at a slant, in overcast twilight lit by the setting sun. The shop building looked like old Paris, in big granite slabs. Its shops had painted wooden fronts with windows starting at thigh height. The mesh scaffolding was bronze. The wall across the alley was flat and featureless, in big sandstone flags, like a government building. There were no signs, no graffiti and nothing strung across. The building stretched off into fog. Behind the player was a street.
+
+In the game:
+
+- Stairs are at alternating ends, so the player walks past every shop on a level before going up.
+- A car hits anyone who steps into the street, and they start again.
+- Cars pass now and then, each with its own sound. Footsteps are quiet.
 
 ### The shop
 
-- It has no windows. Once the player is inside and can't see out, everything outside becomes a featureless grey.
+- It is fullbright, with no light or shadow. The player can see that through the glass door before going in.
+- It has no windows. Once the player is inside, everything outside is a featureless grey.
 - The fluorescent tubes hum. A bell rings when the door opens.
-- The caramel snack was a small pan with a couple of chips and a few shrimp, peeled and headless with the tails on. A goopy, bubbling coat of caramel stuck to them. It was not full.
-- A woman stands behind the counter. When the player approaches the pan, she comes up from behind them and tilts it towards them so they can see better.
+- The counter is on the left as you come in. The shelves run across the shop, and some have hooks for bags. The floor is white tile.
+- The chocolate Eiffel Tower came as loose pieces in clear bags, with nothing to say what it was.
+- The caramel snack was in a small pan on top of a shelf at the very back, too high to see into. It was mostly chips, with a couple of peeled shrimp, tails on. A goopy, bubbling coat of caramel stuck to them. This is the centrepiece, so its sound and movement matter most.
+- The woman behind the counter is four feet tall. The moment the player looks closely at the pan she is right behind them. She stands on a crate and rolls the pan towards them by its handle.
 
-The boardwalk is lit flat, like Minecraft. The other two are lit realistically.
+The boardwalk is lit flat, like Minecraft. The street is lit realistically. The shop is fullbright.
 
 ## The boardwalk in the full game
 

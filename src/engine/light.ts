@@ -1,4 +1,4 @@
-import { CubeCamera, HalfFloatType, PMREMGenerator, WebGLCubeRenderTarget, type Object3D, type Scene } from 'three'
+import { CubeCamera, DirectionalLight, HalfFloatType, PMREMGenerator, WebGLCubeRenderTarget, type LightShadow, type Object3D, type Scene } from 'three'
 import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js'
 import type { Metres } from './dream.ts'
 import type { Stage } from './stage.ts'
@@ -11,16 +11,29 @@ type Room = {
   standIns?: Object3D
 }
 
-/** Lets everything that glows in the scene light everything else, once, at load time. */
-export const bakeLight = (stage: Stage, scene: Scene, { details, standIns, ...room }: Room) => {
+const PROBES_AT_ONCE = 12
+const rest = () => new Promise(resolve => setTimeout(resolve))
+
+/** Lets everything that glows in the scene light everything else. It works in small bites, so another scene can play meanwhile. */
+export const bakeLight = async ({ renderer }: Stage, scene: Scene, { details, standIns, ...room }: Room) => {
   const grid = new LightProbeGridWebGL(...room.size, ...room.probes)
   grid.position.set(...room.centre)
   scene.add(grid)
-  for (const detail of details) detail.visible = false
-  if (standIns) scene.add(standIns)
-  grid.bake(stage.renderer, scene, { bounces: room.bounces, cubemapSize: 8, near: 0.03, far: 60 })
-  for (const detail of details) detail.visible = true
-  if (standIns) scene.remove(standIns)
+  // Nothing moves during the bake, so each light only needs to draw its shadows once.
+  const shadows: LightShadow[] = []
+  scene.traverse(part => { if (part instanceof DirectionalLight && part.castShadow) shadows.push(part.shadow) })
+  for (const shadow of shadows) { shadow.autoUpdate = false; shadow.needsUpdate = true }
+  const total = room.probes[0] * room.probes[1] * room.probes[2]
+  for (let pass = 0; pass <= room.bounces; pass++) for (let start = 0; start < total; start += PROBES_AT_ONCE) {
+    const shown = details.filter(d => d.visible)
+    for (const detail of shown) detail.visible = false
+    if (standIns) scene.add(standIns)
+    grid.bake(renderer, scene, { pass, start, count: Math.min(PROBES_AT_ONCE, total - start), cubemapSize: 8, near: 0.03, far: 60 })
+    for (const detail of shown) detail.visible = true
+    if (standIns) scene.remove(standIns)
+    await rest()
+  }
+  for (const shadow of shadows) shadow.autoUpdate = true
 }
 
 /** Lets shiny things reflect the scene, as seen from one spot. */

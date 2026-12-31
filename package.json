@@ -6,7 +6,7 @@
     "search": "node tools/search.ts",
     "assets": "node tools/assets.ts",
     "shoot": "node tools/shoot.ts",
-    "check": "tsc",
+    "check": "tsc && node --test tests/*.test.ts",
     "dev": "vite",
     "build": "tsc && vite build"
   },

@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, BufferGeometry, CatmullRomCurve3, Euler, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshStandardMaterial,
+  Box3, BoxGeometry, BufferGeometry, CatmullRomCurve3, Euler, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   Object3D, Quaternion, TubeGeometry, Vector3, type Material,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -145,4 +145,22 @@ export const within = (outer: Placement, inner: Placement): Placement => {
   const [ox, oy, oz] = outer.turn ?? [0, 0, 0]
   const [ix, iy, iz] = inner.turn ?? [0, 0, 0]
   return { at: [at.x, at.y, at.z], turn: [ox + ix, oy + iy, oz + iz], scale: (outer.scale ?? 1) * (inner.scale ?? 1) }
+}
+
+/** Shows everything in its own flat colour, with no light or shadow. */
+export const fullbright = (model: Object3D): Object3D => {
+  const flattened = new Map<Material, Material>()
+  const flatten = (material: Material): Material => {
+    if (!(material instanceof MeshStandardMaterial)) return material
+    const known = flattened.get(material)
+    if (known) return known
+    const { map, color, transparent, opacity, alphaTest, side, vertexColors, depthWrite } = material
+    const flat = new MeshBasicMaterial({ map, color, transparent, opacity, alphaTest, side, vertexColors, depthWrite })
+    flattened.set(material, flat)
+    return flat
+  }
+  model.traverse(part => {
+    if (part instanceof Mesh) part.material = Array.isArray(part.material) ? part.material.map(flatten) : flatten(part.material)
+  })
+  return model
 }

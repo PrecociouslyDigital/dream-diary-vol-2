@@ -138,6 +138,7 @@ export const boardwalk: DreamScene = {
   name: 'boardwalk',
   shot: { feet: [MIDDLE + 0.4, DECK, 8], yaw: -3, pitch: -3, fov: 72 },
   picturedAt: 19.88,
+  ending: 'cut',
   async load() {
     const scene = new Scene()
     scene.fog = new Fog(FOG, 80, 188)

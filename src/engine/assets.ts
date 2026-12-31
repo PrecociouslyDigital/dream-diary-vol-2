@@ -1,9 +1,10 @@
 import {
   EquirectangularReflectionMapping, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader,
-  type DataTexture, type Group, type MeshStandardMaterialParameters, type Texture,
+  type AnimationClip, type DataTexture, type Group, type MeshStandardMaterialParameters, type Object3D, type Texture,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { manifest, type MaterialId, type ModelId, type SkyId } from '../../assets.manifest.ts'
 import type { MaterialMap } from '../../tools/sources.ts'
 import maps from './material-maps.json'
@@ -25,9 +26,15 @@ const once = <K extends string, V>(load: (key: K) => Promise<V>) => {
   }
 }
 
-const loadModel = once(async (id: ModelId): Promise<Group> => (await gltf.loadAsync(`assets/models/${id}.glb`)).scene)
+const loadModel = once((id: ModelId) => gltf.loadAsync(`assets/models/${id}.glb`))
 /** A clone, which still shares geometry and materials with every other clone. */
-export const model = async (id: ModelId): Promise<Group> => (await loadModel(id)).clone()
+export const model = async (id: ModelId): Promise<Group> => (await loadModel(id)).scene.clone()
+
+/** A model with a skeleton, and the animations that came with it. */
+export const actor = async (id: ModelId): Promise<{ body: Object3D; clips: AnimationClip[] }> => {
+  const { scene, animations } = await loadModel(id)
+  return { body: cloneSkinned(scene), clips: animations }
+}
 
 const loadMap = async (id: MaterialId, map: MaterialMap): Promise<Texture> => {
   const texture = await textures.loadAsync(`assets/materials/${id}.${map}.webp`)

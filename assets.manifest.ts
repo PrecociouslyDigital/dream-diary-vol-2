@@ -8,8 +8,8 @@ type Model = {
   turn?: readonly [number, number, number]
   triangles?: number
   textureSize?: 256 | 512 | 1024
-  /** Drops the textures and everything but the largest piece, for models that get a new material. */
-  shapeOnly?: true
+  /** Keeps the animations, and the one skeleton with this index. */
+  animated?: { skin: number }
 }
 /** `metres` is the width of one tile of the texture. */
 type Material = { source: MaterialSource; metres: number; textureSize?: 256 | 512 | 1024 }
@@ -25,21 +25,18 @@ const define = <M extends string, T extends string, S extends string>(manifest: 
 
 export const manifest = define({
   models: {
-    aircon: { source: polyhaven('exterior_aircon_unit'), triangles: 3000, textureSize: 512 },
-    utilityBox: { source: polyhaven('utility_box_01'), triangles: 3000, textureSize: 512 },
-    chair: { source: polyhaven('plastic_monobloc_chair_01'), triangles: 2500, textureSize: 256 },
     crate: { source: polyhaven('plastic_crate_01'), triangles: 3000, textureSize: 512 },
-    trashbag: { source: polyhaven('trashbag'), triangles: 3000, textureSize: 512 },
-    shutterDoor: { source: polyhaven('rollershutter_door'), triangles: 3000, textureSize: 512 },
     pottedPlant: { source: polyhaven('potted_plant_02'), triangles: 5000, textureSize: 512 },
 
+    taxi: { source: objaverse('9e8f92a215784f3d8aaaaeab1bef54c4'), height: 1.6, turn: [0, 90, 0], triangles: 14000, textureSize: 1024 },
     awning: { source: objaverse('a3cd8618bb91405fb8e475689690f537'), height: 0.8 },
-    signSet: { source: objaverse('188e5d8dd2cb4f098871b5dd5f6fa990'), height: 2 },
 
     storeShelves: { source: objaverse('8406794ee19b4af49e0ccc02d1132915'), height: 1.6, triangles: 20000 },
     register: { source: polyhaven('CashRegister_01'), triangles: 6000, textureSize: 512 },
     wetFloor: { source: polyhaven('WetFloorSign_01'), triangles: 1500, textureSize: 512 },
     camera: { source: polyhaven('security_camera_01'), triangles: 3000, textureSize: 256 },
+    woman: { source: objaverse('bbaa566445074509a32ef5059a9d0bc2'), height: 1.22, animated: { skin: 0 } },
+    burner: { source: objaverse('fc7b9b2644754ef0ae427ea9ee55210f'), height: 0.09 },
     pan: { source: polyhaven('brass_pan_01'), textureSize: 512 },
     postcards: { source: polyhaven('postcard_set_01'), textureSize: 1024 },
     cartons: { source: polyhaven('cardboard_box_01'), triangles: 2000, textureSize: 512 },
@@ -49,7 +46,6 @@ export const manifest = define({
     peasCarrot: { source: objaverse('635bdaa39ce44523823ccaf7a239d522'), height: 0.24, triangles: 1500 },
     snackTrio: { source: objaverse('fb44add4533149ab9dc559ec34d1b96c'), height: 0.24, triangles: 4000 },
     chipBag: { source: objaverse('7116fcdfbc3b4ad0bd578d6728915f84'), height: 0.26, triangles: 1500 },
-    shrimp: { source: objaverse('371bf54b6d2c40229ec45bca7feb3db6'), height: 0.03, triangles: 900, shapeOnly: true },
 
     catGold: { source: objaverse('9c1cd4d051bc419b8ce121f9cd2730ff'), height: 0.2, triangles: 4000 },
     catWhite: { source: objaverse('118f19a1e9a1479285a3141c0d1f9b3f'), height: 0.2, triangles: 4000 },
@@ -72,16 +68,14 @@ export const manifest = define({
     plushDino: { source: objaverse('ba528ba533d749a6b710b01b48fddac2'), height: 0.3, triangles: 4000 },
   },
   materials: {
-    stone: { source: polyhaven('floor_bricks_02'), metres: 2.2 },
-    stoneDark: { source: polyhaven('brick_wall_13'), metres: 2.4 },
+    granite: { source: ambientcg('Granite002B'), metres: 0.9 },
+    sandstone: { source: polyhaven('beige_wall_002'), metres: 2.4 },
     concrete: { source: polyhaven('concrete_wall_008'), metres: 3, textureSize: 512 },
     asphalt: { source: polyhaven('asphalt_02'), metres: 3 },
     mesh: { source: ambientcg('MetalWalkway006'), metres: 1.1 },
     meshFine: { source: ambientcg('MetalWalkway003'), metres: 1.6, textureSize: 512 },
-    metal: { source: polyhaven('rusty_painted_metal'), metres: 1.5, textureSize: 512 },
-    corrugated: { source: ambientcg('CorrugatedSteel005'), metres: 1.2, textureSize: 512 },
     ceilingTile: { source: ambientcg('OfficeCeiling001'), metres: 2.4 },
-    lino: { source: polyhaven('floor_tiles_06'), metres: 2.4 },
+    floorTile: { source: ambientcg('Tiles107'), metres: 1.2 },
     plaster: { source: polyhaven('painted_plaster_wall'), metres: 2.5, textureSize: 512 },
   },
   skies: {

@@ -1,10 +1,10 @@
 {
-  "stone": [
+  "granite": [
     "color",
     "normal",
     "roughness"
   ],
-  "stoneDark": [
+  "sandstone": [
     "color",
     "normal",
     "roughness"
@@ -33,24 +33,13 @@
     "opacity",
     "roughness"
   ],
-  "metal": [
-    "color",
-    "normal",
-    "roughness"
-  ],
-  "corrugated": [
-    "color",
-    "metalness",
-    "normal",
-    "roughness"
-  ],
   "ceilingTile": [
     "color",
     "metalness",
     "normal",
     "roughness"
   ],
-  "lino": [
+  "floorTile": [
     "color",
     "normal",
     "roughness"

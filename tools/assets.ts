@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { getBounds, NodeIO, type Document, type JSONDocument, type Mesh } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { compactPrimitive, dedup, dequantize, flatten, join, metalRough, prune, simplify, textureCompress, transformMesh, unpartition, weld, weldPrimitive } from '@gltf-transform/functions'
+import { dedup, dequantize, flatten, join, metalRough, prune, simplify, textureCompress, transformMesh, unpartition, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer'
 import sharp from 'sharp'
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
@@ -45,28 +45,6 @@ const unshare = (doc: Document) => {
   }
 }
 
-/** Keeps only the largest connected piece, with no textures. */
-const keepShape = (doc: Document) => {
-  for (const material of doc.getRoot().listMaterials()) material.dispose()
-  const [biggest, ...others] = doc.getRoot().listMeshes().flatMap(m => m.listPrimitives())
-    .sort((a, b) => (b.getIndices()?.getCount() ?? 0) - (a.getIndices()?.getCount() ?? 0))
-  for (const other of others) other.dispose()
-  for (const primitive of biggest ? [biggest] : []) {
-    for (const semantic of primitive.listSemantics()) if (semantic !== 'POSITION') primitive.setAttribute(semantic, null)
-    weldPrimitive(primitive)
-    const indices = primitive.getIndices()!
-    const parent = Uint32Array.from({ length: primitive.getAttribute('POSITION')!.getCount() }, (_, i) => i)
-    const root = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!; return i }
-    const corners = [...indices.getArray()!]
-    for (let i = 0; i < corners.length; i += 3) for (const j of [1, 2]) parent[root(corners[i]!)] = root(corners[i + j]!)
-    const sizes = new Map<number, number>()
-    for (const c of corners) sizes.set(root(c), (sizes.get(root(c)) ?? 0) + 1)
-    const [largest] = [...sizes].sort((a, b) => b[1] - a[1])[0]!
-    indices.setArray(Uint32Array.from(corners.filter(c => root(c) === largest)))
-    compactPrimitive(primitive)
-  }
-}
-
 const applyToEveryMesh = (doc: Document, matrix: Matrix4) => {
   for (const node of doc.getRoot().listNodes()) {
     const mesh = node.getMesh()
@@ -86,6 +64,19 @@ const standUp = (doc: Document, turn: readonly [number, number, number], height:
   applyToEveryMesh(doc, new Matrix4().compose(base.multiplyScalar(-scale), new Quaternion(), new Vector3(scale, scale, scale)))
 }
 
+/** Resizes a model through a parent node, which leaves its skeleton alone. The skeleton is what gives its real size. */
+const scaleWhole = (doc: Document, height: number | undefined) => {
+  const scene = doc.getRoot().listScenes()[0]!
+  const joints = doc.getRoot().listSkins().flatMap(s => s.listJoints()).filter(j => /(HeadTop_End|Foot)_\d+$/.test(j.getName())).map(j => j.getWorldTranslation())
+  const heights = joints.map(j => j[1])
+  const [low, high] = [Math.min(...heights), Math.max(...heights)]
+  const scale = height === undefined ? 1 : height / (high - low)
+  const [x, , z] = joints[0]!
+  const parent = doc.createNode('whole').setScale([scale, scale, scale]).setTranslation([-x * scale, -low * scale, -z * scale])
+  for (const child of scene.listChildren()) parent.addChild(child)
+  scene.addChild(parent)
+}
+
 const cached = async (kind: string, name: string, entry: unknown, build: () => Promise<Credit>): Promise<Credit> => {
   const stamp = `.cache/built/${kind}-${name}-${createHash('sha1').update(BUILD + JSON.stringify(entry)).digest('hex')}.json`
   if (existsSync(stamp) && (await readdir(`${OUT}/${kind}`)).some(f => f.startsWith(`${name}.`))) {
@@ -100,6 +91,10 @@ const cached = async (kind: string, name: string, entry: unknown, build: () => P
 for (const dir of [`${OUT}/models`, `${OUT}/materials`, `${OUT}/skies`, '.cache/built']) await mkdir(dir, { recursive: true })
 await MeshoptSimplifier.ready
 
+for (const kind of ['models', 'materials', 'skies'] as const) for (const file of await readdir(`${OUT}/${kind}`)) {
+  if (!(file.split('.')[0]! in manifest[kind])) await rm(`${OUT}/${kind}/${file}`)
+}
+
 const credits: Credit[] = []
 const failures: string[] = []
 const attempt = async (name: string, credit: Promise<Credit>) => {
@@ -111,16 +106,23 @@ for (const [name, model] of Object.entries(manifest.models)) {
     const { files, credit } = await fetchModel(model.source)
     const doc = await read(files)
     doc.setLogger({ debug() {}, info() {}, warn() {}, error: console.error })
-    for (const a of doc.getRoot().listAnimations()) a.dispose()
-    for (const s of doc.getRoot().listSkins()) s.dispose()
-    await doc.transform(metalRough(), dequantize(), flatten(), dedup())
-    unshare(doc)
-    if (model.shapeOnly) keepShape(doc)
-    standUp(doc, model.turn ?? [0, 0, 0], model.height)
-    await doc.transform(join(), weld())
+    if (model.animated) {
+      const { skin } = model.animated
+      doc.getRoot().listSkins().forEach((s, i) => {
+        if (i !== skin) for (const node of doc.getRoot().listNodes()) if (node.getSkin() === s) node.dispose()
+      })
+      await doc.transform(metalRough(), dequantize(), prune())
+      scaleWhole(doc, model.height)
+    } else {
+      for (const part of [...doc.getRoot().listAnimations(), ...doc.getRoot().listSkins()]) part.dispose()
+      await doc.transform(metalRough(), dequantize(), flatten(), dedup())
+      unshare(doc)
+      standUp(doc, model.turn ?? [0, 0, 0], model.height)
+      await doc.transform(join(), weld())
+    }
     const before = countTriangles(doc)
     const ratio = (model.triangles ?? Infinity) / before
-    if (ratio < 1) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error: model.shapeOnly ? 1 : 0.05 }))
+    if (ratio < 1) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.05 }))
     const size = model.textureSize ?? 512
     await doc.transform(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [size, size], quality: 82 }), prune(), unpartition())
     const glb = await io.writeBinary(doc)

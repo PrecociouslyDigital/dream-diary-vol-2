@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict'
+import { before, test } from 'node:test'
+import { BALCONY, BUILDING, flights, isInShop, middle, planSolids, SHOP_DOOR } from '../src/dreams/boardwalk/alley.ts'
+import { STOREY } from '../src/dreams/boardwalk/facade.ts'
+import { Body, startPhysics } from '../src/engine/physics.ts'
+import { walk, type Stop } from './walk.ts'
+
+const START = [-11.6, 0, 6.3] as const
+const ALONG = BALCONY / 2
+
+const climbTo = (storey: number): Stop[] => flights.slice(0, storey).flatMap(({ foot, head, z, bottom }): Stop[] => [
+  [middle(foot), bottom === 0 ? 5 : ALONG], [middle(foot), z], [middle(head), z], [middle(head), ALONG],
+])
+const report = (body: Body) => `stopped at ${body.feet.toArray().map(n => n.toFixed(2))}`
+
+before(startPhysics)
+
+test('the stairs reach every storey', () => {
+  for (let storey = 1; storey < BUILDING.storeys; storey++) {
+    const body = new Body(planSolids(), START)
+    walk(body, climbTo(storey))
+    assert.ok(Math.abs(body.feet.y - storey * STOREY) < 0.1, `storey ${storey}: ${report(body)}`)
+    body.dispose()
+  }
+})
+
+test('every flight starts at the far end of the balcony from the last one', () => {
+  for (const [i, flight] of flights.slice(1).entries()) {
+    assert.ok(Math.abs(middle(flight.foot) - middle(flights[i]!.head)) > 4 * 4, `only a short walk to flight ${i + 1}`)
+  }
+})
+
+test('you can walk from the opening shot to the shop', () => {
+  const body = new Body(planSolids(), START)
+  walk(body, [...climbTo(Math.round(SHOP_DOOR[1] / STOREY)), [SHOP_DOOR[0], ALONG], [SHOP_DOOR[0], -0.7]])
+  assert.ok(isInShop(body.feet), report(body))
+  body.dispose()
+})

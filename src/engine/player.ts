@@ -40,6 +40,11 @@ export class Player {
   }
 
   get feet(): Vector3 { return this.#body.feet }
+  get pose(): Shot {
+    const { x, y, z } = this.feet
+    return { feet: [x, y, z], yaw: MathUtils.radToDeg(this.#yaw), pitch: MathUtils.radToDeg(this.#pitch), fov: this.#camera.fov }
+  }
+  get looking(): Vector3 { return this.#camera.getWorldDirection(new Vector3()) }
   get metresWalked(): number { return this.#walked }
 
   #axis(minus: readonly string[], plus: readonly string[]) {

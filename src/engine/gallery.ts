@@ -1,6 +1,6 @@
 import { AmbientLight, Box3, Color, DirectionalLight, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { manifest, type ModelId } from '../../assets.manifest.ts'
-import { model } from './assets.ts'
+import { actor } from './assets.ts'
 import type { Stage } from './stage.ts'
 
 const COLUMNS = 9
@@ -15,7 +15,7 @@ export const gallery = async ({ renderer }: Stage) => {
   for (const [i, id] of ids.entries()) {
     const scene = new Scene()
     scene.background = new Color('#667')
-    const subject = await model(id)
+    const subject = (await actor(id)).body
     const sun = new DirectionalLight('white', 3)
     sun.position.set(1, 2, 3)
     scene.add(subject, sun, new AmbientLight('white', 1.5))

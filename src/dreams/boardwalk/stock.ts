@@ -1,39 +1,83 @@
+import { match } from 'ts-pattern'
 import type { ModelId } from '../../../assets.manifest.ts'
+import type { Metres } from '../../engine/dream.ts'
 import { dice, within, type Placement } from '../../engine/kit.ts'
 
-/** Measurements of one shelving unit from the `storeShelves` model, which has shelves on both sides. */
-export const UNIT = { length: 1.05, shelves: [0.21, 0.48, 0.76, 1.04, 1.32], face: 0.41, reach: 0.34 }
+/** A shelving unit is open on both sides. Its length runs along z, and its two sides face +x and -x. */
+export const UNIT = { length: 1.2, depth: 0.5, height: 1.75 }
+export const SHELVES = [0.23, 0.525, 0.83, 1.135, 1.44]
+export const HOOKS = { rows: [1.62, 1.25, 0.88], length: 0.42, deck: 0.2 }
 
-export type Goods = { id: ModelId; width: number; depth: number; height: number }
-export type Theme = readonly [ModelId, ...ModelId[]]
+export type Item = ModelId | 'chocolate kit'
+export type Goods = { item: Item; width: number; depth: number; height: number }
+type Theme = readonly [Item, ...Item[]]
 
-/** One side of a unit: +1 faces along the unit's x axis, and -1 faces the other way. */
-export type Face = { unit: Placement; side: 1 | -1; theme: Theme }
+export type Display =
+  | { kind: 'shelves'; theme: Theme }
+  /** Bags on metal hooks, one item for each row from the top, above a deck for bigger things. */
+  | { kind: 'hooks'; rows: readonly [Item, Item, Item]; deck: Theme }
 
-/** Fills the shelves the way a bored clerk would: in rows, a little crooked, with some gaps. */
-export const stock = (faces: readonly Face[], sizes: ReadonlyMap<ModelId, Goods>, seed: number): Map<ModelId, Placement[]> => {
+export type Face = { unit: Placement; side: 1 | -1; display: Display }
+
+export type Hook = Placement
+export type Stock = { goods: ReadonlyMap<Item, Placement[]>; hooks: Hook[] }
+
+/** Fills the shop the way a bored clerk would: in rows, a little crooked, with some gaps. */
+export const stock = (faces: readonly Face[], sizes: ReadonlyMap<Item, Goods>, seed: number): Stock => {
   const random = dice(seed)
-  const placed = new Map<ModelId, Placement[]>()
-  for (const { unit, side, theme } of faces) UNIT.shelves.forEach((height, level) => {
-    const next = UNIT.shelves[level + 1]
-    const room = next === undefined ? 0.45 : next - height - 0.015
-    const fitting = theme.flatMap(id => sizes.get(id) ?? []).filter(g => g.height <= room && g.depth <= UNIT.reach)
+  const goods = new Map<Item, Placement[]>()
+  const hooks: Hook[] = []
+  const sizeOf = (item: Item): Goods => {
+    const size = sizes.get(item)
+    if (!size) throw new Error(`Nobody measured the ${item}`)
+    return size
+  }
+
+  const fillShelf = (put: (at: Metres, spin: number) => Placement, theme: Theme, height: number, room: number) => {
+    const reach = UNIT.depth - 0.06
+    const fitting = theme.map(sizeOf).filter(g => g.height <= room && g.depth <= reach)
     const [first, ...rest] = fitting
     if (!first) return
-    let goods = random.pick([first, ...rest])
-    for (let along = -UNIT.length / 2 + 0.02; along + goods.width < UNIT.length / 2;) {
-      const rows = Math.min(3, Math.floor(UNIT.reach / goods.depth))
-      for (let row = 0; row < rows; row++) {
-        if (random.chance(row === 0 ? 0.13 : 0.04)) continue
-        const spot = within(unit, {
-          at: [side * (UNIT.face - goods.depth * (row + 0.5) - 0.012), height + 0.004, along + goods.width / 2],
-          turn: [0, side * 90 + random.between(-9, 9), 0],
-        })
-        placed.set(goods.id, [...placed.get(goods.id) ?? [], spot])
+    let choice = random.pick([first, ...rest])
+    for (let along = -UNIT.length / 2 + 0.03; along + choice.width < UNIT.length / 2;) {
+      const deep = Math.min(4, Math.floor(reach / choice.depth))
+      for (let row = 0; row < deep; row++) {
+        if (random.chance(row === 0 ? 0.12 : 0.04)) continue
+        const spot = put([UNIT.depth - 0.03 - choice.depth * (row + 0.5), height, along + choice.width / 2], random.between(-9, 9))
+        goods.set(choice.item, [...goods.get(choice.item) ?? [], spot])
       }
-      along += goods.width * 1.07
-      if (random.chance(0.16)) goods = random.pick([first, ...rest])
+      along += choice.width * 1.07
+      if (random.chance(0.16)) choice = random.pick([first, ...rest])
     }
-  })
-  return placed
+  }
+
+  const fillHooks = (put: (at: Metres, spin: number) => Placement, item: Item, height: number) => {
+    const { width, height: tall } = sizeOf(item)
+    const count = Math.floor((UNIT.length - 0.04) / (width * 1.08))
+    const spacing = UNIT.length / count
+    for (let i = 0; i < count; i++) {
+      const along = -UNIT.length / 2 + spacing * (i + 0.5)
+      hooks.push(put([0, height, along], 0))
+      const hanging = random.chance(0.1) ? 0 : Math.floor(random.between(2, 7))
+      for (let n = 0; n < hanging; n++) {
+        const out = HOOKS.length - 0.03 - n * 0.062
+        goods.set(item, [...goods.get(item) ?? [], put([out, height - tall - 0.004, along], random.between(-5, 5))])
+      }
+    }
+  }
+
+  for (const { unit, side, display } of faces) {
+    const put = ([out, up, along]: Metres, spin: number) => within(unit, { at: [side * out, up, along], turn: [0, side * 90 + spin, 0] })
+    match(display)
+      .with({ kind: 'shelves' }, ({ theme }) => SHELVES.forEach((height, i) => {
+        const above = SHELVES[i + 1]
+        fillShelf(put, theme, height + 0.004, above === undefined ? 0.4 : above - height - 0.02)
+      }))
+      .with({ kind: 'hooks' }, ({ rows, deck }) => {
+        rows.forEach((item, i) => fillHooks(put, item, HOOKS.rows[i]!))
+        fillShelf(put, deck, HOOKS.deck, 0.32)
+      })
+      .exhaustive()
+  }
+  return { goods, hooks }
 }

@@ -1,58 +1,62 @@
 import {
-  Box3, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, Scene, Vector3, type Material, type Object3D,
+  BoxGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, Group, MathUtils, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, TorusGeometry, Vector3, type Material, type Object3D,
 } from 'three'
 import { match } from 'ts-pattern'
 import { material, model, sky } from '../../engine/assets.ts'
 import type { DreamScene, Metres } from '../../engine/dream.ts'
-import { Batch, block, cable, dice, glow, matrix, scatter, variant, type Placement } from '../../engine/kit.ts'
-import { place } from '../../engine/layout.ts'
+import { Batch, block, dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
 import { bakeLight } from '../../engine/light.ts'
-import type { Solid } from '../../engine/physics.ts'
-import { BAY, planFacade, STOREY, type Facade, type Front, type Tint } from './facade.ts'
+import { carNoise, cityMurmur, footstep, honk } from '../../engine/sound.ts'
+import { balconies, BALCONY, BUILDING, facade, flights, isInShop, LANE, OPPOSITE, OUTER, planSolids, RIGHT, SHOP_DOOR, STREET, TOP } from './alley.ts'
+import { theShop } from './shop.ts'
+import { DOOR } from './shop-plan.ts'
+import { BAY, planFacade, STOREY, type Facade, type Front, type Paint, type Tint } from './facade.ts'
 
-const BAYS = 7
-const STOREYS = 9
-const LEFT = -BAYS * BAY / 2
-const TOP = STOREYS * STOREY
+const { left: LEFT, bays: BAYS, storeys: STOREYS } = BUILDING
+const CENTRE = (LEFT + RIGHT) / 2
 const WALL = 0.35
-const BALCONY = 1.7
-const OPPOSITE = 8.2
-const ENDS = { left: -18, right: 17 }
-const FIRST_DREAM_SHOP = 3
 
-/** The buildings that close the alley in: across it, and at either end. */
+/** The other Paris fronts: the corner by the street, and the houses over the road. */
 const NEIGHBOURS = [
-  { seed: 9, bays: 10, storeys: 6, at: [-0.5, 0, OPPOSITE], turn: [0, 180, 0] },
-  { seed: 4, bays: 3, storeys: 8, at: [ENDS.right, 0, OPPOSITE / 2], turn: [0, -90, 0] },
-  { seed: 7, bays: 3, storeys: 4, at: [ENDS.left, 0, OPPOSITE / 2], turn: [0, 90, 0] },
+  { seed: 4, bays: 9, storeys: 6, at: [STREET.kerb, 0, -18], turn: [0, -90, 0] },
+  { seed: 3, bays: 18, storeys: 5, at: [STREET.far, 0, 4], turn: [0, 90, 0] },
 ] as const satisfies readonly { seed: number; bays: number; storeys: number; at: Metres; turn: Metres }[]
 
-const SUN = new Vector3(-0.78, 0.36, 0.5).normalize()
+/** Whatever faces the shops across the alley has no windows, doors or ornament. */
+const BLANK = { height: 23, slab: { width: 2.4, height: 1.15 } }
+
+const SUN = new Vector3(-0.86, 0.36, 0.36).normalize()
 /** The sun's compass angle in the sky photo, in radians. */
 const SUN_IN_PHOTO = 0.94
+const HAZE = new Color('#a89d97').multiplyScalar(0.62)
 
-/** The staircase zigzags between two landings, in two lanes so that nobody bumps their head. */
-const STAIRS = { left: 8.2, right: 13.8, landing: 0.9, lane: 0.95 }
+const PAINTS: Record<Paint, string> = { 'bottle green': '#1f3a2d', oxblood: '#4d1c1f', navy: '#1d2a40', black: '#1b1a1a', walnut: '#43301f' }
 
 const LIGHT: Record<Tint, Color> = {
   white: new Color(0.5, 0.52, 0.46), warm: new Color(0.62, 0.43, 0.25), green: new Color(0.38, 0.5, 0.38),
 }
 
 const loadMaterials = async () => {
-  const [stone, dark, concrete, asphalt, metal, shutter] = await Promise.all([
-    material('stone', { color: '#f1f0ee' }), material('stoneDark', { color: '#d8d6d2' }), material('concrete', { color: '#b7b1a5' }),
-    material('asphalt', { color: '#8a8780', roughness: 0.6 }), material('metal', { map: null, color: '#2c302f', metalness: 0.3, roughness: 0.6 }), material('corrugated', { color: '#8d9390' }),
+  const [granite, sandstone, concrete, asphalt] = await Promise.all([
+    material('granite', { color: '#a5a29d', roughness: 0.85 }), material('sandstone', { color: '#e2c193', roughness: 0.95 }),
+    material('concrete', { color: '#c9c3b6' }), material('asphalt', { color: '#8a8780', roughness: 0.6 }),
   ])
-  const see = { transparent: true, alphaTest: 0.01, side: DoubleSide, metalness: 0.1, map: null } as const
-  const [mesh, railing] = await Promise.all([material('mesh', { ...see, color: '#4a5150' }), material('meshFine', { ...see, color: '#3a4040' })])
+  const see = { transparent: true, alphaTest: 0.01, side: DoubleSide, metalness: 0.35, roughness: 0.5, map: null } as const
+  const [mesh, railing] = await Promise.all([material('mesh', { ...see, color: '#846440' }), material('meshFine', { ...see, color: '#765634' })])
   return {
-    stone, dark, concrete, asphalt, metal, shutter, mesh, railing,
+    stone: granite, dark: Object.assign(granite.clone(), { color: new Color('#837f79') }),
+    sandstone: ['#e2c193', '#d9b688', '#e8cba0'].map(color => Object.assign(sandstone.clone(), { color: new Color(color).multiplyScalar(2.1) })),
+    concrete, asphalt, mesh, railing,
+    bronze: new MeshStandardMaterial({ color: '#7a5a36', metalness: 0.45, roughness: 0.4 }),
+    joinery: new MeshStandardMaterial({ color: '#d3cbb8', roughness: 0.6 }),
+    zinc: new MeshStandardMaterial({ color: '#5f6a70', roughness: 0.5, metalness: 0.3 }),
     glass: new MeshStandardMaterial({ color: '#59666a', transparent: true, opacity: 0.38, roughness: 0.05, metalness: 0.4, depthWrite: false }),
-    wood: new MeshStandardMaterial({ color: '#6b5440', roughness: 0.9 }),
+    joint: new MeshStandardMaterial({ color: '#35322f', roughness: 1 }),
     night: new MeshStandardMaterial({ color: '#0c1014', roughness: 0.12, metalness: 0.6 }),
   }
 }
+const paintwork = new Map(Object.entries(PAINTS).map(([name, color]) => [name, new MeshStandardMaterial({ color, roughness: 0.4 })]))
 type Materials = Awaited<ReturnType<typeof loadMaterials>>
 
 /** Remembers one glowing material per colour, so that rooms share draw calls. */
@@ -94,8 +98,8 @@ const fillRoom = (batch: Batch, detail: Batch, paint: ReturnType<typeof paints>,
   }
 }
 
-type Crowd = Record<'red' | 'green' | 'blue' | 'shutter' | 'graffiti' | 'clean' | 'rusted', Placement[]>
-const emptyCrowd = (): Crowd => ({ red: [], green: [], blue: [], shutter: [], graffiti: [], clean: [], rusted: [] })
+type Awnings = Record<'red' | 'green' | 'blue', Placement[]>
+const noAwnings = (): Awnings => ({ red: [], green: [], blue: [] })
 
 const dyed = (cloth: Object3D, colour: string): Object3D => {
   const copy = cloth.clone()
@@ -103,90 +107,161 @@ const dyed = (cloth: Object3D, colour: string): Object3D => {
   return copy
 }
 
-const wallAround = (batch: Batch, m: Material, x: number, y: number, opening: { width: number; bottom: number; top: number }) => {
-  const pier = (BAY - opening.width) / 2
-  for (const side of [-1, 1]) batch.add(m, block(pier, STOREY, WALL), { at: [x + side * (opening.width + pier) / 2, y + STOREY / 2, -WALL / 2] })
-  const above = STOREY - opening.top
-  batch.add(m, block(opening.width, above, WALL), { at: [x, y + STOREY - above / 2, -WALL / 2] })
-  if (opening.bottom > 0) batch.add(m, block(opening.width, opening.bottom, WALL), { at: [x, y + opening.bottom / 2, -WALL / 2] })
+type Opening = { middle: number; width: number; bottom: number; top: number }
+/** One bay of granite slabs, with openings given from left to right. */
+const wallAround = (batch: Batch, detail: Batch, m: Materials, stone: Material, x: number, y: number, openings: readonly Opening[]) => {
+  const slab = (left: number, right: number, bottom: number, top: number) => {
+    const [width, height] = [right - left, top - bottom]
+    if (width <= 0.001 || height <= 0.001) return
+    batch.add(stone, block(width, height, WALL), { at: [left + width / 2, bottom + height / 2, -WALL / 2] })
+    for (let course = 0; course < 4; course++) {
+      const joint = y + course * STOREY / 4
+      if (joint > bottom - 0.01 && joint < top) detail.add(m.joint, block(width, 0.02, 0.01), { at: [left + width / 2, joint, 0] })
+      const across = x - BAY / 2 + (course % 2 === 0 ? 0 : BAY / 4)
+      for (let seam = across; seam < x + BAY / 2; seam += BAY / 2) {
+        const [low, high] = [Math.max(joint, bottom), Math.min(joint + STOREY / 4, top)]
+        if (seam >= left && seam < right && high > low) detail.add(m.joint, block(0.02, high - low, 0.01), { at: [seam, (low + high) / 2, 0] })
+      }
+    }
+  }
+  let left = x - BAY / 2
+  for (const { middle, width, bottom, top } of openings) {
+    const [from, to] = [x + middle - width / 2, x + middle + width / 2]
+    slab(left, from, y, y + STOREY)
+    slab(from, to, y, y + bottom)
+    slab(from, to, y + top, y + STOREY)
+    left = to
+  }
+  slab(left, x + BAY / 2, y, y + STOREY)
 }
 
-const buildFront = (batch: Batch, detail: Batch, m: Materials, paint: ReturnType<typeof paints>, crowd: Crowd, wall: Material, front: Front, x: number, y: number) =>
-  match(front)
-    .with({ kind: 'shop' }, ({ tint, seed, cover }) => {
-      const width = ROOM.width - 0.1
-      wallAround(batch, wall, x, y, { width, bottom: 0, top: 2.6 })
+const WINDOW = { width: 1.1, bottom: 0.32, top: 2.72 }
+
+/** A tall French window: cream casements, a moulded stone surround, and a bronze guard across the bottom. */
+const buildWindow = (batch: Batch, detail: Batch, m: Materials, pane: Material, x: number, y: number) => {
+  const { width, bottom, top } = WINDOW
+  const [height, middle] = [top - bottom, y + (top + bottom) / 2]
+  const add = (material: Material, w: number, h: number, d: number, at: Metres) => detail.add(material, block(w, h, d), { at: [x + at[0], at[1], at[2]] })
+  batch.add(pane, block(width, height, 0.04), { at: [x, middle, -0.25] })
+  for (const [post, thick] of [[-width / 2 + 0.03, 0.06], [0, 0.09], [width / 2 - 0.03, 0.06]] as const) add(m.joinery, thick, height, 0.07, [post, middle, -0.2])
+  for (const up of [0, 0.3, 0.62, 0.99]) add(m.joinery, width, 0.05, 0.06, [0, y + bottom + height * up + 0.02, -0.2])
+  for (const side of [-1, 1]) {
+    add(m.concrete, 0.17, height, 0.12, [side * (width / 2 + 0.085), middle, 0.03])
+    add(m.concrete, 0.06, height, 0.18, [side * (width / 2 + 0.15), middle, 0.03])
+    add(m.concrete, 0.16, 0.34, 0.2, [side * (width / 2 + 0.1), y + top + 0.06, 0.07])
+  }
+  add(m.concrete, width + 0.34, 0.2, 0.14, [0, y + top + 0.1, 0.03])
+  add(m.concrete, width + 0.6, 0.08, 0.34, [0, y + top + 0.26, 0.1])
+  add(m.concrete, width + 0.5, 0.06, 0.24, [0, y + top + 0.2, 0.07])
+  add(m.concrete, 0.2, 0.3, 0.2, [0, y + top + 0.09, 0.06])
+  add(m.concrete, width + 0.44, 0.11, 0.3, [0, y + bottom - 0.05, 0.06])
+  const guard = y + bottom
+  for (const up of [0.08, 0.3, 0.82, 0.9]) add(m.bronze, width, 0.025, 0.025, [0, guard + up, 0.03])
+  for (let bar = -width / 2 + 0.06; bar < width / 2; bar += 0.11) {
+    add(m.bronze, 0.014, 0.82, 0.014, [bar, guard + 0.45, 0.03])
+    detail.add(m.bronze, new TorusGeometry(0.036, 0.007, 4, 10), { at: [x + bar + 0.055, guard + 0.19, 0.03] })
+  }
+}
+
+const FRONT = { width: 3.2, sill: 0.66, head: 2.2, top: 2.68, door: 0.92 }
+
+/** A painted wooden shopfront in the Paris style, with panels up to the thigh and glass above. */
+const buildShopfront = (batch: Batch, detail: Batch, m: Materials, paint: Paint, x: number, y: number, doorSide: 1 | -1, isBoarded: boolean) => {
+  const wood = paintwork.get(paint)!
+  const add = (width: number, height: number, depth: number, at: Metres, into = detail) => into.add(wood, block(width, height, depth), { at: [x + at[0], y + at[1], at[2]] })
+  const raised = (width: number, low: number, high: number, along: number) => {
+    add(width, high - low, 0.03, [along, (low + high) / 2, 0.02])
+    add(width - 0.12, high - low - 0.12, 0.03, [along, (low + high) / 2, 0.035])
+  }
+  add(FRONT.width, FRONT.sill, 0.14, [0, FRONT.sill / 2, -0.07], batch)
+  add(FRONT.width, FRONT.top - FRONT.head, 0.2, [0, (FRONT.head + FRONT.top) / 2, -0.03], batch)
+  add(FRONT.width + 0.2, 0.07, 0.36, [0, FRONT.top, 0.05])
+  add(FRONT.width + 0.1, 0.05, 0.26, [0, FRONT.top - 0.07, 0.02])
+  add(FRONT.width, 0.04, 0.24, [0, FRONT.head, 0])
+  for (const side of [-1, 1]) {
+    add(0.18, FRONT.top, 0.16, [side * (FRONT.width / 2 - 0.09), FRONT.top / 2, 0.03])
+    add(0.24, 0.14, 0.2, [side * (FRONT.width / 2 - 0.09), 0.07, 0.03])
+  }
+  const doorAt = doorSide * (FRONT.width / 2 - 0.18 - FRONT.door / 2)
+  const window = { width: FRONT.width - 0.36 - FRONT.door, middle: -doorSide * FRONT.door / 2 }
+  add(window.width, 0.06, 0.26, [window.middle, FRONT.sill, 0.02])
+  for (const side of [-1, 1]) raised(window.width / 2 - 0.1, 0.12, FRONT.sill - 0.09, window.middle + side * window.width / 4)
+  raised(FRONT.door - 0.2, 0.12, FRONT.sill - 0.09, doorAt)
+  for (const at of [doorAt - FRONT.door / 2, doorAt + FRONT.door / 2]) add(0.07, FRONT.head, 0.12, [at, FRONT.head / 2, -0.02])
+  for (const third of [-1, 1]) add(0.035, FRONT.head - FRONT.sill, 0.06, [window.middle + third * window.width / 6, (FRONT.sill + FRONT.head) / 2, -0.05])
+  add(window.width, 0.035, 0.06, [window.middle, FRONT.head - 0.36, -0.05])
+  if (isBoarded) {
+    add(FRONT.width, FRONT.head - FRONT.sill, 0.05, [0, (FRONT.sill + FRONT.head) / 2, -0.06], batch)
+    for (let board = 0; board < 4; board++) raised(window.width / 4 - 0.05, FRONT.sill + 0.08, FRONT.head - 0.08, window.middle + (board - 1.5) * window.width / 4)
+    raised(FRONT.door - 0.2, FRONT.sill + 0.02, FRONT.head - 0.1, doorAt)
+  } else detail.add(m.glass, new PlaneGeometry(FRONT.width, FRONT.head - FRONT.sill), { at: [x, y + (FRONT.sill + FRONT.head) / 2, -0.06] })
+}
+
+const buildFront = (batch: Batch, detail: Batch, m: Materials, paint: ReturnType<typeof paints>, awnings: Awnings, stone: Material, front: Front, x: number, y: number) => {
+  const wall = (...openings: Opening[]) => wallAround(batch, detail, m, stone, x, y, openings)
+  const doorSide = (seed: number) => seed % 2 === 0 ? 1 : -1
+  return match(front)
+    .with({ kind: 'shop' }, ({ tint, paint: colour, seed, hasAwning }) => {
+      wall({ middle: 0, width: FRONT.width, bottom: 0, top: 2.64 })
       fillRoom(batch, detail, paint, tint, seed, x, y)
-      const door = x + (seed % 2 === 0 ? 1 : -1) * 1.1
-      for (const post of [x - width / 2, x + width / 2, door - 0.5, door + 0.5]) detail.add(m.metal, block(0.06, 2.6, 0.08), { at: [post, y + 1.3, -0.12] })
-      for (const height of [0.04, 2.12, 2.57]) detail.add(m.metal, block(width, 0.07, 0.08), { at: [x, y + height, -0.12] })
-      detail.add(m.glass, new PlaneGeometry(width, 2.6), { at: [x, y + 1.3, -0.12] })
-      if (cover === 'awning') crowd[(['red', 'green', 'blue'] as const)[seed % 3]!].push({ at: [x, y + 2.35, 0.45], scale: 0.95 })
+      buildShopfront(batch, detail, m, colour, x, y, doorSide(seed), false)
+      if (hasAwning) awnings[(['red', 'green', 'blue'] as const)[seed % 3]!].push({ at: [x, y + 2.2, 0.5], scale: 0.86 })
     })
-    .with({ kind: 'shutter' }, ({ graffiti }) => {
-      wallAround(batch, wall, x, y, { width: 2.2, bottom: 0, top: 2.4 })
-      batch.add(m.dark, block(2.2, 2.4, 0.1), { at: [x, y + 1.2, -0.3] })
-      for (const side of [-1, 1]) crowd[graffiti && side > 0 ? 'graffiti' : 'shutter'].push({ at: [x + side * 0.55, y, -0.08] })
+    .with({ kind: 'dream shop' }, () => {
+      wall({ middle: 0, width: 0.95, bottom: 0, top: 2.1 })
+      batch.add(paint(LIGHT.white.clone().multiplyScalar(7)), block(0.9, 0.05, 0.08), { at: [x, y + 2.3, 0.1] })
+      detail.add(m.bronze, block(1, 0.05, 0.16), { at: [x, y + 2.35, 0.06] })
     })
-    .with({ kind: 'window' }, ({ lit, aircon }) => {
-      wallAround(batch, wall, x, y, { width: 1.9, bottom: 1, top: 2.4 })
-      const pane = lit === 'dark' ? m.night : paint(LIGHT[lit].clone().multiplyScalar(0.75))
-      batch.add(pane, block(1.9, 1.4, 0.04), { at: [x, y + 1.7, -0.25] })
-      for (const post of [-0.95, 0, 0.95]) detail.add(m.metal, block(0.06, 1.4, 0.08), { at: [x + post, y + 1.7, -0.2] })
-      for (const height of [1, 2.4]) detail.add(m.concrete, block(2.1, 0.1, 0.45), { at: [x, y + height, -0.14] })
-      if (aircon !== 'none') crowd[aircon].push({ at: [x + 0.2, y + 0.02, 0.22] })
+    .with({ kind: 'boarded shop' }, ({ paint: colour, seed }) => {
+      wall({ middle: 0, width: FRONT.width, bottom: 0, top: 2.64 })
+      buildShopfront(batch, detail, m, colour, x, y, doorSide(seed), true)
+    })
+    .with({ kind: 'windows' }, ({ lit }) => {
+      const spots = [-BAY / 4, BAY / 4]
+      wall(...spots.map(middle => ({ middle, ...WINDOW })))
+      spots.forEach((middle, i) => {
+        const light = lit[i] ?? 'dark'
+        buildWindow(batch, detail, m, light === 'dark' ? m.night : paint(LIGHT[light].clone().multiplyScalar(0.7)), x + middle, y)
+      })
     })
     .exhaustive()
+}
 
-const buildFacade = (batch: Batch, detail: Batch, m: Materials, paint: ReturnType<typeof paints>, crowd: Crowd, wall: Material, { storeys }: Facade, left: number) => {
+const buildFacade = (batch: Batch, detail: Batch, m: Materials, paint: ReturnType<typeof paints>, awnings: Awnings, wall: Material, storeys: Facade, left: number) => {
   storeys.forEach((fronts, storey) => {
     const y = storey * STOREY
-    fronts.forEach((front, bay) => buildFront(batch, detail, m, paint, crowd, wall, front, left + (bay + 0.5) * BAY, y))
+    fronts.forEach((front, bay) => buildFront(batch, detail, m, paint, awnings, wall, front, left + (bay + 0.5) * BAY, y))
     const width = fronts.length * BAY
     batch.add(m.concrete, block(width, 0.28, 0.16), { at: [left + width / 2, y + STOREY - 0.14, 0.06] })
   })
 }
 
-const landingAt = (storey: number) => storey % 2 === 0 ? 'left' : 'right'
-
 const buildBalconies = (batch: Batch, detail: Batch, m: Materials) => {
-  const right = LEFT + BAYS * BAY
-  const outer = BALCONY + STAIRS.lane * 2
-  const pole = (x: number, z: number, height: number) => detail.add(m.metal, new CylinderGeometry(0.045, 0.045, height, 8), { at: [x, height / 2, z] })
+  const pole = (x: number, z: number, height: number) => detail.add(m.bronze, new CylinderGeometry(0.045, 0.045, height, 8), { at: [x, height / 2, z] })
   const rail = (from: Metres, to: Metres) => {
     const length = Math.hypot(to[0] - from[0], to[2] - from[2])
     const turn: Metres = [0, Math.abs(to[2] - from[2]) > 0.01 ? 90 : 0, 0]
     const middle = (height: number): Metres => [(from[0] + to[0]) / 2, from[1] + height, (from[2] + to[2]) / 2]
     detail.add(m.railing, tiled(length, 0.85), { at: middle(0.55), turn })
-    for (const height of [0.12, 1, 1.08]) detail.add(m.metal, block(length, 0.045, 0.045), { at: middle(height), turn })
+    for (const height of [0.12, 1, 1.08]) detail.add(m.bronze, block(length, 0.045, 0.045), { at: middle(height), turn })
     const posts = Math.max(1, Math.round(length / 1.33))
-    for (let i = 0; i <= posts; i++) detail.add(m.metal, block(0.04, 1.08, 0.04), {
+    for (let i = 0; i <= posts; i++) detail.add(m.bronze, block(0.04, 1.08, 0.04), {
       at: [from[0] + (to[0] - from[0]) * i / posts, from[1] + 0.54, from[2] + (to[2] - from[2]) * i / posts],
     })
   }
 
   for (let bay = 0; bay <= BAYS; bay++) pole(LEFT + bay * BAY, BALCONY, TOP + 1.4)
-  for (const x of [STAIRS.left, STAIRS.left + STAIRS.landing, STAIRS.right - STAIRS.landing, STAIRS.right]) pole(x, outer, TOP - STOREY + 1.1)
+  for (const { from, to, bottom } of flights) for (const x of [from, to]) if (bottom < STOREY * 2) pole(x, OUTER, x === to ? TOP - STOREY + 1.1 : TOP - STOREY * 2 + 1.1)
 
-  for (let storey = 1; storey < STOREYS; storey++) {
-    const y = storey * STOREY
-    batch.add(m.mesh, tiled(right - LEFT, BALCONY), { at: [0, y, BALCONY / 2], turn: [-90, 0, 0] })
-    for (const z of [0.08, BALCONY]) detail.add(m.metal, block(right - LEFT, 0.14, 0.06), { at: [0, y - 0.08, z] })
-    for (let x = LEFT; x <= right; x += 2) detail.add(m.metal, block(0.05, 0.1, BALCONY), { at: [x, y - 0.07, BALCONY / 2] })
-    for (const x of [LEFT, right]) rail([x, y, 0], [x, y, BALCONY])
-
-    const ends = { left: [STAIRS.left, STAIRS.left + STAIRS.landing], right: [STAIRS.right - STAIRS.landing, STAIRS.right] } as const
-    const [near, far] = ends[landingAt(storey)]
-    rail([LEFT, y, BALCONY], [near, y, BALCONY])
-    rail([far, y, BALCONY], [right, y, BALCONY])
-    batch.add(m.mesh, tiled(STAIRS.landing, STAIRS.lane * 2), { at: [(near + far) / 2, y, BALCONY + STAIRS.lane], turn: [-90, 0, 0] })
-    detail.add(m.metal, block(STAIRS.landing, 0.14, 0.06), { at: [(near + far) / 2, y - 0.08, outer] })
-    rail([near, y, outer], [far, y, outer])
-    const outside = landingAt(storey) === 'left' ? near : far
-    rail([outside, y, BALCONY], [outside, y, outer])
-    if (storey % 2 === 1) for (let bay = storey % 4 === 1 ? 0 : 1; bay < 5; bay += 2) {
-      detail.add(m.metal, new CylinderGeometry(0.025, 0.025, Math.hypot(BAY, STOREY), 6), { at: [LEFT + (bay + 0.5) * BAY, y - STOREY / 2, BALCONY + 0.05], turn: [0, 0, Math.atan2(BAY, STOREY) * 180 / Math.PI] })
+  for (const { y, landings, railings } of balconies) {
+    batch.add(m.mesh, tiled(RIGHT - LEFT, BALCONY), { at: [CENTRE, y, BALCONY / 2], turn: [-90, 0, 0] })
+    for (const z of [0.08, BALCONY]) batch.add(m.bronze, block(RIGHT - LEFT, 0.14, 0.06), { at: [CENTRE, y - 0.08, z] })
+    for (let x = LEFT; x <= RIGHT; x += 2) detail.add(m.bronze, block(0.05, 0.1, BALCONY), { at: [x, y - 0.07, BALCONY / 2] })
+    for (const [low, high] of landings) {
+      batch.add(m.mesh, tiled(high - low, LANE), { at: [(low + high) / 2, y, (BALCONY + OUTER) / 2], turn: [-90, 0, 0] })
+      detail.add(m.bronze, block(high - low, 0.14, 0.06), { at: [(low + high) / 2, y - 0.08, OUTER] })
     }
+    for (const [from, to] of railings) rail(from, to)
   }
 }
 
@@ -198,12 +273,6 @@ const tiled = (width: number, height: number) => {
   return sheet
 }
 
-const flights = Array.from({ length: STOREYS - 1 }, (_, storey) => {
-  const [low, high] = [STAIRS.left + STAIRS.landing, STAIRS.right - STAIRS.landing]
-  const [from, to] = landingAt(storey) === 'left' ? [low, high] : [high, low]
-  return { from, to, bottom: storey * STOREY, z: BALCONY + STAIRS.lane * (storey % 2 === 0 ? 0.5 : 1.5) }
-})
-
 const buildStairs = (batch: Batch, m: Materials) => {
   const STEPS = 17
   for (const { from, to, bottom, z } of flights) {
@@ -212,149 +281,143 @@ const buildStairs = (batch: Batch, m: Materials) => {
     const length = Math.hypot(run, STOREY)
     const middle: Metres = [(from + to) / 2, bottom + STOREY / 2, z]
     for (let step = 1; step <= STEPS; step++) {
-      batch.add(m.mesh, tiled(0.27, STAIRS.lane - 0.06), { at: [from + run * (step - 0.5) / STEPS, bottom + STOREY * step / STEPS, z], turn: [-90, 0, 0] })
+      batch.add(m.mesh, tiled(0.27, LANE - 0.06), { at: [from + run * (step - 0.5) / STEPS, bottom + STOREY * step / STEPS, z], turn: [-90, 0, 0] })
     }
     for (const side of [-1, 1]) {
-      const at = (up: number): Metres => [middle[0], middle[1] + up, z + side * (STAIRS.lane / 2 - 0.03)]
-      batch.add(m.metal, block(length, 0.2, 0.035), { at: at(0), turn: [0, 0, slope] })
-      batch.add(m.metal, block(length, 0.04, 0.04), { at: at(1), turn: [0, 0, slope] })
-      for (let i = 0; i <= 4; i++) batch.add(m.metal, block(0.035, 1, 0.035), { at: [from + run * i / 4, bottom + STOREY * i / 4 + 0.5, at(0)[2]] })
+      const at = (up: number): Metres => [middle[0], middle[1] + up, z + side * (LANE / 2 - 0.03)]
+      batch.add(m.bronze, block(length, 0.2, 0.035), { at: at(0), turn: [0, 0, slope] })
+      batch.add(m.bronze, block(length, 0.04, 0.04), { at: at(1), turn: [0, 0, slope] })
+      for (let i = 0; i <= 4; i++) batch.add(m.bronze, block(0.035, 1, 0.035), { at: [from + run * i / 4, bottom + STOREY * i / 4 + 0.5, at(0)[2]] })
     }
   }
 }
 
-const planSolids = (): Solid[] => {
-  const right = LEFT + BAYS * BAY
-  const outer = BALCONY + STAIRS.lane * 2
-  const wall = (from: Metres, to: Metres): Solid => ({
-    centre: [(from[0] + to[0]) / 2, from[1] + 0.8, (from[2] + to[2]) / 2],
-    size: [Math.abs(to[0] - from[0]) + 0.06, 1.6, Math.abs(to[2] - from[2]) + 0.06],
-  })
-  const storeys = Array.from({ length: STOREYS - 1 }, (_, i) => i + 1).flatMap(storey => {
-    const y = storey * STOREY
-    const [near, far] = landingAt(storey) === 'left'
-      ? [STAIRS.left, STAIRS.left + STAIRS.landing] : [STAIRS.right - STAIRS.landing, STAIRS.right]
-    const outside = landingAt(storey) === 'left' ? near : far
-    return [
-      { centre: [0, y - 0.05, BALCONY / 2], size: [right - LEFT, 0.1, BALCONY] },
-      { centre: [(near + far) / 2, y - 0.05, BALCONY + STAIRS.lane], size: [far - near, 0.1, STAIRS.lane * 2] },
-      wall([LEFT, y, BALCONY], [near, y, BALCONY]), wall([far, y, BALCONY], [right, y, BALCONY]),
-      wall([near, y, outer], [far, y, outer]), wall([outside, y, BALCONY], [outside, y, outer]),
-      wall([LEFT, y, 0], [LEFT, y, BALCONY]), wall([right, y, 0], [right, y, BALCONY]),
-    ] satisfies Solid[]
-  })
-  const stairs = flights.flatMap(({ from, to, bottom, z }): Solid[] => {
-    const run = to - from
-    const slope = Math.atan2(STOREY, run)
-    const ramp = (offset: number, height: number, depth: number, thick: number): Solid => ({
-      centre: [(from + to) / 2, bottom + STOREY / 2 + height, z + offset], size: [Math.hypot(run, STOREY), thick, depth], turn: [0, 0, slope * 180 / Math.PI],
-    })
-    return [ramp(0, -0.07, STAIRS.lane, 0.1), ramp(-STAIRS.lane / 2, 0.7, 0.04, 1), ramp(STAIRS.lane / 2, 0.7, 0.04, 1)]
-  })
-  return [
-    { centre: [0, -0.5, 5], size: [80, 1, 20] },
-    { centre: [0, TOP / 2, -0.5], size: [80, TOP, 1] },
-    { centre: [0, 5, OPPOSITE + 0.5], size: [80, 10, 1] },
-    { centre: [ENDS.left - 0.5, 5, 5], size: [1, 10, 20] }, { centre: [ENDS.right + 0.5, 5, 5], size: [1, 10, 20] },
-    ...storeys, ...stairs,
-  ]
+const buildCornice = (batch: Batch, m: Materials, middle: number, width: number, top: number) => {
+  for (const [lift, out, height] of [[0, 0.16, 0.3], [0.62, 0.62, 0.2], [0.82, 0.78, 0.16]] as const) batch.add(m.concrete, block(width, height, WALL + out), { at: [middle, top + lift + height / 2, (out - WALL) / 2] })
+  batch.add(m.concrete, block(width, 0.62, WALL + 0.06), { at: [middle, top + 0.31, -WALL / 2 + 0.03] })
+  for (let x = -width / 2 + 0.3; x < width / 2; x += 0.8) batch.add(m.concrete, block(0.2, 0.34, 0.42), { at: [middle + x, top + 0.46, 0.2] })
 }
 
-/** Signs hang off the balconies edge on, so that you read them from down the alley. */
-const SIGNS = [
-  { sign: 9, bay: 0.9, storey: 1, scale: 1.3 }, { sign: 15, bay: 3.1, storey: 1, scale: 1.25 }, { sign: 6, bay: 2, storey: 2, scale: 1.4 },
-  { sign: 12, bay: 4.6, storey: 3, scale: 1.3 }, { sign: 3, bay: 1.4, storey: 4, scale: 1.3 },
-] as const
+/** A plain wall of big sandstone flags, like the back of a ministry. */
+const buildBlankWall = (batch: Batch, detail: Batch, m: Materials, { from, to, z, turn }: { from: number; to: number; z: number; turn: number }) => {
+  const random = dice(from)
+  const { slab, height } = BLANK
+  const put = (material: Material, w: number, h: number, d: number, along: number, up: number, out: number, into: Batch) => {
+    const at: Metres = turn === 180 ? [along, up, z - out] : [z - out, up, along]
+    into.add(material, block(w, h, d), { at, turn: [0, turn, 0] })
+  }
+  for (let row = 0; row * slab.height < height; row++) for (let left = from - (row % 2) * slab.width / 2; left < to; left += slab.width) {
+    const [low, high] = [Math.max(left, from), Math.min(left + slab.width, to)]
+    if (high - low > 0.01) put(random.pick([m.sandstone[0]!, m.sandstone[1]!, m.sandstone[2]!]), high - low - 0.008, slab.height - 0.008, 0.4, (low + high) / 2, (row + 0.5) * slab.height, -0.2, batch)
+  }
+  put(m.joint, to - from, height, 0.02, (from + to) / 2, height / 2, -0.03, detail)
+  put(m.sandstone[0]!, to - from, 0.3, 0.5, (from + to) / 2, height + 0.4, -0.2, batch)
+}
 
-const hangSigns = async (scene: Scene) => {
-  const set = await model('signSet')
-  const casing = new MeshStandardMaterial({ color: '#2b2a28', roughness: 0.6 })
-  for (const { sign: number, bay, storey, scale } of SIGNS) {
-    const digits = (length: number) => String(number).padStart(length, '0')
-    const face = glow(variant(set.clone(), `sign${digits(3)}_matSign${digits(4)}_0`), 0.55)
-    const height = new Box3().setFromObject(face).getSize(new Vector3()).y
-    const back = face.clone()
-    face.position.z = 0.085
-    back.position.z = -0.085
-    back.rotation.y = Math.PI
-    const box = new Mesh(new BoxGeometry(0.46, height + 0.06, 0.16), casing)
-    box.position.y = height / 2
-    const sign = new Group()
-    sign.add(face, back, box)
-    scene.add(place(`sign ${number}`, sign, { at: [LEFT + bay * BAY, storey * STOREY + 0.2, BALCONY + 0.36], turn: [0, 90, 0], scale }))
+const buildRoof = (batch: Batch, m: Materials, middle: number, width: number, top: number) => {
+  batch.add(m.zinc, block(width, 3.4, 0.12), { at: [middle, top + 2.5, -0.75], turn: [-16, 0, 0] })
+  for (let x = middle - width / 2 + BAY / 2; x < middle + width / 2; x += BAY) {
+    batch.add(m.concrete, block(1.3, 1.9, 1.1), { at: [x, top + 2.1, -0.75] })
+    batch.add(m.night, block(0.85, 1.3, 0.04), { at: [x, top + 2.1, -0.18] })
+    batch.add(m.zinc, block(1.5, 0.12, 1.3), { at: [x, top + 3.1, -0.7] })
   }
 }
 
-/** Washing on a line across the alley. */
-const hangWashing = (batch: Batch, line: Material, x: number, y: number, seed: number) => {
-  const random = dice(seed)
-  const [from, to]: [Metres, Metres] = [[x, y, BALCONY], [x + random.between(-1, 1), y + 0.3, OPPOSITE]]
-  const sag = 0.35
-  batch.add(line, cable(from, to, sag, 0.008), { at: [0, 0, 0] })
-  for (let t = 0.12; t < 0.85;) {
-    const width = random.between(0.45, 1.1)
-    const span = width / (OPPOSITE - BALCONY)
-    const height = random.between(0.5, 1.2)
-    const cloth = new PlaneGeometry(width, height, 6, 6)
-    const position = cloth.getAttribute('position')
-    for (let i = 0; i < position.count; i++) position.setZ(i, Math.sin(position.getX(i) * 9 + seed) * 0.05 * (0.5 - position.getY(i) / height))
-    cloth.computeVertexNormals()
-    const middle = t + span / 2
-    batch.add(new MeshStandardMaterial({ color: random.pick(['#d9d5ca', '#c9cdd0', '#8f9aa6', '#b9a08c', '#7d4a42', '#dcd7c4']), roughness: 1, side: DoubleSide }), cloth, {
-      at: [from[0] + (to[0] - from[0]) * middle, from[1] + 0.3 * middle - 4 * sag * middle * (1 - middle) - height / 2, from[2] + (to[2] - from[2]) * middle], turn: [0, 90, 0],
-    })
-    t += span + random.between(0.02, 0.09)
-  }
-}
-
-const buildCornice = (batch: Batch, m: Materials, width: number, top: number) => {
-  for (const [lift, out, height] of [[0, 0.16, 0.3], [0.62, 0.62, 0.2], [0.82, 0.78, 0.16]] as const) batch.add(m.concrete, block(width, height, WALL + out), { at: [0, top + lift + height / 2, (out - WALL) / 2] })
-  batch.add(m.concrete, block(width, 0.62, WALL + 0.06), { at: [0, top + 0.31, -WALL / 2 + 0.03] })
-  for (let x = -width / 2 + 0.3; x < width / 2; x += 0.8) batch.add(m.concrete, block(0.2, 0.34, 0.42), { at: [x, top + 0.46, 0.2] })
-}
-
-const buildWaterTower = (batch: Batch, m: Materials, [x, y, z]: Metres) => {
-  batch.add(m.wood, new CylinderGeometry(1.5, 1.6, 3, 20), { at: [x, y + 4, z] })
-  batch.add(m.metal, new ConeGeometry(1.75, 1.1, 20), { at: [x, y + 6.05, z] })
-  for (const height of [2.8, 3.5, 4.3, 5.1]) batch.add(m.metal, new CylinderGeometry(1.63, 1.63, 0.05, 20), { at: [x, y + height, z] })
-  for (const i of [-1, 1]) for (const j of [-1, 1]) batch.add(m.metal, block(0.14, 2.6, 0.14), { at: [x + i, y + 1.3, z + j] })
-}
-
-const dressStreet = async (batch: Batch): Promise<Object3D[]> => {
-  const black = new MeshStandardMaterial({ color: '#0b0c0d', roughness: 0.7 })
+const placePlants = async (): Promise<Object3D> => {
   const random = dice(41)
-  for (let line = 0; line < 4; line++) {
-    const y = 6.5 + line * 3.1
-    const x = random.between(-12, 9)
-    const [from, to]: [Metres, Metres] = [[x, y, BALCONY], [x + random.between(-5, 5), y + random.between(-1, 2), OPPOSITE]]
-    batch.add(black, cable(from, to, random.between(0.4, 1.1), 0.014), { at: [0, 0, 0] })
-  }
-  for (const [i, [x, y]] of ([[-6.5, 12], [-1.5, 15.6], [3.2, 9.4]] as const).entries()) hangWashing(batch, black, x, y, i + 4)
-  for (let i = 0; i < 9; i++) {
-    const x = LEFT + random.between(0, 26)
-    const y = STOREY * Math.ceil(random.between(1, 8)) - 0.25
-    batch.add(black, cable([x, y, 0.2], [x + random.between(3, 9), y, 0.2], random.between(0.05, 0.3), 0.018), { at: [0, 0, 0] })
-  }
-  const [plant, chair, crate, trash, utility] = await Promise.all((['pottedPlant', 'chair', 'crate', 'trashbag', 'utilityBox'] as const).map(model))
-  const upstairs = (chance: number, scale: number): Placement[] => Array.from({ length: STOREYS - 1 }, (_, s) => s + 1).flatMap(storey =>
-    Array.from({ length: 13 }, (_, i) => i).filter(() => random.chance(chance)).map(i => ({
-      at: [LEFT + 0.7 + i * 1.65, storey * STOREY, BALCONY - 0.36] as const, turn: [0, random.between(0, 360), 0] as const, scale: scale * random.between(0.8, 1.15),
-    })))
-  return [
-    scatter(plant!, upstairs(0.2, 0.85)), scatter(chair!, upstairs(0.05, 1)), scatter(crate!, upstairs(0.1, 1.1)),
-    place('utility box', utility!, { at: [-5.2, 0, 0.35] }),
-    scatter(trash!, [{ at: [5.6, 0, 0.6] }, { at: [6.1, 0, 0.9], turn: [0, 80, 0], scale: 0.85 }, { at: [-12, 0, 0.7], turn: [0, 200, 0] }]),
-  ]
+  const spots = Array.from({ length: STOREYS - 1 }, (_, i) => i + 1).flatMap(storey => Array.from({ length: BAYS * 2 }, (_, i) => i)
+    .filter(() => random.chance(0.2))
+    .map((i): Placement => ({ at: [LEFT + 0.7 + i * BAY / 2, storey * STOREY, BALCONY - 0.34], turn: [0, random.between(0, 360), 0], scale: random.between(0.6, 0.95) })))
+  return scatter(await model('pottedPlant'), spots)
 }
 
-const facade = planFacade(23, BAYS, STOREYS, 0.62)
-const doorways = facade.storeys.flatMap((fronts, storey) => fronts.flatMap((front, bay) =>
-  front.kind === 'shop' && storey >= FIRST_DREAM_SHOP ? [{ x: LEFT + (bay + 0.5) * BAY, y: storey * STOREY }] : []))
+/** The far end of the alley fades into this, so that nobody can see where it goes. */
+const buildHaze = () => {
+  const curtain = new PlaneGeometry(60, 70, 1, 10)
+  const heights = curtain.getAttribute('position')
+  const colours = Array.from({ length: heights.count }, (_, i) => [HAZE.r, HAZE.g, HAZE.b, 1 - MathUtils.smoothstep(heights.getY(i), -22, 30)]).flat()
+  curtain.setAttribute('color', new Float32BufferAttribute(colours, 4))
+  const haze = new Mesh(curtain, new MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, depthWrite: false }))
+  haze.position.set(RIGHT + 1, 34, 4)
+  haze.rotation.y = -Math.PI / 2
+  return haze
+}
+
+type Car = { body: Object3D; velocity: number; noise: ReturnType<typeof carNoise> }
+const LANES = [{ x: STREET.kerb - 4.2, velocity: -13 }, { x: STREET.far + 4.2, velocity: 12 }] as const
+const [SIGHT, HIT] = [62, { reach: 2.6, speed: 19 }]
+
+/** Taxis go by now and then. Anyone who steps into the road meets one. */
+const buildTraffic = async (random: ReturnType<typeof dice>) => {
+  const taxi = await model('taxi')
+  const garage = new Group()
+  const cars: Car[] = []
+  const send = (x: number, z: number, velocity: number) => {
+    const body = taxi.clone()
+    body.position.set(x, 0, z)
+    body.rotation.y = velocity > 0 ? 0 : Math.PI
+    garage.add(body)
+    const car = { body, velocity, noise: carNoise() }
+    cars.push(car)
+    return car
+  }
+  const retire = (car: Car) => {
+    garage.remove(car.body)
+    car.noise.stop()
+    cars.splice(cars.indexOf(car), 1)
+  }
+  let [wait, chaser]: [number, Car | undefined] = [2, undefined]
+  return {
+    garage,
+    clear() { while (cars[0]) retire(cars[0]); chaser = undefined },
+    /** Whether a taxi has just hit the player. */
+    drive(seconds: number, feet: Vector3, looking: Vector3): boolean {
+      wait -= seconds
+      if (wait < 0) {
+        const { x, velocity } = random.pick(LANES)
+        send(x, -Math.sign(velocity) * SIGHT, velocity)
+        wait = random.between(5, 13)
+      }
+      const isInRoad = feet.x < STREET.kerb - 2 && feet.x > STREET.far + 2
+      if (isInRoad && !chaser) {
+        chaser = send(feet.x, feet.z + 46, -HIT.speed)
+        honk()
+      }
+      if (chaser && isInRoad) chaser.body.position.x += (feet.x - chaser.body.position.x) * (1 - Math.exp(-3 * seconds))
+
+      let isHit = false
+      for (const car of [...cars]) {
+        car.body.position.z += car.velocity * seconds
+        const way = car.body.position.clone().sub(feet).setY(0)
+        const right = way.clone().normalize().dot(new Vector3(-looking.z, 0, looking.x).normalize())
+        car.noise.move(way.length(), right, way.z * car.velocity < 0)
+        isHit ||= isInRoad && Math.abs(way.z) < HIT.reach && Math.abs(way.x) < 1.2
+        if (Math.abs(car.body.position.z) > SIGHT + 4) {
+          if (car === chaser) chaser = undefined
+          retire(car)
+        }
+      }
+      return isHit
+    },
+  }
+}
+
+/** Where the shop's own floor plan sits in the alley. */
+const TO_SHOP = new Vector3(SHOP_DOOR[0] - DOOR.x, SHOP_DOOR[1], -0.12)
+
+const STRIDE = 0.78
 
 export const street: DreamScene = {
   name: 'street',
-  shot: { feet: [-11.6, 0, 6.3], yaw: -46, pitch: 38, fov: 80 },
+  shot: { feet: [-11.6, 0, 6.3], yaw: -46, pitch: 38, fov: 82 },
   picturedAt: 0,
+  ending: 'cut',
+  closeUps: {
+    behind: { shot: { feet: [-11.6, 0, 5], yaw: 95, pitch: 6, fov: 78 }, picturedAt: 0 },
+    along: { shot: { feet: [-9, 0, 5.4], yaw: -84, pitch: 8, fov: 72 }, picturedAt: 0 },
+    taxi: { shot: { feet: [-21, 0, 4], yaw: 178, pitch: 0, fov: 72 }, picturedAt: 2 },
+    door: { shot: { feet: [0.7, 3 * STOREY, 1.45], yaw: 14, pitch: -3, fov: 72 }, picturedAt: 0 },
+  },
   async load(stage) {
     const scene = new Scene()
     const [m, sunset] = await Promise.all([loadMaterials(), sky('sunset')])
@@ -364,64 +427,80 @@ export const street: DreamScene = {
 
     const [batch, detail] = [new Batch(), new Batch()]
     const paint = paints()
-    const crowd = emptyCrowd()
-    buildFacade(batch, detail, m, paint, crowd, m.stone, facade, LEFT)
-    buildFacade(batch, detail, m, paint, crowd, m.dark, planFacade(5, 1, 5, 0), LEFT - BAY)
-    buildFacade(batch, detail, m, paint, crowd, m.dark, planFacade(6, 1, 8, 0), LEFT + BAYS * BAY)
-    buildCornice(batch, m, BAYS * BAY, TOP)
-    batch.add(m.dark, block(80, TOP + 0.9, 0.3), { at: [0, TOP / 2, -5] })
-    batch.add(m.dark, block(80, 0.3, 5), { at: [0, TOP + 0.6, -2.7] })
-    batch.add(m.asphalt, block(60, 0.2, 20), { at: [0, -0.1, 5] })
-    batch.add(m.concrete, block(60, 0.12, 1.6), { at: [0, 0, 0.8] })
-    buildWaterTower(batch, m, [ENDS.right + 3.5, 27, 2])
+    const awnings = noAwnings()
+    buildFacade(batch, detail, m, paint, awnings, m.stone, facade, LEFT)
+    buildFacade(batch, detail, m, paint, awnings, m.dark, planFacade(5, 1, 5, 0), LEFT - BAY)
+    buildCornice(batch, m, CENTRE, BAYS * BAY, TOP)
+    batch.add(m.dark, block(BAYS * BAY + 8, TOP + 0.9, 0.3), { at: [CENTRE - 2, TOP / 2, -14] })
+    batch.add(m.dark, block(BAYS * BAY + 8, 0.3, 14), { at: [CENTRE - 2, TOP + 0.6, -7.2] })
+    batch.add(m.asphalt, block(100, 0.2, 120), { at: [12, -0.1, 5] })
+    batch.add(m.concrete, block(RIGHT - STREET.kerb, 0.12, 1.6), { at: [(RIGHT + STREET.kerb) / 2, 0, 0.8] })
+    for (const [x, z, length] of [[STREET.kerb - 0.9, -30, 60], [STREET.kerb - 0.9, OPPOSITE + 30, 60], [STREET.far + 0.9, 0, 120]] as const) batch.add(m.concrete, block(1.8, 0.14, length), { at: [x, 0, z] })
+    buildRoof(batch, m, CENTRE, BAYS * BAY, TOP)
+    buildBlankWall(batch, detail, m, { from: STREET.kerb, to: RIGHT, z: OPPOSITE, turn: 180 })
+    buildBlankWall(batch, detail, m, { from: OPPOSITE, to: OPPOSITE + 36, z: STREET.kerb, turn: -90 })
     buildBalconies(batch, detail, m)
     buildStairs(detail, m)
 
-    const [dressing, [awning, shutters, aircon]] = await Promise.all([
-      dressStreet(detail), Promise.all((['awning', 'shutterDoor', 'aircon'] as const).map(model)), hangSigns(scene),
-    ])
-    const fittings = (c: Crowd) => [
-      scatter(dyed(awning!, '#6e2f28'), c.red), scatter(dyed(awning!, '#3f5a48'), c.green), scatter(dyed(awning!, '#3b4a5c'), c.blue),
-      scatter(variant(shutters!.clone(), 'rollershutter_door'), c.shutter), scatter(variant(shutters!.clone(), 'rollershutter_door_graffiti'), c.graffiti),
-      scatter(variant(aircon!.clone(), 'exterior_aircon_unit'), c.clean), scatter(variant(aircon!.clone(), 'exterior_aircon_unit_rusted'), c.rusted),
-    ]
+    const [plants, awning, traffic, souvenirs] = await Promise.all([placePlants(), model('awning'), buildTraffic(dice(3)), theShop()])
+    souvenirs.room.position.copy(TO_SHOP)
+    const hang = ({ red, green, blue }: Awnings) => [scatter(dyed(awning, '#7a2a24'), red), scatter(dyed(awning, '#2f5240'), green), scatter(dyed(awning, '#2c3f5c'), blue)]
     const neighbour = ({ seed, bays, storeys, at, turn }: (typeof NEIGHBOURS)[number]) => {
       const [solid, fine] = [new Batch(), new Batch()]
-      const theirs = emptyCrowd()
+      const theirs = noAwnings()
       const [width, height] = [bays * BAY, storeys * STOREY]
       buildFacade(solid, fine, m, paint, theirs, m.dark, planFacade(seed, bays, storeys, 0), -width / 2)
-      buildCornice(solid, m, width, height)
+      buildCornice(solid, m, 0, width, height)
+      buildRoof(solid, m, 0, width, height)
       solid.add(m.dark, block(width, height, 0.2), { at: [0, height / 2, -1] })
       const [walls, trimmings] = [solid.build(), new Group()]
-      trimmings.add(fine.build(), ...fittings(theirs))
+      trimmings.add(fine.build(), ...hang(theirs))
       for (const half of [walls, trimmings]) half.applyMatrix4(matrix({ at, turn }))
       return { walls, trimmings }
     }
     const neighbours = NEIGHBOURS.map(neighbour)
-    const details = [...dressing, detail.build(), ...neighbours.map(n => n.trimmings), ...fittings(crowd)]
+    const details = [plants, detail.build(), ...neighbours.map(n => n.trimmings), ...hang(awnings), traffic.garage, souvenirs.room]
 
     const sun = new DirectionalLight(new Color(1, 0.6, 0.3), 5.5)
-    sun.position.copy(SUN).multiplyScalar(60).add(new Vector3(0, 15, 3))
-    sun.target.position.set(0, 15, 3)
+    sun.position.copy(SUN).multiplyScalar(70).add(new Vector3(4, 14, 3))
+    sun.target.position.set(4, 14, 3)
     sun.castShadow = true
     sun.shadow.mapSize.setScalar(4096)
-    Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 24, bottom: -24, near: 1, far: 140 })
-    sun.shadow.bias = -0.0005
-    sun.shadow.normalBias = 0.04
+    Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 30, bottom: -26, near: 1, far: 160 })
+    sun.shadow.bias = -0.002
+    sun.shadow.normalBias = 0.05
     sun.shadow.radius = 3
-    scene.add(batch.build(), ...neighbours.map(n => n.walls), ...details, sun, sun.target)
+    scene.add(batch.build(), ...neighbours.map(n => n.walls), ...details, sun, sun.target, buildHaze())
 
-    bakeLight(stage, scene, { centre: [-0.5, 16, 4.2], size: [35, 34, 8.4], probes: [10, 10, 4], bounces: 1, details })
+    await bakeLight(stage, scene, { centre: [8, 16, 4.2], size: [84, 34, 8.4], probes: [14, 7, 3], bounces: 1, details })
+    await bakeLight(stage, scene, { centre: [-25, 8, 4], size: [17, 18, 110], probes: [3, 2, 8], bounces: 0, details })
+    scene.fog = new Fog(HAZE, 15, 58)
     scene.environment = sunset
     scene.environmentRotation.copy(scene.backgroundRotation)
     scene.environmentIntensity = 0.06
 
+    let stepped = 0
     return {
       scene,
       solids: planSolids(),
-      look: { film: 'video', exposure: 1.7, bloom: 0.25, grain: 0.07, vignette: 0.4, saturation: 0.08, contrast: 0.12, fringe: 0.0006 },
-      update: (_seconds, { feet }) =>
-        doorways.some(d => Math.abs(feet.y - d.y) < 0.5 && Math.abs(feet.x - d.x) < 1.6 && feet.z < 0.42) ? 'leaving' : 'staying',
+      look: { film: 'video', exposure: 1.9, bloom: 0.25, grain: 0.07, vignette: 0.4, saturation: 0.08, contrast: 0.12, fringe: 0.0006 },
+      startSound() {
+        const quiet = cityMurmur()
+        return () => { quiet(); traffic.clear() }
+      },
+      handOver: ({ feet, pose }) => ({ ...pose, feet: feet.clone().sub(TO_SHOP).setY(0).toArray() }),
+      update(seconds, { feet, looking, metresWalked }) {
+        if (metresWalked - stepped > STRIDE || metresWalked < stepped) {
+          stepped = metresWalked
+          footstep(feet.y > 0.3 ? 'metal' : 'stone')
+        }
+        souvenirs.flicker(seconds)
+        souvenirs.door.update(seconds, feet.clone().sub(TO_SHOP))
+        if (isInShop(feet)) return 'leaving'
+        if (!traffic.drive(seconds, feet, looking)) return 'staying'
+        traffic.clear()
+        return 'again'
+      },
     }
   },
 }

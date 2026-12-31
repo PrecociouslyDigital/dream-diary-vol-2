@@ -6,5 +6,5 @@
     "noFallthroughCasesInSwitch": true, "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true, "noEmit": true, "skipLibCheck": true
   },
-  "include": ["src", "tools", "assets.manifest.ts", "vite.config.ts"]
+  "include": ["src", "tools", "tests", "assets.manifest.ts", "vite.config.ts"]
 }
