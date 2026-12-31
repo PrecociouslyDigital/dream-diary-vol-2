@@ -423,9 +423,15 @@ const buildRoom = async () => {
     woman,
     wet,
     camera,
-    /** Hides the goods that nobody can see from the street. `eye` is in world coordinates. */
-    hideBacks(eye: Vector3) { hideBacks(room.worldToLocal(eye.clone())) },
-    showAll,
+    /** Hides what the player should not see from the street. `eye` is in world coordinates. */
+    seeFromStreet(eye: Vector3) {
+      door.bracket.visible = false
+      hideBacks(room.worldToLocal(eye.clone()))
+    },
+    showAll() {
+      door.bracket.visible = true
+      showAll()
+    },
     reset() {
       wet.standUp()
       woman.leave()

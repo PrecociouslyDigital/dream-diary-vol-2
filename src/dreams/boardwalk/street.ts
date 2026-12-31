@@ -779,7 +779,7 @@ export const street: DreamScene = {
               footstep(feet.y > 0.3 ? 'metal' : 'stone')
             }
             souvenirs.flicker(seconds)
-            souvenirs.hideBacks(player.eye.position)
+            souvenirs.seeFromStreet(player.eye.position)
             const closest = nearestDoor(feet)
             if (closest !== here) openShopAt(closest)
             // The stand-in is hidden as the player walks in through it.

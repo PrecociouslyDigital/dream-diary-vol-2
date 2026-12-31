@@ -41,7 +41,7 @@ In the game:
 
 - It is fullbright, with no light or shadow. The player can see that through the glass door before going in.
 - It has no windows. Once the player is inside, everything outside is a featureless grey.
-- The fluorescent tubes hum. A bell hangs from a bracket on the door frame, in the top corner by the hinges. It rings and shakes when the door shuts behind the player, and whenever they open it from the inside.
+- The fluorescent tubes hum. A bell hangs from a bracket on the door frame, in the top corner by the hinges. It cannot be seen from outside, and is there once the player steps in. It rings and shakes when the door shuts behind the player, and whenever they open it from the inside.
 - The counter is on the left as you come in, and turns to meet the wall, so there is no way behind it. The shelves run across the shop, and some have hooks for bags. The floor is white tile.
 - The chocolate Eiffel Tower came as loose pieces in clear bags, with nothing to say what it was.
 - A plastic wet floor sign stands in the way of the first aisle. The player knocks it over.
