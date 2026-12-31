@@ -39,6 +39,6 @@ We're walking through manhattan streets when I realize I need to get "there" but
 - The sheet can be pulled up. It only has more grey bars, however far you scroll.
 - The three dots open "Options", "Share directions" and "Refresh". There is no close button. The arrows swap the two ends of the trip.
 - Both ends can be searched for. Every result is There.
-- Tab puts the phone away and ends the dream. In the next dream the dreamer is still looking down at the phone and the old ground. The ground fades out at its edges. Both slide out of view as they look up.
+- Tab puts the phone away and ends the dream. The scene changes at once, but the phone is still in front of the dreamer. It drops out of view as they look up. The old ground used to stay as well, and `KEEPS_GROUND` in `afterimage.ts` brings it back.
 
 It follows Google Maps on Android in its dark theme. The dreamer sent screenshots to match.

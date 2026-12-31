@@ -2,7 +2,9 @@ import { DepthTexture, FramebufferTexture, MathUtils, Matrix4, Mesh, PlaneGeomet
 
 /** How the edge of the old ground looks. 'cut' stops where the last frame did. */
 export type Edge = 'soft circle' | 'cut'
-const EDGE: Edge = 'soft circle'
+const EDGE = 'soft circle' as Edge
+/** Whether the old ground stays in view after the scene changes. What the dreamer was holding always stays. */
+export const KEEPS_GROUND = false as boolean
 /** The picture for a soft circle is this many times as wide and as tall as the screen. */
 export const WIDER = EDGE === 'soft circle' ? 2 : 1
 /**

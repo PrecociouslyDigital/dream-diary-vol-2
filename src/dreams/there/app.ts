@@ -10,7 +10,7 @@ export const ARROW = { x: SCREEN.width - 41, y: STRIP.top + 60, radius: 30 } as 
 /** The sheet of details, which can be pulled up. `buttons` is the row along the bottom, which stays put. */
 export const SHEET = { down: 1192, up: 160, buttons: 1752 } as const
 const TRAVEL = SHEET.down - SHEET.up
-/** The buttons along the bottom of the screen. */
+/** The buttons along the bottom of the screen. Hidden until a route is found. */
 export const START = { left: 42, width: 220 } as const
 export const ADD_STOPS = { left: 284, width: 300 } as const
 /** The card at the top, with the two ends of the trip. `stops` is the most that are listed one by one. */
@@ -117,7 +117,7 @@ const inMenu = ({ x, y }: Point): Target =>
   x < MENU.left || x > MENU.right ? 'shut menu' : MENU_ITEMS.find((_, i) => Math.abs(y - (MENU.first + i * MENU.gap)) <= MENU.gap / 2) ?? 'shut menu'
 
 const inDirections = (app: App, tabs: readonly Tab[], seen: Point): Target =>
-  seen.y >= SHEET.buttons ? inButtons(seen) : seen.y < sheetTop(app) ? inCard(app, seen) : inSheet(app, tabs, onSheet(app, seen))
+  seen.y >= SHEET.buttons ? app.lookup > 0 ? 'nothing' : inButtons(seen) : seen.y < sheetTop(app) ? inCard(app, seen) : inSheet(app, tabs, onSheet(app, seen))
 
 const inButtons = ({ x }: Point): Target => {
   const isOn = ({ left, width }: { left: number; width: number }) => x >= left && x <= left + width

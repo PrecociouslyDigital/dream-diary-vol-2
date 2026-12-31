@@ -252,9 +252,12 @@ const drawSheet = (c: Context, tabs: readonly Tab[], app: App) => {
   MODES.forEach((mode, i) => {
     const [tab, colour] = [tabs[i]!, i === chosen ? INK.accent : INK.grey]
     const left = STRIP.left + tab.left - scroll
-    drawIcon(c, mode.icon, left, line, colour)
+    // Icons sit in the middle of their tabs until the times are in.
+    const wide = isRetiming ? Math.max(iconWidth(mode.icon), 40) + 48 : tab.width
+    const from = left + (tab.width - wide) / 2
+    drawIcon(c, mode.icon, isRetiming ? left + (tab.width - iconWidth(mode.icon)) / 2 : left, line, colour)
     if (!isRetiming) write(c, time(mode, app), left + iconWidth(mode.icon) + STRIP.near, line + 11, { size: TIME, colour, weight: 500 })
-    if (i === chosen) pill(c, left, STRIP.bottom - 7, tab.width, 14, 7, INK.accent)
+    if (i === chosen) pill(c, from, STRIP.bottom - 7, wide, 14, 7, INK.accent)
   })
   const more = furthest(tabs) - scroll
   if (more > 4) {
@@ -274,28 +277,30 @@ const drawSheet = (c: Context, tabs: readonly Tab[], app: App) => {
   c.fillRect(0, STRIP.bottom, SCREEN.width, 2)
 
   const up = scrolled(app)
-  if (lookup === 0 && up < HEADLINE) {
+  if (up < HEADLINE) {
     c.save()
     c.beginPath()
     c.rect(0, STRIP.bottom + 2, SCREEN.width, HEADLINE)
     c.clip()
-    write(c, time(mode, app), 42, 1556 - up, { size: 56, colour: '#81c995', weight: 500 })
+    if (lookup > 0) write(c, 'Finding best route...', 42, 1520 - up, { size: 36, colour: INK.grey })
+    else write(c, time(mode, app), 42, 1556 - up, { size: 56, colour: '#81c995', weight: 500 })
     const after = 42 + c.measureText(time(mode, app)).width + 14
-    write(c, `(${miles(route(mode, app.from, app.to)).toFixed(1)} mi)`, after, 1556 - up, { size: 56, colour: INK.white })
+    if (lookup === 0) write(c, `(${miles(route(mode, app.from, app.to)).toFixed(1)} mi)`, after, 1556 - up, { size: 56, colour: INK.white })
     c.restore()
   }
   c.restore()
 
   c.fillStyle = INK.sheet
   c.fillRect(0, SHEET.buttons, SCREEN.width, SCREEN.height - SHEET.buttons)
-  if (sheetTop(app) < SHEET.down - 4) { c.fillStyle = INK.line; c.fillRect(0, SHEET.buttons, SCREEN.width, 2) }
+  if (lookup > 0 || sheetTop(app) < SHEET.down - 4) { c.fillStyle = INK.line; c.fillRect(0, SHEET.buttons, SCREEN.width, 2) }
+  pill(c, 335, 1908, 226, 8, 4, INK.white)
+  if (lookup > 0) return
   pill(c, START.left, 1768, START.width, 88, 44, INK.accent)
   icon(c, mdiNavigationVariantOutline, 92, 1812, 40, '#00252b')
   write(c, 'Start', 126, 1825, { size: 37, colour: '#00252b', weight: 500 })
   pill(c, ADD_STOPS.left, 1768, ADD_STOPS.width, 88, 44, INK.pill)
   icon(c, mdiMapMarkerPlusOutline, 334, 1812, 42, '#a5eeff')
   write(c, 'Add stops', 370, 1825, { size: 37, colour: '#a5eeff', weight: 500 })
-  pill(c, 335, 1908, 226, 8, 4, INK.white)
 }
 
 const drawDirections = (c: Context, tabs: readonly Tab[], app: App) => {
@@ -365,6 +370,12 @@ export const drawToast = () => {
 
 /** The height of the time at the top of the sheet's contents. */
 const HEADLINE = 126
+/** Grey placeholders shown while a route is looked up. */
+export const SEARCHING = {
+  summary: [{ y: 85, width: 168, height: 42 }, { y: 144, width: 294, height: 49 }, { y: 211, width: 336, height: 33 }],
+  buttons: { y: 1768, width: 185, height: 84 },
+  tall: 288,
+} as const
 /** The height of the stretch of placeholders that repeats. */
 export const PLACEHOLDERS = 1660
 /** Grey shapes where the details of the trip would be, in white so that they can be tinted. */
@@ -404,12 +415,12 @@ export const buildScreen = () => {
   return {
     canvas,
     reset() { app = OPENED },
-    /** Where the placeholders are, if any can be seen. `scrolled` is how much of them is out of sight above. */
-    get placeholders(): { top: number; bottom: number; scrolled: number; headline: number | undefined } | undefined {
+    /** Where the placeholders are, if any can be seen. `scrolled` is how much of them is out of sight above. `summary` is the line that `SEARCHING.summary` is measured from. */
+    get placeholders(): { top: number; bottom: number; scrolled: number; isSearching: boolean; summary: number | undefined } | undefined {
       if (app.page.kind !== 'directions') return undefined
       const [from, up] = [sheetTop(app) + STRIP.bottom + 2 - SHEET.down, scrolled(app)]
-      const top = from + Math.max(0, HEADLINE - up)
-      return { top, bottom: SHEET.buttons, scrolled: Math.max(0, up - HEADLINE), headline: app.lookup > 0 && up === 0 ? from + 46 : undefined }
+      const above = app.lookup > 0 ? SEARCHING.tall : HEADLINE
+      return { top: Math.min(SHEET.buttons, from + Math.max(0, above - up)), bottom: SHEET.buttons, scrolled: Math.max(0, up - above), isSearching: app.lookup > 0, summary: app.lookup > 0 && up === 0 ? from : undefined }
     },
     /** How solid the message is, from 0 to 1. */
     get toast() { return app.toast > 0 ? Math.min(1, app.toast / 0.35, (TOAST - app.toast) / 0.15) : 0 },

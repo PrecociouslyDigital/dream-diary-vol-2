@@ -1,11 +1,11 @@
 import latin from '@fontsource-variable/google-sans-flex/files/google-sans-flex-latin-wght-normal.woff2?url'
 import {
-  CanvasTexture, CircleGeometry, DirectionalLight, ExtrudeGeometry, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, Scene, Shape, ShapeGeometry, SRGBColorSpace,
+  CanvasTexture, CircleGeometry, DirectionalLight, ExtrudeGeometry, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, Scene, Shape, ShapeGeometry, SRGBColorSpace, type Object3D,
 } from 'three'
 import { use } from '../../engine/assets.ts'
 import type { Carried } from '../../engine/dream.ts'
 import { SCREEN, type Point } from './app.ts'
-import { buildScreen, drawPlaceholders, drawToast, FONT, PLACEHOLDERS } from './screen.ts'
+import { buildScreen, drawPlaceholders, drawToast, FONT, PLACEHOLDERS, SEARCHING } from './screen.ts'
 
 /** Metres. */
 const BODY = { width: 0.0755, thick: 0.0082, bezel: 0.0022 }
@@ -40,23 +40,33 @@ const buildLoading = (screen: ReturnType<typeof buildScreen>) => {
   shapes.wrapT = RepeatWrapping
   const look = { color: '#5a5d62', transparent: true }
   const details = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ ...look, map: shapes }))
-  const headline = new Mesh(new ShapeGeometry(rounded(380, 48, 9)), new MeshBasicMaterial(look))
+  const grey = new MeshBasicMaterial(look)
+  const shape = (width: number, height: number, corner: number) => new Mesh(new ShapeGeometry(rounded(width, height, corner)), grey)
+  const summary = SEARCHING.summary.map(({ y, width, height }) => ({ y: y + height / 2, width, part: shape(width, height, height / 2 - 3) }))
+  const buttons = shape(SEARCHING.buttons.width, SEARCHING.buttons.height, SEARCHING.buttons.height / 2)
+  const put = (part: Object3D, width: number, y: number) => part.position.set(42 + width / 2 - SCREEN.width / 2, SCREEN.height / 2 - y, 0)
+  put(buttons, SEARCHING.buttons.width, SEARCHING.buttons.y + SEARCHING.buttons.height / 2)
   const pixels = overScreen(0.0005)
-  pixels.add(details, headline)
+  pixels.add(details, buttons, ...summary.map(({ part }) => part))
+  const pulse = (clock: number) => { details.material.opacity = grey.opacity = 0.62 + 0.38 * Math.cos(clock * Math.PI * 2 / 1.7) }
   return {
     pixels,
     update(clock: number) {
       const seen = screen.placeholders
-      details.visible = seen !== undefined
-      headline.visible = seen?.headline !== undefined
-      if (!seen) return
+      pulse(clock)
+      const line = seen?.summary
+      buttons.visible = seen?.isSearching ?? false
+      for (const { y, width, part } of summary) {
+        part.visible = line !== undefined
+        if (line !== undefined) put(part, width, line + y)
+      }
+      details.visible = seen !== undefined && seen.top < seen.bottom
+      if (!seen || !details.visible) return
       const height = seen.bottom - seen.top
       details.scale.set(SCREEN.width, height, 1)
       details.position.y = SCREEN.height / 2 - seen.top - height / 2
       shapes.repeat.y = height / PLACEHOLDERS
       shapes.offset.y = 1 - (seen.scrolled % PLACEHOLDERS + height) / PLACEHOLDERS
-      if (seen.headline !== undefined) headline.position.set(42 + 190 - SCREEN.width / 2, SCREEN.height / 2 - seen.headline - 24, 0)
-      details.material.opacity = headline.material.opacity = 0.62 + 0.38 * Math.cos(clock * Math.PI * 2 / 1.7)
     },
   }
 }

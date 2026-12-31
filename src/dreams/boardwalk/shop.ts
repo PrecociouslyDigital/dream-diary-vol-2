@@ -1,6 +1,6 @@
 import {
-  Box3, BoxGeometry, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Plane, PlaneGeometry, Scene, Shape,
-  PointLight, ShapeGeometry, SphereGeometry, Vector2, Vector3, Object3D,
+  Box3, BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, LatheGeometry, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Plane, PlaneGeometry, Scene, Shape,
+  PointLight, ShapeGeometry, SphereGeometry, TubeGeometry, Vector2, Vector3, Object3D,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { match } from 'ts-pattern'
@@ -61,7 +61,7 @@ const buildShell = async (batch: Batch): Promise<Object3D[]> => {
 
 const SHUT = 0.06
 
-/** A glass door with a bell on it, which swings open for anyone close by. */
+/** A glass door with a bell over it, which swings open for anyone close by. */
 const buildDoor = () => {
   const paint = new MeshStandardMaterial({ color: '#5d6b62', roughness: 0.55 })
   const steel = new MeshStandardMaterial({ color: '#b9bcb8', roughness: 0.3, metalness: 0.7 })
@@ -81,21 +81,33 @@ const buildDoor = () => {
   part(new MeshStandardMaterial({ color: '#dfe8e4', transparent: true, opacity: 0.16, depthWrite: false }), DOOR.width - rail * 2, DOOR.height - foot - rail, 0, (foot + DOOR.height - rail) / 2, 0.008)
   const bar = new Mesh(new CylinderGeometry(0.014, 0.014, 0.4, 8), steel)
   bar.position.set(-DOOR.width + 0.1, 1.05, -0.06)
+  hinge.add(leaf, bar)
+
+  // The bracket is on the frame above the hinges. The bell hangs just clear of the top of the door.
+  const bracket = new Group()
+  bracket.position.set(DOOR.x + DOOR.width / 2 + 0.02, DOOR.height, -0.075)
+  const iron = new MeshStandardMaterial({ color: '#6b5226', roughness: 0.4, metalness: 0.7 })
+  const plate = new Mesh(new BoxGeometry(0.032, 0.062, 0.008), iron)
+  plate.position.set(0, 0.035, -0.004)
+  const curl = [[0, 0.035, -0.008], [0.004, 0.09, -0.03], [-0.012, 0.15, -0.045], [-0.055, 0.178, -0.055], [-0.095, 0.16, -0.06], [-0.1, 0.13, -0.06]] as const
+  const arm = new Mesh(new TubeGeometry(new CatmullRomCurve3(curl.map(at => new Vector3(...at))), 32, 0.006, 8), iron)
   const bell = new Group()
-  bell.position.set(-DOOR.width / 2, DOOR.height - 0.06, -0.09)
-  const cup = new Mesh(new SphereGeometry(0.038, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), brass)
-  const spring = new Mesh(new CylinderGeometry(0.004, 0.004, 0.09, 6), brass)
-  spring.position.y = 0.07
-  bell.add(cup, spring)
-  hinge.add(leaf, bar, bell)
+  bell.position.set(-0.1, 0.13, -0.06)
+  const profile = [[0.001, -0.018], [0.019, -0.022], [0.028, -0.036], [0.032, -0.066], [0.038, -0.086], [0.052, -0.1]] as const
+  const cup = new Mesh(new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), 28), Object.assign(brass, { side: DoubleSide }))
+  const clapper = new Mesh(new SphereGeometry(0.012, 12, 8), iron)
+  clapper.position.y = -0.1
+  const stem = new Mesh(new CylinderGeometry(0.004, 0.004, 0.022, 6), iron)
+  stem.position.y = -0.009
+  bell.add(cup, clapper, stem)
+  bracket.add(plate, arm, bell)
 
   let [open, shaking] = [0, 0]
   return {
-    hinge,
+    hinge, bracket,
     jingle() { ringBell(); shaking = 1 },
     get isOpening() { return open > 0.3 },
-    /** Whether the door has just swung shut. */
-    update(seconds: number, feet: Vector3): boolean {
+    update(seconds: number, feet: Vector3): 'opened' | 'shut' | undefined {
       const before = open
       const distance = Math.hypot(feet.x - DOOR.x, feet.z)
       const wanted = distance < 1.05 && Math.abs(feet.y) < 1 ? 1 : 0
@@ -103,7 +115,7 @@ const buildDoor = () => {
       shaking *= Math.exp(-1.5 * seconds)
       hinge.rotation.y = -open * 1.75
       bell.rotation.z = Math.sin(performance.now() / 34) * 0.35 * shaking
-      return before >= SHUT && open < SHUT
+      return before < SHUT && open >= SHUT ? 'opened' : before >= SHUT && open < SHUT ? 'shut' : undefined
     },
   }
 }
@@ -242,6 +254,7 @@ const stockShop = async () => {
     goods,
     /** Hides the goods behind back panels. `eye` is in the shop's own coordinates. */
     hideBacks(eye: Vector3) { for (const { shown, front } of faces) shown.visible = front.distanceToPoint(eye) > 0 },
+    showAll() { for (const { shown } of faces) shown.visible = true },
   }
 }
 
@@ -392,11 +405,11 @@ const buildRoom = async () => {
   buildHookSides(fine)
   const { group: tubes, lamps } = buildTubes()
   const door = buildDoor()
-  const [units, { goods, hideBacks }, pan, clutter, wet, camera] = await Promise.all([shelfSides(), stockShop(), buildPan(), buildClutter(), buildSign(), buildCamera()])
+  const [units, { goods, hideBacks, showAll }, pan, clutter, wet, camera] = await Promise.all([shelfSides(), stockShop(), buildPan(), buildClutter(), buildSign(), buildCamera()])
   const [clerk, woman] = await Promise.all([cashier(at(-3.05, -1.9)), panHolder({ beside: new Vector3(...BESIDE_PAN), pan: new Vector3(...PAN), grip: pan.grip })])
 
   const room = new Group()
-  for (const part of [batch.build(), door.hinge, units, fine.build(), goods, pan.burner, ...clutter, wet.sign, camera.body, clerk.body, woman.body, ...surfaces]) room.add(fullbright(part))
+  for (const part of [batch.build(), door.hinge, door.bracket, units, fine.build(), goods, pan.burner, ...clutter, wet.sign, camera.body, clerk.body, woman.body, ...surfaces]) room.add(fullbright(part))
   room.add(tubes, pan.pan)
 
   const flicker = lamps[FLICKERING]!
@@ -410,8 +423,9 @@ const buildRoom = async () => {
     woman,
     wet,
     camera,
-    /** Hides the goods behind back panels. `eye` is in world coordinates. */
+    /** Hides the goods that nobody can see from the street. `eye` is in world coordinates. */
     hideBacks(eye: Vector3) { hideBacks(room.worldToLocal(eye.clone())) },
+    showAll,
     reset() {
       wet.standUp()
       woman.leave()
@@ -444,10 +458,11 @@ export const shop: DreamScene = {
     camera: { shot: { feet: [-1.9, 0, -3.4], yaw: 146, pitch: 17, fov: 34 }, picturedAt: 5 },
     sign: { shot: { feet: [-1.2, 0, -3], yaw: 38, pitch: -28, fov: 72 }, picturedAt: 1 },
     gumballs: { shot: { feet: [1.9, 0, -2.2], yaw: -112, pitch: -22, fov: 60 }, picturedAt: 1 },
+    bell: { shot: { feet: [0.9, 0, -1.5], yaw: 194, pitch: 22, fov: 34 }, picturedAt: 1 },
     outside: { shot: { feet: [0.75, 0, -0.8], yaw: 172, pitch: 0, fov: 78 }, picturedAt: 2 },
   },
   async load(stage) {
-    const { room, door, pan, clerk, woman, wet, camera, flicker, hideBacks, reset } = await theShop()
+    const { room, door, pan, clerk, woman, wet, camera, flicker, showAll, reset } = await theShop()
     const scene = new Scene()
     scene.background = new Color(OUTSIDE)
 
@@ -459,6 +474,7 @@ export const shop: DreamScene = {
     const moveIn = () => {
       room.position.set(0, 0, 0)
       room.visible = true
+      showAll()
       scene.add(room)
     }
     moveIn()
@@ -486,12 +502,12 @@ export const shop: DreamScene = {
           },
           update(seconds, player) {
             flicker(seconds)
-            hideBacks(player.eye.position)
             if (Math.hypot(player.feet.x - DOOR.x, player.feet.z) > GREETING) sayOnce(LINES.hello)
             wet.rest(seconds)
             clerk.update(player)
             camera.watch(seconds, player.eye.position)
-            if (door.update(seconds, player.feet) && !hasRung) {
+            // The first ring is the door shutting behind the player. After that, it rings when they open it.
+            if (door.update(seconds, player.feet) === (hasRung ? 'opened' : 'shut')) {
               hasRung = true
               door.jingle()
             }

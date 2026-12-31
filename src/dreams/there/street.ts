@@ -23,10 +23,12 @@ const SUN_IN_PHOTO = 0.63
 const loadMaterials = async () => {
   const [ashlar, stone, brick, asphalt, paving, kerb, iron, wood, cloth] = await Promise.all([
     material('ashlar', { vertexColors: true, roughness: 0.95 }), material('concrete', { vertexColors: true, roughness: 0.95 }), material('brick', { vertexColors: true, roughness: 0.95 }),
-    material('asphalt', { color: '#8d8d90', roughnessMap: null, roughness: 1 }), material('pouredConcrete', { vertexColors: true, color: '#aaa59b', roughness: 0.95 }),
+    material('asphalt', { color: '#8d8d90', roughnessMap: null, roughness: 1 }), material('pouredConcrete', { vertexColors: true, color: '#adafa8', roughness: 0.95 }),
     material('granite', { color: '#b9b6b0', roughness: 0.8 }), material('castIron', { vertexColors: true, roughness: 0.55, metalness: 0.35, normalScale: new Vector2(1.6, 1.6), side: DoubleSide }),
     material('doorWood', { vertexColors: true, roughness: 0.42 }), material('curtain', { vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide }),
   ])
+  // Fakes light from the bright houses opposite, so the pavement stays pale in the shade.
+  Object.assign(paving, { emissive: new Color('#e2e8dc'), emissiveMap: paving.map, emissiveIntensity: 0.85 })
   return {
     ashlar, stone, brick, asphalt, paving, kerb, iron, wood, cloth, shadow: shadowsOnCloth(),
     plain: new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: DoubleSide }),

@@ -1,3 +1,4 @@
+import { KEEPS_GROUND } from './engine/afterimage.ts'
 import { match } from 'ts-pattern'
 import { namesUsedBy } from './engine/assets.ts'
 import type { Carried, CloseUp, Dream, DreamScene, Shot, Visit, World } from './engine/dream.ts'
@@ -195,7 +196,7 @@ const dreamThrough = async ({ scenes }: Dream, { worlds, uses }: Ready, from: { 
     }
     if (world.carried && player.glance > 0) {
       kept = world.carried
-      stage.afterimage = stage.remember(world.scene)
+      stage.afterimage = KEEPS_GROUND ? stage.remember(world.scene) : undefined
       waking = { fov: stage.camera.fov }
     }
   }
