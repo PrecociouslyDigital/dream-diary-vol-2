@@ -1,5 +1,6 @@
 import { EffectAttribute, Effect } from 'postprocessing'
 import { Box2, DepthTexture, HalfFloatType, Matrix4, PerspectiveCamera, Uniform, Vector2, Vector3, WebGLRenderTarget, type Color, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three'
+import { METRES_AHEAD } from './depth.ts'
 import { openingOnScreen } from './opening.ts'
 
 /** A room from the next scene that can be seen from this one. Only `DoorwayEffect` draws it, so the scene needs a stand-in behind the opening. */
@@ -25,7 +26,7 @@ export class DoorwayEffect extends Effect {
   readonly #peephole = new PerspectiveCamera()
 
   constructor(scene: Scene, eye: PerspectiveCamera, doorway: Doorway) {
-    super('DoorwayEffect', `
+    super('DoorwayEffect', `${METRES_AHEAD}
       uniform sampler2D room;
       uniform sampler2D roomDepth;
       uniform float clearness;
@@ -39,7 +40,7 @@ export class DoorwayEffect extends Effect {
         vec4 far = unproject * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
         vec3 way = normalize(far.xyz / far.w - eye);
         float slant = dot(way, ahead);
-        float street = -getViewZ(depth) / slant;
+        float street = metresAhead(depth) / slant;
         float isShown;
         if (eye.z > door.z) {
           // Outside, show the room only through the opening, where nothing is in front of it.
@@ -47,7 +48,11 @@ export class DoorwayEffect extends Effect {
           vec3 hit = eye + way * reach - door;
           isShown = step(reach, street + 0.02) * step(0.0, reach) * step(abs(hit.x), opening.x * 0.5) * step(0.0, hit.y) * step(hit.y, opening.y);
         } else {
-          float there = -getViewZ(texture2D(roomDepth, uv).r) / slant;
+          float far = texture2D(roomDepth, uv).r;
+          #ifdef USE_REVERSED_DEPTH_BUFFER
+            far = 1.0 - far;
+          #endif
+          float there = metresAhead(far) / slant;
           isShown = step(there, street + 0.03 + there * 0.02);
         }
         colour = vec4(mix(film.rgb, seen.rgb + film.rgb * (1.0 - seen.a), clearness * isShown), film.a);

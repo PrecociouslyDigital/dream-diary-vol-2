@@ -1,4 +1,5 @@
 import { Effect, EffectAttribute } from 'postprocessing'
+import { METRES_AHEAD } from './depth.ts'
 import { Matrix4, Uniform, Vector3, type Color, type PerspectiveCamera } from 'three'
 
 /** Haze that is thickest on the ground and thins with height. */
@@ -26,13 +27,13 @@ export class AirEffect extends Effect {
   readonly #eye: PerspectiveCamera
 
   constructor(eye: PerspectiveCamera, { toSun, bright, dim, skyBright, skyDim, disc, density, thinsBy }: Air) {
-    super('AirEffect', `
+    super('AirEffect', `${METRES_AHEAD}
       uniform mat4 unproject;
       uniform vec3 eye, ahead, toSun, bright, dim, skyBright, skyDim, disc;
       void mainImage(const in vec4 seen, const in vec2 uv, const in float depth, out vec4 colour) {
         vec4 far = unproject * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
         vec3 way = normalize(far.xyz / far.w - eye);
-        float reach = depth == 1.0 ? ${REACH.toFixed(1)} : -getViewZ(depth) / dot(way, ahead);
+        float reach = depth == 1.0 ? ${REACH.toFixed(1)} : metresAhead(depth) / dot(way, ahead);
         float rise = way.y * reach / ${thinsBy.toFixed(1)};
         float thinning = abs(rise) < 0.001 ? 1.0 : (1.0 - exp(-rise)) / rise;
         float clear = exp(-${density.toFixed(6)} * exp(-max(eye.y, 0.0) / ${thinsBy.toFixed(1)}) * reach * thinning);

@@ -39,7 +39,10 @@ export class Afterimage {
         void main() {
           at = position.xy * 0.5 + 0.5;
           float far = textureLod(depth, clamp(at, 0.002, 0.998), 0.0).r;
-          vec4 place = unproject * vec4(position.xy, far * 2.0 - 1.0, 1.0);
+          #ifndef USE_REVERSED_DEPTH_BUFFER
+            far = far * 2.0 - 1.0;
+          #endif
+          vec4 place = unproject * vec4(position.xy, far, 1.0);
           spot = place.xyz / place.w;
           gl_Position = projectionMatrix * viewMatrix * vec4(spot, 1.0);
         }`,

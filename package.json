@@ -10,6 +10,7 @@
     "play": "node tools/play.ts",
     "skip": "node tools/skip.ts",
     "weigh": "node tools/weigh.ts",
+    "overlaps": "node tools/overlaps.ts",
     "handover": "node tools/handover.ts",
     "phone": "node tools/phone.ts",
     "playtest": "node tools/playtest.ts",

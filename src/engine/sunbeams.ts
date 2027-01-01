@@ -1,4 +1,5 @@
 import { Effect, EffectAttribute } from 'postprocessing'
+import { METRES_AHEAD } from './depth.ts'
 import { Matrix4, Uniform, Vector3, type Color, type DirectionalLight, type PerspectiveCamera } from 'three'
 
 /** Shafts of sunlight in the air, wherever nothing blocks the sun. */
@@ -27,7 +28,7 @@ export class SunbeamsEffect extends Effect {
 
   constructor(eye: PerspectiveCamera, beams: Beams) {
     const steps = beams.steps ?? USUAL_STEPS
-    super('SunbeamsEffect', `
+    super('SunbeamsEffect', `${METRES_AHEAD}
       uniform highp sampler2DShadow shade;
       uniform mat4 toShade;
       uniform mat4 unproject;
@@ -39,7 +40,7 @@ export class SunbeamsEffect extends Effect {
       void mainImage(const in vec4 seen, const in vec2 uv, const in float depth, out vec4 colour) {
         vec4 far = unproject * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
         vec3 way = normalize(far.xyz / far.w - eye);
-        float reach = min(-getViewZ(depth) / dot(way, ahead), ${REACH.toFixed(1)});
+        float reach = min(metresAhead(depth) / dot(way, ahead), ${REACH.toFixed(1)});
         float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
         float lit = 0.0;
         for (int i = 0; i < ${steps}; i++) {
@@ -50,7 +51,12 @@ export class SunbeamsEffect extends Effect {
           vec3 spot = eye + way * along;
           spot.xz = mod(spot.xz - (${beams.corner.toFixed(3)}), ${beams.period.toFixed(3)}) + (${beams.corner.toFixed(3)});
           vec4 place = toShade * vec4(spot, 1.0);
-          lit += texture(shade, vec3(place.xy, place.z - 0.001)) * (to * to - from * from) * reach * exp(-along * ${beams.density.toFixed(5)});
+          #ifdef USE_REVERSED_DEPTH_BUFFER
+            float near = place.z + 0.001;
+          #else
+            float near = place.z - 0.001;
+          #endif
+          lit += texture(shade, vec3(place.xy, near)) * (to * to - from * from) * reach * exp(-along * ${beams.density.toFixed(5)});
         }
         // Air sends most of the light onwards, so beams are brightest when you look towards the sun.
         float facing = dot(way, toSun);

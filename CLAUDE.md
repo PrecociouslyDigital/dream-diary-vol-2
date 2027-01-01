@@ -25,11 +25,12 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 - `npm run search -- <model|material|sky> <query>...` searches Poly Haven, ambientCG and Objaverse. It saves a numbered contact sheet to `.cache/search/`.
 - `npm run inspect -- <ref>...` takes a model that `search` found, by its Objaverse uid or Poly Haven id. It saves pictures of it from four sides to `.cache/inspect/`, and lists its size, skeleton, animations and materials. Run it before adding a model to the manifest.
 - `npm run assets` downloads and shrinks everything in `assets.manifest.ts`, and writes `CREDITS.md`.
-- `npm run shoot -- <scene>...` saves a picture of each scene's shot to `shots/`. Add a time, as in `shop-clerk@2.4`, to see that many seconds in. `npm run shoot -- gallery` draws every model with its name and size, and `gallery=gondola,skiff` draws only those.
+- `npm run shoot -- <scene>...` saves a picture of each scene's shot to `shots/`. Add a time, as in `shop-clerk@2.4`, to see that many seconds in. Add a spot, as in `mall:-12,0,1.2,0,-25,64,2`, to take a picture from there. The numbers are x, y, z, yaw, pitch, fov and seconds, and several spots in one scene load it once. `npm run shoot -- gallery` draws every model with its name and size, and `gallery=gondola,skiff` draws only those.
 - `npm run check` type-checks and runs the tests. The tests walk through each place with the real physics, so run them after moving anything solid.
 - `npm run play -- <scene> <keys> <seconds>` plays the game in a real browser. It reports errors, how long frames took in each scene, and how many triangles each scene drew in a frame, at most and usually. `npm run play -- 'street&at=0,10.2,1.3' KeyW 30` starts at a chosen spot.
 - `npm run skip -- <scene> <times> [<seconds>]` skips through the dreams faster than they load. It checks that the loading screen comes up, and lists the longest pauses. The seconds hold up each download. Run it after changing how anything loads.
 - `npm run weigh -- <scene>` lists the shapes that cost the most triangles in one frame. Run it when a scene gets heavy.
+- `npm run overlaps -- <scene> [<x,y,z>] [<metres>]` finds surfaces that lie in the same place, which flicker as the player moves. Run it after building something out of boxes.
 - `npm run handover -- <scene> <keys>` ends a dream with those keys, such as `Tab,Tab`, and saves `shots/handover.png`. It shows how the next dream comes in, slowed down. It takes about two minutes.
 - `npm run phone -- <taps>...` saves `shots/phone.png`, a picture of the maps app for each list of taps, such as `400,1810+300,472`. `open` is the app as it starts. The grey bars that pulse are not in it.
 - `npm run playtest -- <scene> [<title>]` builds `dist/playtest.html`, which opens on that scene. For a playtest artifact, use it as `index.html`, along with everything else in `dist` except `_headers`.
@@ -47,7 +48,7 @@ This is a personal project, so work directly on `main`. Commit and push at each 
 ## Adding things
 
 - **An asset**: search, look at the contact sheet, add it to `assets.manifest.ts`, run `npm run assets`, then check it in the gallery. Many Objaverse models arrive lying down or at a strange size. Fix those with `turn` and `height` in the manifest. Sounds come from Freesound and need `ffmpeg`.
-- **A dream**: add a folder in `src/dreams/` that exports a `Dream`, then list it in `src/dreams/index.ts`. Each scene opens on its shot. A scene's `begin` runs every time someone enters it, so reset everything there. Give each dream something that ends it, by returning `'leaving'` from its last scene. List its sounds in `sounds`, so they load early and show up in the credits.
+- **A dream**: add a folder in `src/dreams/` that exports a `Dream`, then list it in `src/dreams/index.ts`. Each scene opens on its shot. A scene's `begin` runs every time someone enters it, so reset everything there. Give each dream something that ends it, by returning `'leaving'` from its last scene. Return `'returning'` to go back to the scene before. List its sounds in `sounds`, so they load early and show up in the credits.
 - **A dream's details**: write them in `BRIEF.md` in the dream's folder. Include the dream in the dreamer's words, which shots are approved, and what they said about the full game.
 - **A prop the dreamer may want to move**: add it with `place`, which gives it a name.
 - **A prop that gets knocked over**: list it in the scene's `loose`. The wet floor sign in the shop is one.

@@ -1,6 +1,7 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, PlaneGeometry, RepeatWrapping, RGBAFormat, type Color, type Scene, type Texture, type Vector3 } from 'three'
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, Plane, PlaneGeometry, RepeatWrapping, RGBAFormat, type Color, type Scene, Vector3, type Texture } from 'three'
 import { Water } from 'three/addons/objects/Water.js'
 import { dice } from './kit.ts'
+import { drawMirrored } from './mirror.ts'
 
 const SIZE = 256
 
@@ -52,10 +53,12 @@ export const pourWater = (scene: Scene, { width, depth, sky, toSun, sunlight, mu
       vec3 up = normalize(vec3(tilt.x * 0.34, 1.0, tilt.y * 0.34));
       vec2 straight = mirrorCoord.xy / mirrorCoord.w;
       // Only ever away from the horizon, because there is nothing to mirror on the other side of it.
-      vec2 bent = straight - vec2(tilt.x * 0.012, abs(tilt.y) * 0.03);
+      // The picture ends at the bottom of the screen, so everything that reads below a spot shrinks there.
+      float room = min(1.0, straight.y * 9.0);
+      vec2 bent = straight - vec2(tilt.x * 0.012, abs(tilt.y) * 0.03) * room;
       // Ripples too small to see stretch a reflection downwards.
       vec3 mirrored = vec3(0.0);
-      for (int i = 0; i < 5; i++) mirrored += min(texture2D(mirrorSampler, bent - vec2(0.0, float(i) * 0.009)).rgb, vec3(1.6)) / 5.0;
+      for (int i = 0; i < 5; i++) mirrored += min(texture2D(mirrorSampler, bent - vec2(0.0, float(i) * 0.009 * room)).rgb, vec3(1.6)) / 5.0;
       float shine = 0.03 + 0.97 * pow(1.0 - max(dot(toEye, up), 0.0), 4.0);
       // Rough water never turns into a perfect mirror.
       shine = min(shine, 0.82);
@@ -65,11 +68,7 @@ export const pourWater = (scene: Scene, { width, depth, sky, toSun, sunlight, mu
     }`
   const mirror = water.onBeforeRender
   water.onBeforeRender = (...args) => {
-    // The stage draws the sky in its own pass, so the scene has no background at this point.
-    const { background } = scene
-    scene.background = sky
-    mirror.apply(water, args)
-    scene.background = background
+    drawMirrored(scene, { sky, surface: new Plane(new Vector3(0, 1, 0), -water.position.y) }, () => mirror.apply(water, args))
   }
   return { water, flow(seconds) { water.material.uniforms['time']!.value += seconds } }
 }

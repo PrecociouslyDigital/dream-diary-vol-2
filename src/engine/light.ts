@@ -196,14 +196,23 @@ export const openToSky = (root: Object3D, sky: Texture, turn: number, strength: 
   }
 })
 
-/** Lets everything in `root` reflect a picture of its surroundings, without the picture lighting it. Use it with `bakeLight`, which already has that light. */
-export const reflectOnly = (root: Object3D, surroundings: Texture, strength: number) => {
+/** A picture from `reflectionsAt`, where it was taken from, and two opposite corners of the room. */
+export type Surroundings = { seen: Texture; from: Metres; low: Metres; high: Metres }
+/** Lets everything in `root` reflect a picture of the room, without the picture lighting it. Reflections line up with the walls. Use it with `bakeLight`, which already has that light. */
+export const reflectOnly = (root: Object3D, { seen, from, low, high }: Surroundings, strength: number) => {
   root.traverse(part => {
     if (!(part instanceof Mesh)) return
-    for (const material of [part.material].flat() as Material[]) if (material instanceof MeshStandardMaterial) Object.assign(material, { envMap: surroundings, envMapIntensity: strength })
+    for (const material of [part.material].flat() as Material[]) if (material instanceof MeshStandardMaterial) Object.assign(material, { envMap: seen, envMapIntensity: strength })
   })
   const shiny = swap(ShaderChunk.lights_fragment_maps, /iblIrradiance \+= getIBLIrradiance\( geometryNormal \);/, '')
-  patch(root, 'reflect only', shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', shiny) })
+  const place = (spot: Metres) => `vec3( ${spot.map(n => n.toFixed(3)).join()} )`
+  const onWalls = swap(ShaderChunk.envmap_physical_pars_fragment, /reflectVec = transformDirectionByInverseViewMatrix\( reflectVec, viewMatrix \);/, `$&
+		vec3 shinyAt = ( ( vec4( - vViewPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
+		vec3 toWalls = ( mix( ${place(low)}, ${place(high)}, step( 0.0, reflectVec ) ) - shinyAt ) / reflectVec;
+		reflectVec = normalize( shinyAt + reflectVec * max( min( min( toWalls.x, toWalls.y ), toWalls.z ), 0.0 ) - ${place(from)} );`)
+  patch(root, 'reflect only', shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', shiny).replace('#include <envmap_physical_pars_fragment>', onWalls)
+  })
 }
 
 /** Brightens the baked light on everything in `root`. Call it after `bakeLight`. */
@@ -232,6 +241,22 @@ export const weather = <M extends MeshStandardMaterial>(material: M, strength = 
 		float shade = ( streak - 0.5 ) * 0.5 + ( cloud( onWall * 0.045 ) - 0.5 ) * 0.28;
 		diffuseColor.rgb = mix( luminance( diffuseColor.rgb ) * vec3( 0.93, 1.0, 1.1 ), diffuseColor.rgb, 0.15 );
 		diffuseColor.rgb *= 1.0 + shade * ${strength.toFixed(2)};
+	}`)
+  })
+  return material
+}
+
+/** Lays a material's texture on from three sides, so that it doesn't stretch on curves. It ignores the shape's UVs, and changes the material it is given. */
+export const wrapped = <M extends Material & { map: Texture | null }>(material: M): M => {
+  const { x, y } = material.map!.repeat
+  patchOne(material, `wrapped ${x} ${y}`, shader => {
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 wrapAt;\nvarying vec3 wrapOut;\nvoid main() {\n\twrapAt = position;\n\twrapOut = normal;')
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec3 wrapAt;\nvarying vec3 wrapOut;\nvoid main() {').replace('#include <map_fragment>', `
+	{
+		vec3 share = pow( abs( normalize( wrapOut ) ), vec3( 5.0 ) );
+		share /= share.x + share.y + share.z;
+		vec2 size = vec2( ${x.toFixed(5)}, ${y.toFixed(5)} );
+		diffuseColor.rgb *= texture2D( map, wrapAt.zy * size ).rgb * share.x + texture2D( map, wrapAt.xz * size ).rgb * share.y + texture2D( map, wrapAt.xy * size ).rgb * share.z;
 	}`)
   })
   return material
