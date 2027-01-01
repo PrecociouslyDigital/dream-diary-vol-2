@@ -97,7 +97,7 @@ const layTable = async () => {
   const [salad, fork, tankard] = await Promise.all([buildSalad(), model('woodenFork'), model('tankard')])
   const y = TABLE_TOP
   return [
-    place('valhalla salad', salad, { at: [HIM.x - 0.7, y, HIM.z + 0.03] }),
+    place('valhalla salad', salad, { at: [HIM.x - 0.72, y, HIM.z + 0.02] }),
     place('valhalla fork', fork, { at: [HIM.x - 0.78, y, HIM.z + 0.3], turn: [0, 168, 0] }),
     place('valhalla tankard', tankard, { at: [HIM.x - 0.5, y, HIM.z - 0.47], turn: [0, -50, 0] }),
   ]
@@ -115,6 +115,7 @@ export const meadHall: DreamScene = {
   shot: START,
   picturedAt: 1,
   closeUps: {
+    hand: { shot: { ...AT_HIM, pitch: -13, yaw: -46, fov: 16 }, picturedAt: 0.5 },
     him: { shot: AT_HIM, picturedAt: 0.5 },
     face: { shot: { ...AT_HIM, pitch: -2, fov: 20 }, picturedAt: 0.5 },
     salad: { shot: { ...AT_HIM, pitch: -12, fov: 22 }, picturedAt: 0.5 },

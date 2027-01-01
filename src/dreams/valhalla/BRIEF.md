@@ -13,14 +13,14 @@ It is a very short, small and sweet scene. He says two lines:
 
 ## The shots
 
-1. Looking at him across the table. Not approved yet.
+1. Looking at him across the table. The dreamer called it great.
 
 The dreamer chose the model for him. He is meant to look bearded and weary. He does not move or eat, he just contemplates his salad.
 
 ## In the game
 
 - The player sits across the table from him and cannot get up or turn right round. He is about 45 degrees to their left.
-- Looking at him starts his lines. Until then, nothing happens.
+- Looking at him for two seconds starts his lines. Until then, nothing happens.
 - The windows light him from the front.
 - There is no meat on the table.
 - A fire crackles. Under it is quiet fighting, which echoes in through the window behind the player.

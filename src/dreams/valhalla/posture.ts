@@ -7,10 +7,10 @@ const STANDING = { waist: at(0, 1, -0.06), neck: at(0, 1.46, 0.03), hip: at(0.14
 /** How high his hips are when he sits, above the soles of his feet. */
 const SEATED = 0.54
 const BENT = { waist: 23, neck: 8, tilt: 11, hips: 78 }
-/** One elbow is on the table with the cheek resting on that hand. The other arm lies beside the bowl. `palm` is the way the palm faces. */
+/** One elbow is on the table with the cheek resting on that hand. The other arm lies beside the bowl, with the hand on its side. `palm` is the way the palm faces. */
 const ARMS = {
   right: { elbow: at(-0.215, 0.82, 0.39), wrist: at(-0.135, 1.04, 0.395), palm: at(1, 0.1, -0.25) },
-  left: { elbow: at(0.33, 0.83, 0.34), wrist: at(0.17, 0.805, 0.5), palm: at(0, -1, 0) },
+  left: { elbow: at(0.33, 0.83, 0.34), wrist: at(0.17, 0.831, 0.5), palm: at(-1, -0.15, -0.6) },
 }
 
 const mirror = (v: Vector3, side: number) => v.clone().setX(v.x * side)

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BoxGeometry, type BufferGeometry } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { HIM, PLAYER } from '../src/dreams/valhalla/plan.ts'
+import { FLOOR, HIM, HIS_TABLE, PLAYER, TABLE_TOP } from '../src/dreams/valhalla/plan.ts'
 import { sitDown } from '../src/dreams/valhalla/posture.ts'
 import { BEGINNING, next, SILENCE, type Story } from '../src/dreams/valhalla/story.ts'
+import { io } from '../tools/gltf.ts'
 
 const STEP = 1 / 60
 const run = (seconds: number, isLooking: (time: number) => boolean) => {
@@ -23,13 +24,13 @@ const run = (seconds: number, isLooking: (time: number) => boolean) => {
 test('he says nothing until the player looks at him', () => {
   assert.deepEqual(run(300, () => false), { said: [], over: undefined })
   // Glancing past him doesn't count.
-  assert.deepEqual(run(60, time => time % 2 < 0.3).said, [])
+  assert.deepEqual(run(60, time => time % 3 < 1.5).said, [])
 })
 
-test('after one look he says both lines, and the dream ends after a silence', () => {
-  const { said, over } = run(60, time => time > 5 && time < 6)
+test('after a two second look he says both lines, and the dream ends after a silence', () => {
+  const { said, over } = run(60, time => time > 5 && time < 7.5)
   assert.equal(said.length, 2)
-  assert.ok(said[0]!.at > 5 && said[0]!.at < 6.1)
+  assert.ok(said[0]!.at > 7 && said[0]!.at < 7.1)
   assert.ok(over !== undefined && over - said[1]!.at > SILENCE)
 })
 
@@ -48,4 +49,21 @@ test('sitting down keeps his feet on the floor and his head above the table', ()
   const { min, max } = seated.boundingBox!
   assert.ok(Math.abs(min.y) < 0.04, `his feet are at ${min.y}`)
   assert.ok(max.y > 1.1 && max.y < 1.5, `the top of his head is at ${max.y}`)
+})
+
+test('his arms rest on the table without going through it', async () => {
+  const model = (await io.read('public/assets/models/oldViking.glb')).getRoot().listMeshes()[0]!.listPrimitives()[0]!
+  const standing = new BufferGeometry()
+  for (const [name, semantic] of [['position', 'POSITION'], ['normal', 'NORMAL']] as const) standing.setAttribute(name, new BufferAttribute(new Float32Array(model.getAttribute(semantic)!.getArray()!), 3))
+  standing.setIndex([...model.getIndices()!.getArray()!])
+  const [before, after] = [standing.getAttribute('position'), sitDown(standing).getAttribute('position')]
+  const [edge, top] = [HIM.x - HIS_TABLE.right, TABLE_TOP - FLOOR]
+  const isArm = (i: number) => before.getY(i) > 0.7 && Math.abs(before.getX(i)) > 0.28
+  for (const side of [-1, 1]) {
+    const heights = Array.from({ length: after.count }, (_, i) => i).filter(i => isArm(i) && Math.sign(before.getX(i)) === side && after.getZ(i) > edge).map(i => after.getY(i) - top)
+    const lowest = Math.min(...heights)
+    assert.ok(lowest > -0.002, `one arm is ${(-lowest * 100).toFixed(1)} cm into the table`)
+    // The cheek rests on the other hand, so only the left one lies down.
+    if (side > 0) assert.ok(lowest < 0.01, 'his hand floats above the table')
+  }
 })

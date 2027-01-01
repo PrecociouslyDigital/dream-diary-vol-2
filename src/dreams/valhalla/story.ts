@@ -6,7 +6,7 @@ const LINES = {
   second: { says: 'Impossible to get good vegetarian food around here', seconds: 4.8 },
 } as const
 /** How long the player has to look at him before he speaks. */
-const A_LOOK = 0.7
+const A_LOOK = 2
 /** The wait after his last line, before the dream ends. */
 export const SILENCE = 15
 
