@@ -51,15 +51,16 @@ export const pourWater = (scene: Scene, { width, depth, sky, toSun, sunlight, mu
       vec2 tilt = fine * 0.5 + broad * 0.2;
       vec3 up = normalize(vec3(tilt.x * 0.34, 1.0, tilt.y * 0.34));
       vec2 straight = mirrorCoord.xy / mirrorCoord.w;
-      vec2 bent = straight + tilt * vec2(0.012, 0.03);
+      // Only ever away from the horizon, because there is nothing to mirror on the other side of it.
+      vec2 bent = straight - vec2(tilt.x * 0.012, abs(tilt.y) * 0.03);
       // Ripples too small to see stretch a reflection downwards.
       vec3 mirrored = vec3(0.0);
-      for (int i = 0; i < 5; i++) mirrored += min(texture2D(mirrorSampler, bent + vec2(0.0, (float(i) - 1.0) * 0.011)).rgb, vec3(12.0)) / 5.0;
+      for (int i = 0; i < 5; i++) mirrored += min(texture2D(mirrorSampler, bent - vec2(0.0, float(i) * 0.009)).rgb, vec3(1.6)) / 5.0;
       float shine = 0.03 + 0.97 * pow(1.0 - max(dot(toEye, up), 0.0), 4.0);
       // Rough water never turns into a perfect mirror.
       shine = min(shine, 0.82);
       float glint = pow(max(dot(reflect(-sunDirection, normalize(vec3(tilt.x * 0.6, 1.0, tilt.y * 0.6))), toEye), 0.0), 160.0);
-      vec3 mirroredThroughAir = mix(haze, mirrored, exp(-away * 0.0006));
+      vec3 mirroredThroughAir = mix(haze, mirrored, exp(-away * 0.00012));
       gl_FragColor = vec4(mix(waterColor, mirroredThroughAir, shine) + sunColor * glint, 1.0);
     }`
   const mirror = water.onBeforeRender

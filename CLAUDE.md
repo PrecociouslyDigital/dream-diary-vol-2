@@ -27,7 +27,7 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 - `npm run assets` downloads and shrinks everything in `assets.manifest.ts`, and writes `CREDITS.md`.
 - `npm run shoot -- <scene>...` saves a picture of each scene's shot to `shots/`. Add a time, as in `shop-clerk@2.4`, to see that many seconds in. `npm run shoot -- gallery` draws every model with its name and size, and `gallery=gondola,skiff` draws only those.
 - `npm run check` type-checks and runs the tests. The tests walk through each place with the real physics, so run them after moving anything solid.
-- `npm run play -- <scene> <keys> <seconds>` plays the game in a real browser. It reports errors, how long frames took in each scene, and the most triangles drawn in one frame. `npm run play -- 'street&at=0,10.2,1.3' KeyW 30` starts at a chosen spot.
+- `npm run play -- <scene> <keys> <seconds>` plays the game in a real browser. It reports errors, how long frames took in each scene, and how many triangles each scene drew in a frame, at most and usually. `npm run play -- 'street&at=0,10.2,1.3' KeyW 30` starts at a chosen spot.
 - `npm run skip -- <scene> <times> [<seconds>]` skips through the dreams faster than they load. It checks that the loading screen comes up, and lists the longest pauses. The seconds hold up each download. Run it after changing how anything loads.
 - `npm run weigh -- <scene>` lists the shapes that cost the most triangles in one frame. Run it when a scene gets heavy.
 - `npm run handover -- <scene> <keys>` ends a dream with those keys, such as `Tab,Tab`, and saves `shots/handover.png`. It shows how the next dream comes in, slowed down. It takes about two minutes.

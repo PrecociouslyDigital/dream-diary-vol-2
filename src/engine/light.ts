@@ -186,9 +186,9 @@ const patchOne = (material: Material, name: string, change: (shader: Shader) => 
   material.needsUpdate = true
 }
 
-/** Marks concrete that is too big for its texture with rain streaks and broad stains, and turns it a cool grey. This changes the material it is given. */
-export const weather = <M extends MeshStandardMaterial>(material: M, strength = 1): M => {
-  patchOne(material, `weathered ${strength}`, shader => {
+/** Marks concrete that is too big for its texture with rain streaks and broad stains, and turns it a cool grey. `size` makes them bigger. This changes the material it is given. */
+export const weather = <M extends MeshStandardMaterial>(material: M, strength = 1, size = 1): M => {
+  patchOne(material, `weathered ${strength} ${size}`, shader => {
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
 	float speckle( vec2 at ) { return fract( sin( dot( at, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 	float cloud( vec2 at ) {
@@ -201,9 +201,10 @@ export const weather = <M extends MeshStandardMaterial>(material: M, strength = 
 		vec3 stainedAt = ( ( vec4( - vViewPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
 		vec3 faces = abs( inverseTransformDirection( normalize( vNormal ), viewMatrix ) );
 		vec2 onWall = faces.y > 0.7 ? stainedAt.xz : vec2( faces.x > faces.z ? stainedAt.z : stainedAt.x, stainedAt.y );
+		onWall /= ${size.toFixed(2)};
 		float streak = faces.y > 0.7 ? 0.5 : cloud( onWall * vec2( 0.9, 0.03 ) ) * 0.6 + cloud( onWall * vec2( 0.23, 0.012 ) ) * 0.4;
 		float shade = ( streak - 0.5 ) * 0.5 + ( cloud( onWall * 0.045 ) - 0.5 ) * 0.28;
-		diffuseColor.rgb = mix( luminance( diffuseColor.rgb ) * vec3( 0.8, 1.01, 1.27 ), diffuseColor.rgb, 0.15 );
+		diffuseColor.rgb = mix( luminance( diffuseColor.rgb ) * vec3( 0.93, 1.0, 1.1 ), diffuseColor.rgb, 0.15 );
 		diffuseColor.rgb *= 1.0 + shade * ${strength.toFixed(2)};
 	}`)
   })

@@ -38,7 +38,10 @@ for (const scene of scenes) {
   const usual = inScene.toSorted((a, b) => a - b)[Math.floor(inScene.length / 2)]!
   console.log(`${scene}: a usual frame took ${usual.toFixed(0)} ms, the first ones ${inScene.slice(0, 5).map(t => t.toFixed(0)).join(', ')}, and the slowest ${Math.max(...inScene).toFixed(0)}`)
   const busiest = theirs.reduce((a, b) => b.triangles > a.triangles ? b : a)
-  if (busiest.triangles > 0) console.log(`${scene}: drew up to ${(busiest.triangles / 1e6).toFixed(1)} million triangles, at ${busiest.feet}`)
+  if (busiest.triangles > 0) {
+    const usual = theirs.map(f => f.triangles).filter(n => n > 0).toSorted((a, b) => a - b)
+    console.log(`${scene}: drew up to ${(busiest.triangles / 1e6).toFixed(1)} million triangles, at ${busiest.feet}, and usually ${(usual[Math.floor(usual.length / 2)]! / 1e6).toFixed(1)}`)
+  }
 }
 console.log(`feet ended at ${await page.evaluate(() => document.documentElement.dataset['feet'])}`)
 finish(problems)

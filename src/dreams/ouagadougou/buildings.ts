@@ -1,12 +1,12 @@
-import { Color, Vector3, type Material } from 'three'
+import { Color, type Material } from 'three'
 import { dice } from '../../engine/kit.ts'
 import type { Tuft } from '../../engine/leaves.ts'
 import type { Quads, Spot } from '../../engine/quads.ts'
 import { BAY } from './facade.ts'
 import type { Building, Kind } from './valley.ts'
 
-/** `forest` collects the leaves of distant trees, and `tufts` all other leaves. */
-export type BuildingKit = { quads: Quads; plaster: Material; concrete: Material; tin: Material; plain: Material; sheet: Material; facade: Material; tufts: Tuft[]; forest: Tuft[] }
+/** `tufts` collects the leaves of roof plants, for the caller to grow. */
+export type BuildingKit = { quads: Quads; plaster: Material; concrete: Material; tin: Material; plain: Material; sheet: Material; facade: Material; tufts: Tuft[] }
 type Dice = ReturnType<typeof dice>
 type Parts = { kit: BuildingKit; spot: Spot; building: Building; random: Dice; wall: Color }
 
@@ -20,9 +20,11 @@ const FLOOR = BAY.tall
 /** Walls reach this far into the slope. */
 const FOOT = FLOOR * 4
 /** Past these distances, buildings lose their small parts, and their windows are only painted on. */
-const FAR = { details: 420, clutter: 650 } as const
+const FAR = { details: 420, clutter: 650, edges: 1300 } as const
 
 const GLASS = new Color('#252c32')
+/** Brighter than white, so that it glows. */
+const LAMPLIGHT = new Color('#ffb765').multiplyScalar(5)
 const PALE = new Color('#d9d4c8')
 
 /** The front, back and two ends. `put` turns metres across, metres up and metres out from a wall into a place on the building. */
@@ -41,7 +43,7 @@ const windowsInRows = ({ kit: { plain }, spot: { quad, box }, building, random }
     for (let floor = 0; (floor + 1) * FLOOR <= building.tall + 0.1; floor++) for (let column = 0; column < columns; column++) {
       const [across, up] = [(column - (columns - 1) / 2) * gap, floor * FLOOR + 0.95]
       pane(across, gap * 0.34, up - 0.08, up + 1.58, 0.05, PALE)
-      pane(across, gap * 0.3, up, up + 1.5, 0.1, GLASS)
+      pane(across, gap * 0.3, up, up + 1.5, 0.1, random.chance(0.14) ? LAMPLIGHT : GLASS)
       if (random.chance(0.3)) {
         // Air conditioners hang under the windows.
         box(plain, PALE, put(across + gap * 0.2, up - 0.75, 0.3), [0.7, 0.55, 0.7])
@@ -110,6 +112,7 @@ const flatRoof = ({ kit: { concrete, plain, sheet, tufts }, spot, building, rand
   const { box, quad } = spot
   const [x, z] = [wide / 2, deep / 2]
   quad(concrete, new Color(random.pick(ROOFS)), [-x, tall, z], [x, tall, z], [x, tall, -z], [-x, tall, -z])
+  if (away > FAR.edges) return
   for (const end of [-1, 1]) {
     box(concrete, wall, [0, tall, end * (z - 0.12)], [wide, 1, 0.24])
     box(concrete, wall, [end * (x - 0.12), tall, 0], [0.24, 1, deep])
@@ -186,20 +189,4 @@ export const buildBuilding = (kit: BuildingKit, building: Building) => {
   const skin = isPainted ? kit.facade : kind === 'flats' ? kit.plaster : kind === 'works' && random.chance(0.4) ? kit.tin : kit.concrete
   spot.box(skin, wall, [0, -FOOT, 0], [wide, FOOT + tall, deep])
   KINDS[kind]({ kit, spot, building, random, wall })
-}
-
-export type Tree = { at: Building['at']; tall: number; shape: 'round' | 'parasol'; isDistant: boolean }
-/** A trunk, and a crown made of a few cards of leaves. */
-export const growTree = ({ quads, plain, tufts, forest }: BuildingKit, { at, tall, shape, isDistant }: Tree, seed: number) => {
-  const random = dice(seed)
-  const thick = tall * 0.045
-  if (!isDistant) quads.at({ at }).box(plain, new Color('#6b5540'), [0, -3, 0], [thick, tall * 0.6 + 3, thick])
-  const colour = new Color(random.pick(GREENS)).multiplyScalar(isDistant ? random.between(0.5, 0.95) : random.between(0.75, 1))
-  const crown = { round: { cards: 30, wide: 0.38, high: 0.3, middle: 0.66, size: 0.36 }, parasol: { cards: 26, wide: 0.5, high: 0.1, middle: 0.86, size: 0.34 } }[shape]
-  for (let i = 0; i < (isDistant ? 7 : crown.cards); i++) {
-    const [angle, up] = [random.between(0, Math.PI * 2), random.between(-1, 1)]
-    const around = Math.sqrt(1 - up * up)
-    const out = new Vector3(Math.cos(angle) * around, up, Math.sin(angle) * around)
-    ;(isDistant ? forest : tufts).push({ at: new Vector3(at[0] + out.x * crown.wide * tall, at[1] + tall * (crown.middle + up * crown.high), at[2] + out.z * crown.wide * tall), out, size: tall * crown.size * (isDistant ? 1.7 : 1) * random.between(0.8, 1.2), colour })
-  }
 }

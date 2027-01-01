@@ -2,16 +2,16 @@ import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, In
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { dice } from '../../engine/kit.ts'
 import type { Quads } from '../../engine/quads.ts'
-import { ARCH, EXPRESSWAY, FREEWAY, fromRiver, ground } from './valley.ts'
+import { ARCH, EXPRESSWAY, FREEWAY, fromPlayer, fromRiver, ground } from './valley.ts'
 
-/** A road in the air. `halfWide` is half its width, and `span` is how far apart its piers are. */
-type Road = { course: CatmullRomCurve3; length: number; halfWide: number; span: number; thick: number }
-const road = (course: CatmullRomCurve3, halfWide: number, span: number, thick: number): Road => {
-  course.arcLengthDivisions = 1200
-  return { course, length: course.getLength(), halfWide, span, thick }
+/** A road in the air. `halfWide` is half its width, and `span` is how far apart its piers are. `scale` makes its traffic, rails and road markings bigger than life, so that they show from far away. */
+type Road = { course: CatmullRomCurve3; length: number; halfWide: number; span: number; thick: number; scale: number; step: number }
+const road = (course: CatmullRomCurve3, halfWide: number, span: number, thick: number, scale: number): Road => {
+  course.arcLengthDivisions = 3000
+  return { course, length: course.getLength(), halfWide, span, thick, scale, step: 7 * scale }
 }
-const freeway = road(FREEWAY, ARCH.thick / 2 + 1.5, 84, 8)
-const expressway = road(EXPRESSWAY, 11, 34, 3.2)
+const freeway = road(FREEWAY, ARCH.thick / 2 + 3, 84, 22, 6)
+const expressway = road(EXPRESSWAY, 11, 34, 3.2, 1)
 const roads = [freeway, expressway] as const
 
 const UP = new Vector3(0, 1, 0)
@@ -21,12 +21,11 @@ const frameAt = ({ course, length }: Road, along: number) => {
   return { at: course.getPointAt(t), ahead, right: ahead.clone().cross(UP).normalize() }
 }
 
-const STEP = 7
 /** Concrete road decks and their piers. */
 export const buildRoads = (quads: Quads, { concrete, plain }: { concrete: Material; plain: Material }) => {
   const [side, asphalt, paint] = [new Color('#b7b4ad'), new Color('#4b4a4a'), new Color('#d8d4c6')]
   for (const way of roads) {
-    const { length, halfWide, span, thick } = way
+    const { length, halfWide, span, thick, scale, step: STEP } = way
     const spot = (along: number, across: number, up: number) => {
       const { at, right } = frameAt(way, along)
       return [at.x + right.x * across, at.y + up, at.z + right.z * across] as const
@@ -45,18 +44,18 @@ export const buildRoads = (quads: Quads, { concrete, plain }: { concrete: Materi
       for (const end of [-1, 1]) {
         const [a, b] = end > 0 ? [from, to] : [to, from]
         const x = end * halfWide
-        strip(concrete, side, spot(a, x, -depth(a)), spot(b, x, -depth(b)), spot(b, x, 0.55), spot(a, x, 0.55))
-        strip(concrete, side, spot(b, x - end * 0.3, 0), spot(a, x - end * 0.3, 0), spot(a, x - end * 0.3, 0.55), spot(b, x - end * 0.3, 0.55))
-        strip(concrete, side, spot(a, x, 0.55), spot(b, x, 0.55), spot(b, x - end * 0.3, 0.55), spot(a, x - end * 0.3, 0.55))
+        strip(concrete, side, spot(a, x, -depth(a)), spot(b, x, -depth(b)), spot(b, x, 0.55 * scale), spot(a, x, 0.55 * scale))
+        strip(concrete, side, spot(b, x - end * 0.3 * scale, 0), spot(a, x - end * 0.3 * scale, 0), spot(a, x - end * 0.3 * scale, 0.55 * scale), spot(b, x - end * 0.3 * scale, 0.55 * scale))
+        strip(concrete, side, spot(a, x, 0.55 * scale), spot(b, x, 0.55 * scale), spot(b, x - end * 0.3 * scale, 0.55 * scale), spot(a, x - end * 0.3 * scale, 0.55 * scale))
         // A thin rail on top keeps the traffic in view.
-        strip(plain, paint, spot(a, x, 1), spot(b, x, 1), spot(b, x, 1.12), spot(a, x, 1.12))
+        strip(plain, paint, spot(a, x, scale), spot(b, x, scale), spot(b, x, 1.12 * scale), spot(a, x, 1.12 * scale))
       }
       strip(concrete, side, spot(to, -halfWide, -depth(to)), spot(to, halfWide, -depth(to)), spot(from, halfWide, -depth(from)), spot(from, -halfWide, -depth(from)))
-      strip(concrete, side, spot(from, -0.4, 0.9), spot(from, 0.4, 0.9), spot(to, 0.4, 0.9), spot(to, -0.4, 0.9))
+      strip(concrete, side, spot(from, -0.4 * scale, 0.9 * scale), spot(from, 0.4 * scale, 0.9 * scale), spot(to, 0.4 * scale, 0.9 * scale), spot(to, -0.4 * scale, 0.9 * scale))
       for (const end of [-1, 1]) {
         const [a, b] = end > 0 ? [from, to] : [to, from]
-        strip(concrete, side, spot(a, end * 0.4, 0), spot(b, end * 0.4, 0), spot(b, end * 0.4, 0.9), spot(a, end * 0.4, 0.9))
-        if (along % (STEP * 2) === 0) for (const lane of [3.6, 7.1]) strip(plain, paint, spot(from, end * lane - 0.09, 0.05), spot(from, end * lane + 0.09, 0.05), spot(from + 3.5, end * lane + 0.09, 0.05), spot(from + 3.5, end * lane - 0.09, 0.05))
+        strip(concrete, side, spot(a, end * 0.4 * scale, 0), spot(b, end * 0.4 * scale, 0), spot(b, end * 0.4 * scale, 0.9 * scale), spot(a, end * 0.4 * scale, 0.9 * scale))
+        if (along % (STEP * 2) === 0) for (const lane of [3.6, 7.1]) strip(plain, paint, spot(from, end * lane * scale - 0.09 * scale, 0.05 * scale), spot(from, end * lane * scale + 0.09 * scale, 0.05 * scale), spot(from + 3.5 * scale, end * lane * scale + 0.09 * scale, 0.05 * scale), spot(from + 3.5 * scale, end * lane * scale - 0.09 * scale, 0.05 * scale))
       }
     }
     if (way === freeway) continue
@@ -79,10 +78,11 @@ export const buildLamps = (): Group => {
   const globes = mergeGeometries([-1.1, 1.1].map(x => new SphereGeometry(0.5, 10, 7).translate(x, 9.1, 0)))
   const spots = roads.flatMap(way => {
     const places: Matrix4[] = []
-    const gap = way === freeway ? 38 : 30
+    const gap = way === freeway ? 210 : 30
     for (let along = gap / 2; along < way.length; along += gap) for (const side of [-1, 1]) {
       const { at, ahead, right } = frameAt(way, along)
-      places.push(new Matrix4().compose(at.addScaledVector(right, side * (way.halfWide - 0.7)), new Quaternion().setFromAxisAngle(UP, Math.atan2(ahead.x, ahead.z)), new Vector3(1, 1, 1).multiplyScalar(way === freeway ? 1.9 : 1)))
+      if (way === expressway && fromPlayer(at.x, at.z) > 2200) continue
+      places.push(new Matrix4().compose(at.addScaledVector(right, side * (way.halfWide - 0.7 * way.scale)), new Quaternion().setFromAxisAngle(UP, Math.atan2(ahead.x, ahead.z)), new Vector3(1, 1, 1).multiplyScalar(way === freeway ? 10 : 1)))
     }
     return places
   })
@@ -119,8 +119,8 @@ export type Traffic = { vehicles: Group; drive(seconds: number): void }
 export const startTraffic = (): Traffic => {
   const random = dice(88)
   const drivers: Record<Vehicle, Driver[]> = { car: [], truck: [], bus: [] }
-  for (const way of roads) for (const side of [-1, 1]) for (const [lane, speed] of (way === freeway ? [[5.5, 29], [10, 25], [way.halfWide - 3.2, 21]] : [[2.1, 24], [5.4, 20], [8.7, 17]]) as [number, number][]) {
-    for (let along = random.between(0, 40); along < way.length; along += random.between(26, 96)) {
+  for (const way of roads) for (const side of [-1, 1]) for (const [lane, speed] of (way === freeway ? [[30, 75], [64, 62], [way.halfWide - 17, 50]] : [[2.1, 24], [5.4, 20], [8.7, 17]]) as [number, number][]) {
+    for (let along = random.between(0, 40); along < way.length; along += random.between(26, 96) * way.scale) {
       // Lorries and buses keep to the outside, where they can be seen from below.
       const isOutside = lane > 8 && random.chance(0.55)
       drivers[isOutside ? random.pick(['truck', 'truck', 'bus']) : 'car'].push({ way, along, across: side * lane, speed: side * speed })
@@ -145,7 +145,7 @@ export const startTraffic = (): Traffic => {
   const [turn, size, spot] = [new Quaternion(), new Vector3(1, 1, 1), new Matrix4()]
   const forward = new Vector3(0, 0, 1)
   // Sampled once, because asking the curve for every vehicle in every frame would be slow.
-  const maps = new Map(roads.map(way => [way, Array.from({ length: Math.ceil(way.length / STEP) + 1 }, (_, i) => frameAt(way, i * STEP))]))
+  const maps = new Map(roads.map(way => [way, Array.from({ length: Math.ceil(way.length / way.step) + 1 }, (_, i) => frameAt(way, i * way.step))]))
   return {
     vehicles,
     drive(seconds) {
@@ -154,11 +154,11 @@ export const startTraffic = (): Traffic => {
           const { way, across, speed } = driver
           driver.along = (driver.along + speed * seconds + way.length) % way.length
           const map = maps.get(way)!
-          const step = Math.min(driver.along / STEP, map.length - 2)
+          const step = Math.min(driver.along / way.step, map.length - 2)
           const [a, b] = [map[Math.floor(step)]!, map[Math.floor(step) + 1]!]
           const at = a.at.clone().lerp(b.at, step % 1).addScaledVector(a.right, across)
           turn.setFromUnitVectors(forward, speed > 0 ? a.ahead : a.ahead.clone().negate())
-          bodies.setMatrixAt(i, spot.compose(at, turn, size))
+          bodies.setMatrixAt(i, spot.compose(at, turn, size.setScalar(way.scale)))
         })
         bodies.instanceMatrix.needsUpdate = true
       }

@@ -16,7 +16,10 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 
 ### The view
 
-- The arch is symmetrical. It is one solid mass of concrete that fills a narrow valley from side to side, and its top is level with the top of the valley. It is big and far away.
+- The arch is symmetrical. It is one solid mass of concrete that fills the valley from side to side, and its top is level with the top of the valley. Each leg is wide at the water. It is enormous and kilometres away.
+- The sun and its gold clouds are in the middle of the opening, from the café and from the gondola. Nothing glows so much that the ivy on the arch is lost.
+- The ivy hangs longest down the sides of the opening. It never hangs into empty air.
+- The dreamer did not like trees made of balls of leaves. The forest is flat pictures of whole trees.
 - It is a working bridge. Cars drive over it, and the road carries on as a freeway.
 - The city below lies along the valley floor and is industrial: concrete blocks, sheds, viaducts and haze. The dreamer first described terraced roofs like southern France, and then dropped them.
 - It is sunset, but the colours are cool. The concrete is a grey just on the blue side of neutral, with no joints or tiles in it.

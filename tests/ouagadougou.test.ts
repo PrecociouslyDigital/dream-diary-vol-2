@@ -54,7 +54,7 @@ test('going to a bank and measuring from the river gives the same place', () => 
 })
 
 test('the valley is level with the road on both sides of the arch', () => {
-  for (const t of [0.02, 0.15, 0.25, 0.75, 0.85, 0.98]) {
+  for (const t of [0.02, 0.1, 0.15, 0.85, 0.9, 0.98]) {
     const { x, y, z } = FREEWAY.getPointAt(t)
     assert.ok(Math.abs(ground(x, z) - y) < 2, `at ${x.toFixed()}: ${ground(x, z)}`)
   }

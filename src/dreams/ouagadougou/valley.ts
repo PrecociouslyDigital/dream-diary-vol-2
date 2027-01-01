@@ -2,9 +2,18 @@ import { CatmullRomCurve3, MathUtils, Vector3 } from 'three'
 import type { Metres } from '../../engine/dream.ts'
 import { dice } from '../../engine/kit.ts'
 
-/** The river's middle on the map. It comes in from the right of the view, swings round through the arch, and runs away down the valley. The water is at height 0. */
-const COURSE = new CatmullRomCurve3(([[760, 1100], [600, 700], [470, 420], [335, 100], [235, -150], [150, -380], [80, -600], [40, -780], [25, -950], [22, -1150], [35, -1400], [40, -1800], [20, -2700]] as const).map(([x, z]) => new Vector3(x, 0, z)))
-const PIECES = 420
+/** The arch's distance from the plaza in metres, and how much it is scaled up from the shape in `arch.ts`. */
+const AWAY = 6650
+const SIZE = 4
+/** `across` and `high` are half the width and the full height of the opening. `leg` is how much of each side shows at the water. The concrete reaches `wide` metres from the middle, into both hillsides. */
+export const ARCH = { x: 40, z: -AWAY, turn: 2, size: SIZE, thick: 62 * SIZE, across: 205 * SIZE, leg: 95 * SIZE, high: 365 * SIZE, top: 450 * SIZE, wide: 640 * SIZE } as const
+/** How high the sun is, as a slope. From the plaza, it is in the middle of the opening. */
+export const SUN_SLOPE = (ARCH.high * 0.43) / AWAY
+
+/** The river's middle on the map. It comes in from the right of the view, winds down the valley, and runs straight through the arch towards the sun. The water is at height 0. */
+const COURSE = new CatmullRomCurve3(([[860, 1100], [660, 700], [510, 420], [370, 100], [265, -150], [180, -400], [90, -750], [0, -1300], [-60, -2000], [-20, -3000], [50, -0.66 * AWAY], [45, -0.84 * AWAY], [40, -AWAY], [40, -AWAY - 1200], [45, -AWAY - 3000], [60, -AWAY - 6500]] as const).map(([x, z]) => new Vector3(x, 0, z)))
+const PIECES = 1200
+COURSE.arcLengthDivisions = PIECES * 2
 const middle = COURSE.getSpacedPoints(PIECES)
 export const RIVER_LENGTH = COURSE.getLength()
 const PIECE = RIVER_LENGTH / PIECES
@@ -13,8 +22,6 @@ const PIECE = RIVER_LENGTH / PIECES
 export type Bank = 'near' | 'far'
 /** A place measured from the river. `along` is metres downstream, and `inland` is metres from the water's edge, negative over the water. */
 export type FromRiver = { bank: Bank; along: number; inland: number }
-
-const HALF_WIDE = 110
 
 /** A spot on the river. `aside` is metres from the middle towards the near bank. `turn` is the way the river flows, in degrees, for something that faces +z. */
 export const onRiver = (along: number, aside: number): { x: number; z: number; turn: number } => {
@@ -25,20 +32,27 @@ export const onRiver = (along: number, aside: number): { x: number; z: number; t
   return { x: MathUtils.lerp(a.x, b.x, t) + flowZ * aside, z: MathUtils.lerp(a.z, b.z, t) - flowX * aside, turn: MathUtils.radToDeg(Math.atan2(flowX, flowZ)) }
 }
 
+const COARSE = 20
 const nearestPiece = (x: number, z: number) => {
   let [best, least] = [0, Infinity]
-  for (let i = 0; i <= PIECES; i++) {
-    const away = (middle[i]!.x - x) ** 2 + (middle[i]!.z - z) ** 2
-    if (away < least) [best, least] = [i, away]
+  const search = (from: number, to: number, step: number) => {
+    for (let i = Math.max(0, from); i <= Math.min(PIECES, to); i += step) {
+      const away = (middle[i]!.x - x) ** 2 + (middle[i]!.z - z) ** 2
+      if (away < least) [best, least] = [i, away]
+    }
   }
+  search(0, PIECES, COARSE)
+  search(best - COARSE, best + COARSE, 1)
   return { piece: best, away: Math.sqrt(least) }
 }
 
-/** `across` and `high` are half the width and the full height of the opening. The concrete reaches `wide` metres from the middle, into both hillsides. */
-export const ARCH = { x: 25, z: -950, turn: 7, thick: 62, across: 240, high: 365, top: 450, wide: 560 } as const
-const ARCH_ALONG = nearestPiece(ARCH.x, ARCH.z).piece * PIECE
-export const archAlong = ARCH_ALONG
+export const archAlong = nearestPiece(ARCH.x, ARCH.z).piece * PIECE
 export const plazaAlong = nearestPiece(0, 0).piece * PIECE
+
+/** 0 by the plaza, and 1 from a little before the arch onwards. The valley is at its biggest at the arch. */
+const growth = (along: number) => MathUtils.smoothstep(along, plazaAlong + 400, archAlong - 500)
+/** Half the width of the river. */
+export const halfWidth = (along: number) => MathUtils.lerp(128, ARCH.across * 0.6, growth(along))
 
 /** Where a spot on the map is, measured from the river. */
 export const fromRiver = (x: number, z: number): FromRiver => {
@@ -46,53 +60,57 @@ export const fromRiver = (x: number, z: number): FromRiver => {
   const [a, b] = [middle[Math.min(piece, PIECES - 1)]!, middle[Math.min(piece, PIECES - 1) + 1]!]
   const side = (b.z - a.z) * (x - a.x) - (b.x - a.x) * (z - a.z)
   const along = piece * PIECE
-  return { bank: side > 0 ? 'near' : 'far', along, inland: away - HALF_WIDE }
+  return { bank: side > 0 ? 'near' : 'far', along, inland: away - halfWidth(along) }
 }
 /** A spot on a bank, `inland` metres from the edge of the water. */
-export const onBank = (bank: Bank, along: number, inland: number) => onRiver(along, (HALF_WIDE + inland) * (bank === 'near' ? 1 : -1))
+export const onBank = (bank: Bank, along: number, inland: number) => onRiver(along, (halfWidth(along) + inland) * (bank === 'near' ? 1 : -1))
 
 export const PLAZA_HEIGHT = 100
 export const QUAY = { height: 3.6, width: 20 } as const
 
-/** 1 at the arch, where the valley is narrowest, and 0 far from it. */
-const narrowing = (x: number, z: number) => {
-  const turn = MathUtils.degToRad(ARCH.turn)
-  return Math.exp(-((((x - ARCH.x) * Math.sin(turn) + (z - ARCH.z) * Math.cos(turn)) / 260) ** 2))
-}
-
 /** The height of the land, before anything is built on it. */
 export const ground = (x: number, z: number): number => {
-  const { bank, inland } = fromRiver(x, z)
+  const { bank, along, inland } = fromRiver(x, z)
   if (inland < 1) return -8
   if (inland < QUAY.width) return QUAY.height - 0.1
-  const beyond = inland - QUAY.width
-  // The valley's sides, which close in on the arch. Gullies run down them.
-  const narrow = narrowing(x, z)
+  const big = growth(along)
+  // Gullies run down the valley's sides.
   const rough = Math.sin(x * 0.0061 + 1.3) * Math.cos(z * 0.0049) * 0.5 + Math.sin(x * 0.013 + z * 0.009) * 0.25 + Math.sin(x * 0.031 - z * 0.027) * 0.09
   const crag = Math.sin(x * 0.083 + z * 0.021) * Math.sin(z * 0.071 - x * 0.033) * 9 + Math.sin(x * 0.171 + z * 0.14) * 3.5
-  const reach = MathUtils.lerp(400, 190, narrow)
-  const climbed = MathUtils.clamp((inland - 122 + (rough * 60 + crag * 1.6) * MathUtils.smoothstep(inland, 130, 260)) / reach, 0, 1)
-  // The plateau on top is level with the road over the arch.
-  const side = (ARCH.top - 1 - QUAY.height) * climbed ** 1.25
-  if (bank === 'far') return QUAY.height + side
+  const foot = MathUtils.lerp(175, ARCH.across + ARCH.leg - halfWidth(along), big)
+  const climbed = MathUtils.clamp((inland - foot + (rough * 60 + crag * 1.6) * MathUtils.smoothstep(inland, foot, foot + 140) * (1 + 2 * big)) / MathUtils.lerp(430, 900, big), 0, 1)
+  // The plateau on top rises along the valley, until it is level with the road over the arch.
+  const side = QUAY.height + (MathUtils.lerp(400, ARCH.top - 1, big) - QUAY.height) * climbed ** 1.25
+  if (bank === 'far') return side
   const outwards = Math.hypot(x * 0.8, Math.min(0, z))
   // It falls away fast enough to leave the river in view over the roofs.
   const hill = Math.max(0, 82 - outwards * 0.262)
-  return QUAY.height + Math.min(Math.max(hill, side), beyond * MathUtils.lerp(0.95, 6, narrow))
+  return Math.max(QUAY.height + Math.min(hill, (inland - QUAY.width) * 0.95), side)
 }
 
+/** Where the gondola starts along the river, and how far it goes, in metres. */
+export const RIDE = { from: archAlong - AWAY * 0.5, length: 300 } as const
+/** The closest the player can get to a spot, from the plaza or the gondola, and how far away that is. */
+export const nearestPlayer = (x: number, z: number): { x: number; z: number; away: number } => {
+  const [start, end] = [onRiver(RIDE.from, 0), onRiver(RIDE.from + RIDE.length, 0)]
+  const rider = { x: start.x, z: MathUtils.clamp(z, end.z, start.z) }
+  const toRider = Math.hypot(x - rider.x, z - rider.z)
+  return toRider < Math.hypot(x, z) ? { ...rider, away: toRider } : { x: 0, z: 0, away: Math.hypot(x, z) }
+}
+/** How far a spot is from the closest the player can get to it. */
+export const fromPlayer = (x: number, z: number): number => nearestPlayer(x, z).away
+
 /** The freeway runs along the top of the arch, and straight on over the plateau at both ends. */
-export const FREEWAY = new CatmullRomCurve3([-1300, -650, 0, 650, 1300].map(x => {
+export const FREEWAY = new CatmullRomCurve3([-4000, -2000, 0, 2000, 4000].map(x => {
   const turn = MathUtils.degToRad(ARCH.turn)
   return new Vector3(ARCH.x + x * Math.cos(turn), ARCH.top, ARCH.z - x * Math.sin(turn))
 }))
 /** A lower road along the near bank, which passes under the arch beside the water. */
 const VIADUCT = { inland: 36, height: 23 } as const
-export const EXPRESSWAY = new CatmullRomCurve3(Array.from({ length: 56 }, (_, i) => {
+export const EXPRESSWAY = new CatmullRomCurve3(Array.from({ length: Math.floor((archAlong + 1500) / 50) }, (_, i) => {
   const { x, z } = onBank('near', 120 + i * 50, VIADUCT.inland)
   return new Vector3(x, VIADUCT.height, z)
 }))
-const beneath = EXPRESSWAY.getSpacedPoints(300)
 
 export type Kind = 'flats' | 'works' | 'offices' | 'tower'
 export type Building = { at: Metres; turn: number; wide: number; deep: number; tall: number; kind: Kind; away: number; seed: number }
@@ -101,26 +119,26 @@ const LOT = 29
 const LOWEST = 6.4
 /** How high something can be without hiding the river from the plaza. */
 export const room = (x: number, z: number) => fromRiver(x, z).bank === 'far' || z < -420 ? 40 : 101 - Math.hypot(x, z) * 0.262 - ground(x, z)
-const nearArch = (x: number, z: number) => Math.abs(x - ARCH.x) < ARCH.wide && Math.abs(z - ARCH.z) < 50
+const nearArch = (x: number, z: number) => Math.abs(x - ARCH.x) < ARCH.wide && Math.abs(z - ARCH.z) < ARCH.thick / 2 + 25
 /** Buildings only go where their foundations can reach the ground. */
 const isTooSteep = (x: number, z: number) => Math.hypot(ground(x + 9, z) - ground(x - 9, z), ground(x, z + 9) - ground(x, z - 9)) > 13
 
 /** Nothing is built on ground higher than this. */
-const TREELINE = 135
+const TREELINE = 62
 /** The factories, flats and offices that can be seen from the plaza or the river. They line up with the river. */
 export const planBuildings = (): Building[] => {
   const random = dice(226)
   const buildings: Building[] = []
-  for (let gridX = -48; gridX < 36; gridX++) for (let gridZ = -82; gridZ < 3; gridZ++) {
+  for (let gridX = -50; gridX < 52; gridX++) for (let gridZ = -Math.ceil((AWAY + 2600) / 25); gridZ < 3; gridZ++) {
     const [x, z] = [(gridX + (gridZ % 2) * 0.5) * LOT + random.between(-3, 3), gridZ * LOT * 0.86 + random.between(-3, 3)]
-    const away = Math.hypot(x, z)
+    const away = fromPlayer(x, z)
     if ((Math.abs(x - 1) < 36 && z > -30) || (z > 20 && x < 60) || nearArch(x, z) || Math.abs(x) > 260 - z * 1.15) continue
     const { bank, inland, along } = fromRiver(x, z)
-    if (inland < QUAY.width + 19 || inland > 620 || ground(x, z) > TREELINE || isTooSteep(x, z) || beneath.some(p => Math.hypot(p.x - x, p.z - z) < 27)) continue
+    if (inland < QUAY.width + 19 || inland > 620 || ground(x, z) > TREELINE || isTooSteep(x, z) || (bank === 'near' && inland < VIADUCT.inland + 28)) continue
     const most = room(x, z)
     if (most < LOWEST) continue
     if (random.chance(inland > 300 ? 0.45 : 0.1)) continue
-    const isTower = along > ARCH_ALONG + 120 && random.chance(0.34)
+    const isTower = away > 700 && random.chance(0.4 * MathUtils.smoothstep(along, plazaAlong + 900, archAlong - 1500))
     const kind = isTower ? 'tower' : random.pick(inland < 110 ? ['works', 'works', 'flats', 'offices'] : ['flats', 'flats', 'works', 'offices'])
     const [wide, deep] = ({ flats: [random.between(20, 27), random.between(10, 13)], works: [random.between(22, 28), random.between(15, 20)], offices: [random.between(15, 24), random.between(13, 18)], tower: [random.between(20, 27), random.between(14, 18)] } as const)[kind]
     const wanted = { flats: random.pick([12.8, 16, 16, 19.2]), works: random.between(7, 10.5), offices: random.pick([9.6, 12.8, 16, 22.4]), tower: random.between(56, 104) }[kind]

@@ -1,11 +1,11 @@
 import { BufferAttribute, Color, DoubleSide, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector2, Vector3, type Material, type MeshPhongMaterial, type Object3D } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { material } from '../../engine/assets.ts'
+import { arrive, material } from '../../engine/assets.ts'
 import { block, dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
 import { rest } from '../../engine/pace.ts'
 import { beds, forSidesSlowly, toBlock, TO_FENCE, type Bed, type Side, type Spot } from './block.ts'
 import { PLANT, type Kit } from './brownstone.ts'
-import { arrive, softenCrown } from './foliage.ts'
+import { softenCrown } from './foliage.ts'
 
 /** Evergreens, so they are still green in autumn. */
 const BUSHES = [{ preset: 'Bush 1', seed: 8, tall: 32 }, { preset: 'Bush 3', seed: 10, tall: 25 }, { preset: 'Bush 3', seed: 12, tall: 25 }] as const

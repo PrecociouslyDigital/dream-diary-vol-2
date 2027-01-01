@@ -1,45 +1,65 @@
-import { Color, CylinderGeometry, Group, Mesh, Vector3, type Material, type Object3D } from 'three'
+import { Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Material, type Object3D } from 'three'
 import { model } from '../../engine/assets.ts'
 import { cut, dice, scatter, type Placement } from '../../engine/kit.ts'
 import { rest } from '../../engine/pace.ts'
 import type { Quads } from '../../engine/quads.ts'
-import { archAlong, onBank, plazaAlong, onRiver, QUAY, RIVER_LENGTH, type Bank } from './valley.ts'
+import { DRAWN_ONCE } from '../../engine/stage.ts'
+import { halfWidth, onBank, onRiver, plazaAlong, QUAY, RIDE, RIVER_LENGTH, type Bank } from './valley.ts'
 
 const BANKS = ['near', 'far'] as const
-/** The stretch of the river that can be seen, in metres along it. */
-export const SEEN = { from: plazaAlong - 260, to: archAlong + 600 } as const
+type Stretch = { from: number; to: number }
+/** The stretches of the river that the player gets close to, in metres along it. Only these have huts and boats. */
+const STRETCHES: readonly Stretch[] = [{ from: plazaAlong - 260, to: plazaAlong + 1700 }, { from: RIDE.from - 160, to: RIDE.from + 1100 }]
 
 const put = ({ x, z, turn }: { x: number; z: number; turn: number }, y: number, turned = 0, scale = 1): Placement => ({ at: [x, y, z], turn: [0, turn + turned, 0], scale })
 
 /** Concrete quays down both banks. */
 export const buildQuays = (quads: Quads, concrete: Material, earth: Material) => {
-  const STEP = 12
+  const STEP = 15
   for (const bank of BANKS) for (let along = 0; along < RIVER_LENGTH - STEP; along += STEP) {
     const corner = (at: number, inland: number, y: number) => { const { x, z } = onBank(bank, at, inland); return [x, y, z] as const }
     const [from, to] = bank === 'near' ? [along + STEP, along] : [along, along + STEP]
     const { quad } = quads.at({ at: [0, 0, 0] })
     quad(concrete, new Color('#a9a294'), corner(to, 0, -3), corner(from, 0, -3), corner(from, 0, QUAY.height), corner(to, 0, QUAY.height))
-    quad(along % 36 === 0 ? concrete : earth, new Color('#c0a98c'), corner(to, 0, QUAY.height), corner(from, 0, QUAY.height), corner(from, QUAY.width + 3, QUAY.height), corner(to, QUAY.width + 3, QUAY.height))
+    quad(along % 45 === 0 ? concrete : earth, new Color('#c0a98c'), corner(to, 0, QUAY.height), corner(from, 0, QUAY.height), corner(from, QUAY.width + 3, QUAY.height), corner(to, QUAY.width + 3, QUAY.height))
   }
 }
 
 const PAINTS = ['#ffffff', '#e8b64a', '#4f8fb0', '#c9533a', '#6fa06a', '#e9dcc4', '#8a5a3c'] as const
 
 type Fleet = { model: Object3D; spots: Placement[]; dyes?: Color[] }
-/** A boat under way. It follows the river at a steady distance from the middle, and comes back round once it is out of sight. */
-export type Sailing = { boat: Object3D; along: number; aside: number; speed: number; sunk: number; turned: number }
+/** A boat under way. It follows the river at a steady distance from the middle, and starts over when it reaches the end of its stretch. */
+export type Sailing = { boat: Object3D; along: number; aside: number; speed: number; sunk: number; turned: number; stretch: Stretch }
 
 /** Everything on and beside the water. Jetties, sheds and factories go into `quads`. `sailing` are the boats that move. */
-export const fillWaterfront = async (quads: Quads, { tin, wood, concrete, arch: chimneys }: { tin: Material; wood: Material; concrete: Material; arch: Material }): Promise<{ still: Group; sailing: Sailing[] }> => {
-  const random = dice(71)
+export const fillWaterfront = async (quads: Quads, materials: Materials): Promise<{ still: Group; sailing: Sailing[] }> => {
+  const still = new Group()
+  const sailing: Sailing[] = []
+  for (const [i, stretch] of STRETCHES.entries()) {
+    const filled = await fillStretch(quads, materials, stretch, 71 + i)
+    // The river is far below the plaza, so nobody can see that these have no reflection.
+    if (i === 0) for (const thing of [filled.still, ...filled.sailing.map(ship => ship.boat)]) thing.traverse(part => part.layers.set(DRAWN_ONCE))
+    still.add(filled.still)
+    sailing.push(...filled.sailing)
+  }
+  return { still, sailing }
+}
+
+type Materials = { tin: Material; wood: Material; concrete: Material; arch: Material }
+const fillStretch = async (quads: Quads, { tin, wood, concrete, arch: chimneys }: Materials, SEEN: Stretch, seed: number): Promise<{ still: Group; sailing: Sailing[] }> => {
+  const random = dice(seed)
   const [dugout, rowingBoat, skiff, trawler, steamTug, barge, tinShack, rustyHut, slumHouse, shackRow, dockCrane, freighter] = await Promise.all([
     model('dugout'), model('rowingBoat'), model('skiff'), model('trawler'), model('steamTug'), model('barge'), model('tinShack'), model('rustyHut'), model('slumHouse'), model('shackRow'), model('dockCrane'), model('freighter'),
   ])
+  /** Metres to one side of the middle, which is kept clear for the gondola. */
+  const lane = (most: number) => random.pick([-1, 1]) * random.between(10, most)
   const along = () => random.between(SEEN.from, SEEN.to)
-  const nearLeg = (at: number) => Math.abs(at - archAlong) < 40
+
+  // The model's polished steel sparkles from far away.
+  dockCrane.traverse(part => { if (part instanceof Mesh && part.material instanceof MeshStandardMaterial) Object.assign(part.material, { roughness: 1, metalness: 0, metalnessMap: null, roughnessMap: null }) })
 
   const jetties: { bank: Bank; at: number; long: number }[] = []
-  for (const bank of BANKS) for (let at = SEEN.from; at < SEEN.to; at += random.between(26, 62)) if (!nearLeg(at)) jetties.push({ bank, at, long: random.between(14, 42) })
+  for (const bank of BANKS) for (let at = SEEN.from; at < SEEN.to; at += random.between(26, 62)) jetties.push({ bank, at, long: random.between(14, 42) })
   const moored: { kind: 'dugout' | 'rowingBoat' | 'skiff'; spot: Placement }[] = []
   const huts: Placement[] = []
   for (const { bank, at, long } of jetties) {
@@ -64,7 +84,7 @@ export const fillWaterfront = async (quads: Quads, { tin, wood, concrete, arch: 
 
   const sheds: Placement[] = []
   for (const bank of BANKS) for (let at = SEEN.from; at < SEEN.to; at += random.between(5, 9)) {
-    if (nearLeg(at) || random.chance(0.12)) continue
+    if (random.chance(0.12)) continue
     const inland = random.between(3.5, 15)
     const facing = (bank === 'near' ? -90 : 90) + random.between(-16, 16)
     if (random.chance(0.42)) { (random.chance(0.6) ? huts : sheds).push(put(onBank(bank, at, inland), QUAY.height, facing, random.between(0.9, 1.3))); continue }
@@ -78,8 +98,10 @@ export const fillWaterfront = async (quads: Quads, { tin, wood, concrete, arch: 
     quad(tin, new Color('#c9a58a').multiplyScalar(random.between(0.7, 1.2)), [-x, tall, z], [x, tall, z], [x, tall + 1, -z], [-x, tall + 1, -z])
     box(wood, new Color('#4c3b2c'), [wide * 0.15, 0, deep / 2 + 0.03], [0.9, 2, 0.08])
   }
-  /** The busiest stretch, between the plaza and the arch. */
-  const midway = archAlong - 440
+  /** The busiest part of the stretch. */
+  const midway = SEEN.from + 720
+  /** Boats are placed for a river 220 metres wide. This spreads them to fit the real one. */
+  const wider = halfWidth(midway) / 110
   const houses = Array.from({ length: 7 }, (_, i) => put(onBank(i % 2 ? 'near' : 'far', SEEN.from + 60 + i * 95, 9), QUAY.height - 0.1, i % 2 ? -90 : 90))
   const rows = Array.from({ length: 6 }, (_, i) => put(onBank(i % 2 ? 'far' : 'near', SEEN.from + 20 + i * 120, 10), QUAY.height - 0.25, i % 2 ? 90 : -90))
   const still = new Group()
@@ -114,8 +136,8 @@ export const fillWaterfront = async (quads: Quads, { tin, wood, concrete, arch: 
     // These two models come with a patch of ground, which is cut off.
     { model: cut(slumHouse, 'y', 0.35, 99), spots: houses }, { model: cut(shackRow, 'y', 0.3, 99), spots: rows },
     { model: dockCrane, spots: cranes.map(([bank, at]) => put(onBank(bank, at, 5), QUAY.height, (bank === 'near' ? 20 : 200) + at % 50, 1.5)) },
-    { model: barge, spots: [[midway - 150, -92], [midway - 200, -95], [midway - 245, 84], [midway + 260, -95], [midway - 320, -100], [midway + 120, 80], [midway - 95, 88]].map(([at, aside]) => put(onRiver(at!, aside!), -4.5, 90)) },
-    { model: trawler, spots: [[midway - 265, -98], [midway - 60, 82], [midway - 420, -104], [midway - 285, -94], [midway + 80, -84], [midway - 180, 92]].map(([at, aside]) => put(onRiver(at!, aside!), -2.4, -90)) },
+    { model: barge, spots: [[midway - 150, -92], [midway - 200, -95], [midway - 245, 84], [midway + 260, -95], [midway - 320, -100], [midway + 120, 80], [midway - 95, 88]].map(([at, aside]) => put(onRiver(at!, aside! * wider), -4.5, 90)) },
+    { model: trawler, spots: [[midway - 265, -98], [midway - 60, 82], [midway - 420, -104], [midway - 285, -94], [midway + 80, -84], [midway - 180, 92]].map(([at, aside]) => put(onRiver(at!, aside! * wider), -2.4, -90)) },
   ]
   for (const { model, spots, dyes } of fleets) {
     still.add(scatter(model, spots, dyes))
@@ -126,14 +148,14 @@ export const fillWaterfront = async (quads: Quads, { tin, wood, concrete, arch: 
     const boat = new Group().add(original.clone())
     boat.scale.setScalar(scale)
     boat.traverse(part => { if (part instanceof Mesh) part.receiveShadow = true })
-    return { boat, along: at, aside, speed, sunk, turned }
+    return { boat, along: at, aside: aside * wider, speed, sunk, turned, stretch: SEEN }
   }
   const sailing = [
-    launch(steamTug, midway - 170, 20, 1.9, -3.2, -90), launch(steamTug, midway + 170, -30, -1.7, -3.2, 90), launch(trawler, midway - 330, -22, 2.2, -2.4, -90), launch(freighter, midway + 250, -12, 1.2, -5.5, 90, 0.8),
+    launch(steamTug, midway - 170, 20, 1.9, -3.2, -90), launch(steamTug, midway + 170, -30, -1.7, -3.2, 90), launch(trawler, midway - 330, -22, 2.2, -2.4, -90), launch(freighter, midway + 250, -24, 1.2, -5.5, 90, 0.8),
     // Long wooden boats like the ones on the Niger.
-    ...Array.from({ length: 12 }, () => launch(dugout, along(), random.between(-85, 18), random.pick([-1, 1]) * random.between(0.9, 1.6), -0.4, 90, random.between(2.2, 3))),
-    ...Array.from({ length: 26 }, () => launch(dugout, along(), random.between(-80, 18), random.pick([-1, 1]) * random.between(0.7, 1.3), -0.25, 90, random.between(1.1, 1.7))),
-    ...Array.from({ length: 10 }, () => launch(skiff, along(), random.between(-78, 18), random.pick([-1, 1]) * random.between(0.5, 1), -0.25, 0, 1.2)),
+    ...Array.from({ length: 12 }, () => launch(dugout, along(), lane(85), random.pick([-1, 1]) * random.between(0.9, 1.6), -0.4, 90, random.between(2.2, 3))),
+    ...Array.from({ length: 26 }, () => launch(dugout, along(), lane(80), random.pick([-1, 1]) * random.between(0.7, 1.3), -0.25, 90, random.between(1.1, 1.7))),
+    ...Array.from({ length: 10 }, () => launch(skiff, along(), lane(78), random.pick([-1, 1]) * random.between(0.5, 1), -0.25, 0, 1.2)),
   ]
   return { still, sailing }
 }
@@ -142,8 +164,9 @@ export const fillWaterfront = async (quads: Quads, { tin, wood, concrete, arch: 
 export const sail = (sailing: Sailing[], seconds: number, clock: number) => {
   for (const ship of sailing) {
     ship.along += ship.speed * seconds
-    if (ship.along > SEEN.to) ship.along = SEEN.from
-    if (ship.along < SEEN.from) ship.along = SEEN.to
+    const { from, to } = ship.stretch
+    if (ship.along > to) ship.along = from
+    if (ship.along < from) ship.along = to
     const { x, z, turn } = onRiver(ship.along, ship.aside)
     ship.boat.position.copy(new Vector3(x, ship.sunk + Math.sin(clock * 0.9 + ship.aside) * 0.06, z))
     ship.boat.rotation.set(0, (turn + ship.turned) * Math.PI / 180, Math.sin(clock * 0.7 + ship.aside) * 0.012)

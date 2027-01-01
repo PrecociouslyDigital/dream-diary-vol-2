@@ -53,22 +53,29 @@ const drawLeaves = (growth: Growth, leaves: number, long: number, seed: number):
   return texture
 }
 
+/** Lights cards of leaves as parts of a whole plant. `width` and `height` are the size of the picture on them, in pixels. */
+export const lightAsLeaves = (material: MeshStandardMaterial, width: number, height: number): MeshStandardMaterial => {
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;')
+      // A low sun would otherwise give every leaf a pale sheen.
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3( 0.0 );\nreflectedLight.indirectSpecular *= 0.3;')
+      // Otherwise the back of each card is lit as if it faced the other way.
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;')
+      // Shrinking a texture thins out its edges, so distant leaves would vanish.
+      .replace('#include <alphatest_fragment>', `vec2 stepped = fwidth( vMapUv ) * vec2( ${width}.0, ${height}.0 );
+        diffuseColor.a *= 1.0 + 0.3 * max( 0.0, log2( max( stepped.x, stepped.y ) ) );
+        #include <alphatest_fragment>`)
+  }
+  return material
+}
+
 /** Leaves for a canopy or a climbing plant. Use it on shapes from `growLeaves`, which carry the colours. `leaves` is how many are on each card, and `long` is how long one is in pixels. */
 export const leafMaterial = ({ growth, leaves, long, seed }: { growth: Growth; leaves: number; long: number; seed: number }): MeshStandardMaterial => {
   const map = drawLeaves(growth, leaves, long, seed)
   // The glow stands in for sunlight coming through the leaves.
   const leafy = new MeshStandardMaterial({ map, alphaTest: 0.4, side: DoubleSide, roughness: 1, envMapIntensity: 0.5, vertexColors: true, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.12 })
-  leafy.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;')
-      // Otherwise the back of each card is lit as if it faced the other way.
-      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;')
-      // Shrinking a texture thins out its edges, so distant leaves would vanish.
-      .replace('#include <alphatest_fragment>', `vec2 stepped = fwidth( vMapUv ) * ${SIZE}.0;
-        diffuseColor.a *= 1.0 + 0.3 * max( 0.0, log2( max( stepped.x, stepped.y ) ) );
-        #include <alphatest_fragment>`)
-  }
-  return leafy
+  return lightAsLeaves(leafy, SIZE, SIZE)
 }
 
 /** One card of leaves. `out` is the way the plant's surface faces there. A hanging card stays upright, below `at`. */

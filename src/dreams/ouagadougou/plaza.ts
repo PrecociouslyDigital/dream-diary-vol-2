@@ -1,4 +1,4 @@
-import { Color, Group, Vector3, type Material } from 'three'
+import { Color, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Vector3, type Material } from 'three'
 import { model } from '../../engine/assets.ts'
 import { dice, scatter, type Placement } from '../../engine/kit.ts'
 import type { Tuft } from '../../engine/leaves.ts'
@@ -101,6 +101,8 @@ export const buildPlaza = async (materials: Materials): Promise<{ whole: Group; 
   buildCafe(quads, materials)
 
   const [table, chair, cup, glass, bottle, parasol, vinePot, plant, cypress] = await Promise.all([model('cafeTable'), model('cafeChair'), model('cup'), model('wineGlass'), model('wineBottle'), model('parasol'), model('vinePot'), model('pottedPlant'), model('pottedCypress')])
+  // Glass that bends light makes three.js draw the whole valley a second time.
+  bottle.traverse(part => { if (part instanceof Mesh && part.material instanceof MeshPhysicalMaterial) part.material = new MeshStandardMaterial({ color: '#16231a', roughness: 0.12, metalness: 0.3 }) })
   const chairs = tables.flatMap(({ at: [x, y, z], chairs }): Placement[] => chairs.map(([angle, out]) => {
     const radians = angle * Math.PI / 180
     return { at: [x + Math.sin(radians) * out, y, z + Math.cos(radians) * out], turn: [0, angle + 180 + (out - 0.75) * 120, 0] }

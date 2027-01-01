@@ -1,16 +1,16 @@
 import { MathUtils, Vector3 } from 'three'
 import type { DreamScene, Shot } from '../../engine/dream.ts'
 import { listenFrom } from '../../engine/sound.ts'
-import { archAlong, onRiver } from './valley.ts'
+import { onRiver, RIDE as COURSE } from './valley.ts'
 import { loadView } from './view.ts'
 
-const RIDE = { from: archAlong - 640, aside: 45, speed: 2.4, seconds: 75 } as const
+const RIDE = { from: COURSE.from, aside: 0, speed: COURSE.length / 75, seconds: 75 } as const
 /** Where the passenger sits, in metres behind the middle of the boat, and how low. */
 const SEAT = { back: 1.7, feet: -0.28 } as const
 
 const seatAt = (along: number): Shot => {
   const { x, z, turn } = onRiver(along - SEAT.back, RIDE.aside)
-  return { feet: [x, SEAT.feet, z], yaw: turn + 180, pitch: 10, fov: 68 }
+  return { feet: [x, SEAT.feet, z], yaw: turn + 180, pitch: 8, fov: 62 }
 }
 
 /** A ride down the river towards the arch. The passenger can look around, and stays in their seat. */
@@ -23,7 +23,7 @@ export const ride: DreamScene = {
     const { world, gondola, pass } = await loadView(stage)
     return {
       ...world,
-      solids: [{ centre: [0, SEAT.feet - 0.5, -1000], size: [4000, 1, 5000] }],
+      solids: [{ centre: [0, SEAT.feet - 0.5, seatAt(RIDE.from).feet[2]], size: [4000, 1, 4000] }],
       gait: { walk: 0, run: 0, runBy: 'shift', bob: 'gentle' },
       begin() {
         gondola.visible = true

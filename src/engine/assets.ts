@@ -86,3 +86,8 @@ export const sky = once(async (id: SkyId): Promise<DataTexture> => {
   texture.mapping = EquirectangularReflectionMapping
   return texture
 })
+
+/** Waits for textures to load. The library's trees are ready before their textures are. */
+export const arrive = async (...textures: (Texture | null)[]) => {
+  while (textures.some(texture => texture && !texture.image)) await new Promise(resolve => setTimeout(resolve, 20))
+}

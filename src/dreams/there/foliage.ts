@@ -2,7 +2,7 @@ import {
   Box3, BufferAttribute, CanvasTexture, Color, DoubleSide, Euler, Group, InstancedMesh, MathUtils, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
   type BufferGeometry, type Material, type MeshPhongMaterial, type Object3D, type Texture,
 } from 'three'
-import { material, use } from '../../engine/assets.ts'
+import { arrive, material, use } from '../../engine/assets.ts'
 import { block, dice, scatter } from '../../engine/kit.ts'
 import { rest } from '../../engine/pace.ts'
 import { growRoots } from '../../engine/roots.ts'
@@ -21,11 +21,6 @@ const AGES = [0.42, 0.62, 0.78] as const
 /** Whole trees differ a little from others of their kind. */
 const TINTS = ['#ffffff', '#fff3df', '#ffe9d6', '#f6ffe6'] as const
 const FALLEN = ['#f2b81e', '#f7a010', '#ee8812', '#e06c0e', '#c47a22'] as const
-
-/** Waits for textures to load. The library's trees are ready before their textures are. */
-export const arrive = async (...textures: (Texture | null)[]) => {
-  while (textures.some(texture => texture && !texture.image)) await new Promise(resolve => setTimeout(resolve, 20))
-}
 
 /** The same leaves without their green, ready to be coloured. */
 const bleach = (leaves: Texture): Texture => {
