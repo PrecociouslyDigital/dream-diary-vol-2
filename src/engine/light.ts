@@ -165,7 +165,7 @@ export const sharpenShadows = (scene: Scene, { at: [x, y, z], radius }: { at: Me
 
 type Shader = WebGLProgramParametersWithUniforms
 /** Changes the shader of every standard material in a scene. */
-const patch = (scene: Object3D, name: string, change: (shader: Shader) => void) => {
+export const patch = (scene: Object3D, name: string, change: (shader: Shader) => void) => {
   const done = new Set<Material>()
   scene.traverse(part => {
     if (!(part instanceof Mesh)) return
@@ -184,6 +184,26 @@ const patchOne = (material: Material, name: string, change: (shader: Shader) => 
   }
   material.customProgramCacheKey = () => key
   material.needsUpdate = true
+}
+
+/** Lights everything in `root` with a photo of the sky. Use it where nothing blocks the sky, in a scene whose indoor parts are lit by `bakeLight`. */
+export const openToSky = (root: Object3D, sky: Texture, turn: number, strength: number) => root.traverse(part => {
+  if (!(part instanceof Mesh)) return
+  for (const material of [part.material].flat() as Material[]) {
+    if (!(material instanceof MeshStandardMaterial)) continue
+    Object.assign(material, { envMap: sky, envMapIntensity: strength })
+    material.envMapRotation.set(0, turn, 0)
+  }
+})
+
+/** Lets everything in `root` reflect a picture of its surroundings, without the picture lighting it. Use it with `bakeLight`, which already has that light. */
+export const reflectOnly = (root: Object3D, surroundings: Texture, strength: number) => {
+  root.traverse(part => {
+    if (!(part instanceof Mesh)) return
+    for (const material of [part.material].flat() as Material[]) if (material instanceof MeshStandardMaterial) Object.assign(material, { envMap: surroundings, envMapIntensity: strength })
+  })
+  const shiny = swap(ShaderChunk.lights_fragment_maps, /iblIrradiance \+= getIBLIrradiance\( geometryNormal \);/, '')
+  patch(root, 'reflect only', shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', shiny) })
 }
 
 /** Marks concrete that is too big for its texture with rain streaks and broad stains, and turns it a cool grey. `size` makes them bigger. This changes the material it is given. */

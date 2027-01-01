@@ -115,6 +115,26 @@
     "normal",
     "roughness"
   ],
+  "marble": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "blackMarble": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "turf": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "terrazzo": [
+    "color",
+    "normal",
+    "roughness"
+  ],
   "tinSheet": [
     "color",
     "normal",

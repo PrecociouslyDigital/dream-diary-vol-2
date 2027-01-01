@@ -32,6 +32,14 @@
     "url": "https://sketchfab.com/3d-models/2001-crown-victoria-taxi-game-prop-2429a825ff1646568e8e6e1453f9c501"
   },
   {
+    "kind": "models",
+    "name": "ticketGates",
+    "title": "3 Ticket Gates",
+    "author": "€r!c",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/3-ticket-gates-150c6cd064db4d61aebf50e0e17c562e"
+  },
+  {
     "kind": "sounds",
     "name": "cityRoar",
     "title": "alley urban from 3rd floor balcony heavy skyline city roar and distant traffic Montreal, Canada.flac",
@@ -190,6 +198,14 @@
     "author": "plaggy",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/cc0-neon-sign-open-9a924db296cf4a1eb12991702ab48da5"
+  },
+  {
+    "kind": "models",
+    "name": "ringLamp",
+    "title": "Chandelier Black",
+    "author": "Pivoga",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/chandelier-black-c66c187d0ed44d759d2b6564fbc83a9c"
   },
   {
     "kind": "models",
@@ -376,6 +392,14 @@
     "url": "https://sketchfab.com/3d-models/feedsack-dress-2612be461f424810ad1b1630d466b5ee"
   },
   {
+    "kind": "models",
+    "name": "fern",
+    "title": "Fern 02",
+    "author": "Rob Tuytel, Rico Cilliers",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/fern_02"
+  },
+  {
     "kind": "sounds",
     "name": "hearth",
     "title": "Fire crackling in fireplace",
@@ -504,6 +528,14 @@
     "url": "https://ambientcg.com/a/Granite002B"
   },
   {
+    "kind": "materials",
+    "name": "turf",
+    "title": "Grass004",
+    "author": "ambientCG",
+    "license": "CC0",
+    "url": "https://ambientcg.com/a/Grass004"
+  },
+  {
     "kind": "models",
     "name": "peasGreen",
     "title": "grean peas",
@@ -534,6 +566,14 @@
     "author": "Lemato",
     "license": "CC0",
     "url": "https://freesound.org/s/697092/"
+  },
+  {
+    "kind": "skies",
+    "name": "noon",
+    "title": "Kloofendal 43d Clear (Pure Sky)",
+    "author": "Greg Zaal",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/kloofendal_43d_clear_puresky"
   },
   {
     "kind": "models",
@@ -592,6 +632,22 @@
     "url": "https://sketchfab.com/3d-models/mannequin-1900s-m-size-edce03ca9ee8410b8e0485504597389b"
   },
   {
+    "kind": "materials",
+    "name": "marble",
+    "title": "Marble012",
+    "author": "ambientCG",
+    "license": "CC0",
+    "url": "https://ambientcg.com/a/Marble012"
+  },
+  {
+    "kind": "materials",
+    "name": "blackMarble",
+    "title": "Marble016",
+    "author": "ambientCG",
+    "license": "CC0",
+    "url": "https://ambientcg.com/a/Marble016"
+  },
+  {
     "kind": "libraries",
     "name": "materialDesignIcons",
     "title": "Material Design Icons",
@@ -638,6 +694,14 @@
     "author": "ambientCG",
     "license": "CC0",
     "url": "https://ambientcg.com/a/MetalWalkway006"
+  },
+  {
+    "kind": "models",
+    "name": "monstera",
+    "title": "Monstera Deliciosa Potted Mid-Century plant",
+    "author": "Giora",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/monstera-deliciosa-potted-mid-century-plant-1ab9bf841df04c07b1819be596327629"
   },
   {
     "kind": "materials",
@@ -782,6 +846,14 @@
     "author": "sgnmz",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/plain-wooden-bowl-0c84252f66b44ed5a1b48f65bc11b43c"
+  },
+  {
+    "kind": "models",
+    "name": "birdOfParadise",
+    "title": "Plam tree Planter",
+    "author": "Warrior3D",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/plam-tree-planter-03de314c913c433ab4edf16c8345b528"
   },
   {
     "kind": "models",
@@ -1017,6 +1089,14 @@
   },
   {
     "kind": "models",
+    "name": "shopDummy",
+    "title": "Store mannequin",
+    "author": "A-in Architecture",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/store-mannequin-a404eb4a7297442d8168004cae1568ee"
+  },
+  {
+    "kind": "models",
     "name": "storeShelves",
     "title": "Store Shelves",
     "author": "Peter_D",
@@ -1038,6 +1118,22 @@
     "author": "Josh Dean",
     "license": "CC0",
     "url": "https://polyhaven.com/a/street_lamp_01"
+  },
+  {
+    "kind": "models",
+    "name": "metroCar",
+    "title": "Subway Car",
+    "author": "james_phan",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/subway-car-abc21eee368448a4884376ef1fc444fa"
+  },
+  {
+    "kind": "materials",
+    "name": "terrazzo",
+    "title": "Terrazzo018",
+    "author": "ambientCG",
+    "license": "CC0",
+    "url": "https://ambientcg.com/a/Terrazzo018"
   },
   {
     "kind": "models",
@@ -1182,5 +1278,21 @@
     "author": "lord_hypersonic",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/wooden-fork-c181f252549e4da1a4c01fdadf4f77c7"
+  },
+  {
+    "kind": "models",
+    "name": "youngPalm",
+    "title": "Young Palm",
+    "author": "The_Structure_World",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/young-palm-2517eb623aea48c4b4cc5e96e1e3f971"
+  },
+  {
+    "kind": "models",
+    "name": "escalator",
+    "title": "Yürüyen Merdiven (  Escalator )",
+    "author": "SS3D",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/yuruyen-merdiven-escalator-93fbc863638144e182946c4472c40230"
   }
 ]
