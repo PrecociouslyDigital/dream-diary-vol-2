@@ -24,9 +24,8 @@ export const landAt = (x: number, z: number): number => {
 }
 
 const MAP = { front: 20, back: -4200, side: 3600 } as const
-const shapeLand = async () => {
-  const [ACROSS, DEEP] = [230, 260]
-  const land = new PlaneGeometry(2, 1, ACROSS, DEEP).rotateX(-Math.PI / 2)
+const shapeLand = async (across: number, deep: number) => {
+  const land = new PlaneGeometry(2, 1, across, deep).rotateX(-Math.PI / 2)
   const [position, uv, colours] = [land.getAttribute('position'), land.getAttribute('uv'), [] as number[]]
   for (let i = 0; i < position.count; i++) {
     const [u, v] = [position.getX(i), 0.5 - position.getZ(i)]
@@ -37,10 +36,10 @@ const shapeLand = async () => {
   }
   land.computeVertexNormals()
   const normal = land.getAttribute('normal')
-  const [fresh, dry, mud] = [new Color('#8fb84e'), new Color('#b9bd68'), new Color('#8a7f5c')]
+  const [fresh, dry, mud] = [new Color('#6fa03a'), new Color('#b5b85e'), new Color('#8a7f5c')]
   for (let i = 0; i < position.count; i++) {
     const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)]
-    const patchy = 0.5 + 0.3 * bumpy(x * 1.7, z * 1.7) + 0.25 * Math.sin(x * 0.13) * Math.sin(z * 0.15)
+    const patchy = 0.45 + 0.45 * bumpy(x * 1.7, z * 1.7) + 0.3 * Math.sin(x * 0.13) * Math.sin(z * 0.15)
     const wet = 1 - MathUtils.smoothstep(y, WATER.y, WATER.y + 2.2)
     colours.push(...fresh.clone().lerp(dry, MathUtils.clamp(patchy * 0.7 + (1 - normal.getY(i)) * 0.5, 0, 1)).lerp(mud, wet).toArray())
   }
@@ -61,7 +60,7 @@ const plantTrees = (): Billboard[] => {
     const [x, z] = [random.between(-900, 800), random.between(WATER.far - 12, -1000)]
     if (landAt(x, z) < WATER.y + 3) continue
     const crowd = MathUtils.smoothstep(Math.sin(x * 0.019 + 2) * Math.sin(z * 0.023 + 1) + 0.4 * Math.sin(x * 0.06) * Math.sin(z * 0.05), 0.25, 0.75)
-    if (!random.chance(0.11 + 0.8 * crowd)) continue
+    if (!random.chance(0.18 + 0.75 * crowd)) continue
     plant(x, z, random.between(7, 14), 'tree')
   }
   for (let i = 0; i < 260; i++) {
@@ -78,12 +77,14 @@ const plantTrees = (): Billboard[] => {
   return trees
 }
 
-/** The land outside, without its river. */
-export const buildOutlook = async (renderer: WebGLRenderer): Promise<Object3D> => {
+/** The land outside, without its river. `rough` is a simple version, for baking light. */
+export const buildOutlook = async (renderer: WebGLRenderer): Promise<{ outlook: Object3D; rough: Mesh }> => {
   const turf = await material('turf')
+  // Stretched, so that the blades look like tufts from across the river.
+  for (const map of [turf.map!, turf.normalMap!]) map.repeat.setScalar(1 / 19)
   const grass = new MeshStandardMaterial({ map: turf.map, normalMap: turf.normalMap, vertexColors: true, roughness: 1 })
-  const land = new Mesh(await shapeLand(), grass)
+  const land = new Mesh(await shapeLand(230, 260), grass)
   const trees = new Mesh(standBillboards(plantTrees()), await photographTrees(renderer))
   land.receiveShadow = trees.castShadow = trees.receiveShadow = true
-  return new Group().add(land, trees)
+  return { outlook: new Group().add(land, trees), rough: new Mesh(await shapeLand(24, 30), grass) }
 }

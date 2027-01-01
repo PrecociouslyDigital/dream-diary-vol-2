@@ -1,4 +1,4 @@
-import { CubeCamera, DirectionalLight, HalfFloatType, Mesh, MeshPhongMaterial, MeshStandardMaterial, PerspectiveCamera, PMREMGenerator, ShaderChunk, WebGLCubeRenderTarget, WebGLRenderTarget, type LightShadow, type Material, type Object3D, type Scene, type Texture, type WebGLProgramParametersWithUniforms } from 'three'
+import { CubeCamera, DirectionalLight, HalfFloatType, Mesh, MeshPhongMaterial, MeshStandardMaterial, PerspectiveCamera, PMREMGenerator, ShaderChunk, WebGLCubeRenderTarget, WebGLRenderTarget, type Color, type LightShadow, type Material, type Object3D, type Scene, type Texture, type WebGLProgramParametersWithUniforms } from 'three'
 import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js'
 import type { Metres } from './dream.ts'
 import { rest } from './pace.ts'
@@ -22,7 +22,7 @@ export const bakeLight = async (stage: Stage, scene: Scene, { details, standIns,
   scene.add(grid)
   // Nothing moves during the bake, so each light only needs to draw its shadows once.
   const shadows: LightShadow[] = []
-  scene.traverse(part => { if (part instanceof DirectionalLight && part.castShadow) shadows.push(part.shadow) })
+  scene.traverse(part => { if (part instanceof DirectionalLight && part.castShadow && part.shadow.autoUpdate) shadows.push(part.shadow) })
   for (const shadow of shadows) { shadow.autoUpdate = false; shadow.needsUpdate = true }
   const total = room.probes[0] * room.probes[1] * room.probes[2]
   for (let pass = 0; pass <= room.bounces; pass++) {
@@ -204,6 +204,12 @@ export const reflectOnly = (root: Object3D, surroundings: Texture, strength: num
   })
   const shiny = swap(ShaderChunk.lights_fragment_maps, /iblIrradiance \+= getIBLIrradiance\( geometryNormal \);/, '')
   patch(root, 'reflect only', shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', shiny) })
+}
+
+/** Brightens the baked light on everything in `root`, as eyes do for a shady room next to a bright view. Call it after `bakeLight`. */
+export const liftBaked = (root: Object3D, by: Color) => {
+  const lifted = swap(ShaderChunk.lights_fragment_begin, /irradiance \+= getLightProbeGridIrradiance\(/, `irradiance += vec3( ${by.toArray().map(n => n.toFixed(3)).join()} ) * getLightProbeGridIrradiance(`)
+  patch(root, `lifted ${by.getHexString()}`, shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', lifted) })
 }
 
 /** Marks concrete that is too big for its texture with rain streaks and broad stains, and turns it a cool grey. `size` makes them bigger. This changes the material it is given. */

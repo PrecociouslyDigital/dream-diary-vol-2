@@ -1,7 +1,7 @@
-import { Color, DataUtils, DirectionalLight, HalfFloatType, Scene, Vector3, type DataTexture } from 'three'
+import { AmbientLight, Color, DataUtils, DirectionalLight, HalfFloatType, Scene, Vector3, type DataTexture } from 'three'
 import { sky } from '../../engine/assets.ts'
 import type { DreamScene } from '../../engine/dream.ts'
-import { bakeLight, castOnce, openToSky, reflectionsAt, reflectOnly } from '../../engine/light.ts'
+import { bakeLight, castOnce, liftBaked, openToSky, reflectionsAt, reflectOnly } from '../../engine/light.ts'
 import { polish } from '../../engine/polish.ts'
 import { footstep, listenFrom } from '../../engine/sound.ts'
 import { DRAWN_ONCE } from '../../engine/stage.ts'
@@ -38,6 +38,7 @@ export const mall: DreamScene = {
   shot: { feet: [-12.6, 0, 6.3], yaw: 3, pitch: 2.5, fov: 64 },
   picturedAt: 0,
   closeUps: {
+    low: { shot: { feet: [-14, 0, 9.6], yaw: -60, pitch: 20, fov: 68 }, picturedAt: 0 },
     along: { shot: { feet: [-24.5, 0, 4.6], yaw: -86, pitch: 3, fov: 68 }, picturedAt: 0 },
     shops: { shot: { feet: [-12, 0, 2.2], yaw: 160, pitch: 4, fov: 68 }, picturedAt: 0 },
     back: { shot: { feet: [24, 0, 3.6], yaw: 78, pitch: 5, fov: 68 }, picturedAt: 0 },
@@ -49,35 +50,36 @@ export const mall: DreamScene = {
     scene.background = noon
     scene.backgroundRotation.set(0, turn, 0)
 
-    const [{ hall, floor, details }, outlook, arrival, exit] = await Promise.all([buildHall(), buildOutlook(stage.renderer), buildStairwell(FROM_STATION, { below: UNDERGROUND, above: DAYLIGHT }), buildStairwell(TO_PLAZA, { below: DAYLIGHT, above: SUNSET })])
+    const [{ hall, floor, props, details }, { outlook, rough }, arrival, exit] = await Promise.all([buildHall(), buildOutlook(stage.renderer), buildStairwell(FROM_STATION, { below: UNDERGROUND, above: DAYLIGHT }), buildStairwell(TO_PLAZA, { below: DAYLIGHT, above: SUNSET })])
     openToSky(outlook, noon, turn, 1)
     const { water, flow } = pourWater(scene, { width: 7000, depth: 260, sky: noon, toSun: TO_SUN, sunlight: new Color(1, 0.95, 0.85).multiplyScalar(0.5), mud: new Color('#1d4a5c').multiplyScalar(0.55), haze: new Color('#a8c4e0').multiplyScalar(0.8) })
     water.position.set(0, WATER.y, (WATER.near + WATER.far) / 2)
     for (const indoors of [hall, arrival, exit]) indoors.traverse(part => part.layers.set(DRAWN_ONCE))
 
-    const sun = new DirectionalLight(new Color(1, 0.95, 0.86), 6)
+    const sun = new DirectionalLight(new Color(1, 0.95, 0.86), 4.6)
     sun.target.position.set(0, 0, -250)
     sun.position.copy(TO_SUN).multiplyScalar(700).add(sun.target.position)
     sun.castShadow = true
     sun.shadow.mapSize.setScalar(4096)
     Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 330, bottom: -330, near: 1, far: 1400 })
-    Object.assign(sun.shadow, { bias: -0.0004, normalBias: 0.3, radius: 1.5 })
-    scene.add(outlook, hall, arrival, exit, sun, sun.target)
+    Object.assign(sun.shadow, { bias: -0.00004, normalBias: 0.35, radius: 1.5 })
+    scene.add(outlook, hall, arrival, exit, sun, sun.target, new AmbientLight('#dbe2e6', 0.36))
     await castOnce(stage, scene, sun)
     hall.traverse(part => part.layers.enable(0))
     const long = MALL.right - MALL.left
-    await bakeLight(stage, scene, { centre: [0, MALL.ceiling / 2 + 0.2, MALL.back / 2 - 0.3], size: [long + 1, MALL.ceiling + 1.6, MALL.back + 1], probes: [19, 5, 8], bounces: 2, details })
-    hall.traverse(part => part.layers.set(DRAWN_ONCE))
+    await bakeLight(stage, scene, { centre: [0, 4.19, 8.04], size: [long - 0.1, 8.34, 17.88], probes: [19, 5, 8], bounces: 2, details: [...details, outlook], standIns: rough })
     scene.add(water)
-    reflectOnly(hall, await reflectionsAt(stage, scene, [0, 2.2, 5]), 1)
-    const [main, ...others] = floor
-    polish(scene, main!, { eye: stage.camera, sky: noon, unseen: [water, ...others], wet: 0.36 })
+    const surroundings = await reflectionsAt(stage, scene, [0, 2.2, 5])
+    hall.traverse(part => part.layers.set(DRAWN_ONCE))
+    for (const part of hall.children) reflectOnly(part, surroundings, part === props ? 0.25 : 0.8)
+    liftBaked(hall, new Color(4, 3.5, 3))
+    polish(scene, floor, { eye: stage.camera, sky: noon, unseen: [water], wet: 0.36 })
 
     return {
       scene, solids: planMall(),
       sight: { near: 0.1, far: 6000 },
-      air: { toSun: TO_SUN, bright: new Color('#c4d8ec').multiplyScalar(0.8), dim: new Color('#9dbde0').multiplyScalar(0.75), skyBright: new Color(1, 1, 1), skyDim: new Color(0.85, 1, 1.15), disc: { colour: new Color(8, 8, 7), wide: 0.5 }, density: 0.00022, thinsBy: 300 },
-      look: { film: 'video', exposure: 1.1, bloom: 0.08, grain: 0.035, vignette: 0.3, saturation: 0.18, contrast: 0.08, fringe: 0.0004 },
+      air: { toSun: TO_SUN, bright: new Color('#c4d8ec').multiplyScalar(0.8), dim: new Color('#9dbde0').multiplyScalar(0.75), skyBright: new Color(0.6, 0.85, 1.15), skyDim: new Color(0.52, 0.8, 1.2), disc: { colour: new Color(8, 8, 7), wide: 0.5 }, density: 0.00013, thinsBy: 300 },
+      look: { film: 'video', exposure: 2.25, bloom: 0.08, grain: 0.035, vignette: 0.3, saturation: 0.3, contrast: 0.08, fringe: 0.0004, balance: [1.05, 1, 0.93] },
       begin() {
         let stepped = 0
         return {

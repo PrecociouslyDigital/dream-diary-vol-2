@@ -12,20 +12,22 @@ type Polish = {
   wet: number
 }
 
-/** Makes a flat floor mirror the room, more so at a low angle. Dust dulls it in patches, and puddles lie on it. Call it after any baking, because it draws the scene a second time. */
-export const polish = (scene: Scene, floor: Mesh, { eye, sky, unseen, wet }: Polish) => {
+/** Makes a flat floor mirror the room, more so at a low angle. Dust dulls it in patches, and puddles lie on it. Call it after any baking, because it draws the scene a second time. The floor can be in several parts, at about the same height. */
+export const polish = (scene: Scene, parts: readonly [Mesh, ...Mesh[]], { eye, sky, unseen, wet }: Polish) => {
   const mirror = new Reflector(new PlaneGeometry(1, 1), { textureWidth: 1024, textureHeight: 576, clipBias: 0.001, multisample: 0 })
   mirror.rotation.x = -Math.PI / 2
+  const [floor] = parts
   floor.geometry.computeBoundingBox()
   mirror.position.y = floor.position.y + floor.geometry.boundingBox!.max.y
   mirror.updateMatrixWorld()
   const { tDiffuse, textureMatrix } = (mirror.material as unknown as { uniforms: { tDiffuse: { value: Texture }; textureMatrix: { value: Matrix4 } } }).uniforms
   const [toMirror, flat] = [new Matrix4(), mirror.matrixWorld.clone().invert()]
   const draw = mirror.onBeforeRender as unknown as (renderer: WebGLRenderer, scene: Scene, camera: Camera) => void
-  floor.renderOrder = -1
+  // The others use the picture that this one draws.
+  Object.assign(floor, { renderOrder: -1, frustumCulled: false })
   floor.onBeforeRender = (renderer, _, camera) => {
     if (camera !== eye) return
-    const hidden = [floor, ...unseen].filter(part => part.visible)
+    const hidden = [...parts, ...unseen].filter(part => part.visible)
     for (const part of hidden) part.visible = false
     // The stage draws the sky in its own pass, so the scene has no background at this point.
     const { background } = scene
@@ -35,7 +37,7 @@ export const polish = (scene: Scene, floor: Mesh, { eye, sky, unseen, wet }: Pol
     for (const part of hidden) part.visible = true
     toMirror.multiplyMatrices(textureMatrix.value, flat)
   }
-  patch(floor, `polished ${wet}`, shader => {
+  for (const part of parts) patch(part, `polished ${wet}`, shader => {
     Object.assign(shader.uniforms, { mirrored: tDiffuse, toMirror: { value: toMirror } })
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
 	uniform sampler2D mirrored;
@@ -66,5 +68,5 @@ export const polish = (scene: Scene, floor: Mesh, { eye, sky, unseen, wet }: Pol
 	}
 	#include <opaque_fragment>`)
   })
-  for (const material of [floor.material].flat()) if (material instanceof MeshStandardMaterial) Object.assign(material, { envMapIntensity: 0, roughness: 1, emissive: new Color(0) })
+  for (const material of parts.flatMap(part => part.material)) if (material instanceof MeshStandardMaterial) Object.assign(material, { envMapIntensity: 0, roughness: 1, emissive: new Color(0) })
 }
