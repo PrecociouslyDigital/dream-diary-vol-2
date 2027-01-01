@@ -7,7 +7,7 @@ import { rest } from '../../engine/pace.ts'
 import { cityNoise, footstep, listenFrom, NEW_YORK, playAt, playSound } from '../../engine/sound.ts'
 import { hush, say } from '../../engine/subtitles.ts'
 import { birdsong } from './birds.ts'
-import { beds, BLOCK, CARS, copies, doorAt, fences, FLOORS, forSides, fromBlock, HOUSE, kerbs, KERBSTONE, KERB_HEIGHT, middleOf, PERIOD, planSolids, rows, SIDES, SIGHT, STREET, toBlock, TO_FENCE, TO_KERB, wayBack, type Side } from './block.ts'
+import { beds, BLOCK, CARS, copies, doorAt, fences, FLOORS, forSides, fromBlock, HOUSE, kerbs, KERBSTONE, KERB_HEIGHT, middleOf, PERIOD, planSolids, rows, SIDES, SIGHT, STREET, toBlock, TO_FENCE, TO_KERB, viewOfSide, wayBack, type Side } from './block.ts'
 import { buildEndWall, buildFence, buildHouse, coloured, type Kit } from './brownstone.ts'
 import { shadowsOnCloth } from './curtains.ts'
 import { plantTrees } from './foliage.ts'
@@ -159,8 +159,6 @@ const buildHaze = () => {
   haze.renderOrder = -1
   return haze
 }
-/** How far away the small parts of one side of a block can be seen, in metres. */
-const CLOSE = 48
 
 const START = { feet: [-31.4, 0, -7], yaw: -88, pitch: 4, fov: 74 } as const
 
@@ -260,11 +258,10 @@ export const brownstones: DreamScene = {
             for (const { x, z, fronts } of blocks) for (const { side, near, far, fallen } of fronts) {
               const { along, out } = fromBlock(side, player.feet.x - x, player.feet.z - z)
               const beyond = Math.max(0, Math.abs(along) - BLOCK / 2)
-              // From behind the houses, nothing on this side can be seen.
-              const isFacing = out > -1
-              near.visible = isFacing && Math.hypot(beyond, Math.max(0, out - STREET.front)) < CLOSE
-              far.visible = isFacing && !near.visible
-              if (isFacing && beyond < 7 && out < STREET.front + 1) {
+              const view = viewOfSide(side, player.feet.x - x, player.feet.z - z)
+              near.visible = view === 'near'
+              far.visible = view === 'far'
+              if (out > -1 && beyond < 7 && out < STREET.front + 1) {
                 const [ahead, down] = [fromBlock(side, stride.x, stride.z), fromBlock(side, 0, 0)]
                 kicked += fallen.stir({ along, out, up: player.feet.y }, { along: ahead.along, out: ahead.out - down.out }, seconds)
               }

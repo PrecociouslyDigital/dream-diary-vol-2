@@ -49,6 +49,16 @@ export const fromBlock = (side: Side, x: number, z: number): { along: number; ou
   return { along: x * cos - z * sin, out: x * sin + z * cos - HALF }
 }
 
+const CLOSE = 48
+/** How to draw one side of a block, seen from a point measured from the block's middle. Its trees stick out past the corners, so it is only hidden from directly behind its houses. */
+export const viewOfSide = (side: Side, x: number, z: number): 'near' | 'far' | 'hidden' => {
+  const { along, out } = fromBlock(side, x, z)
+  const beyond = Math.max(0, Math.abs(along) - HALF)
+  if (out <= -1 && beyond === 0) return 'hidden'
+  // From behind a corner only the edges of the trees show, so 'far' is good enough sooner.
+  return Math.hypot(beyond, Math.max(0, -out * 3, out - STREET.front)) < CLOSE ? 'near' : 'far'
+}
+
 export const FLOORS = { parlour: 1.62, second: 5.2, third: 8.3, fourth: 11.2, top: { low: 11.2, tall: 13.9 } } as const
 export const STOOP = { steps: 9, run: 2.61, width: 1.9, wall: 0.24 } as const
 

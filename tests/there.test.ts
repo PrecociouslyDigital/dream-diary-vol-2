@@ -3,7 +3,7 @@ import { before, test } from 'node:test'
 import { Vector3 } from 'three'
 import { ADD_STOPS, BUTTONS, CARD, cardLines, drag, furthest, letGo, MENU, OPENED, OPTIONS, SCREEN, scrolled, SEARCH, SHEET, sheetTop, STRIP, tap, tick, turn, type App, type Point, type Tab } from '../src/dreams/there/app.ts'
 import { birdCall } from '../src/dreams/there/birds.ts'
-import { copies, kerbs, middleOf, doorAt, FLOORS, PERIOD, planSolids, rows, SIDES, SIGHT, STREET, STOOP, toBlock, TO_KERB, wayBack } from '../src/dreams/there/block.ts'
+import { copies, kerbs, middleOf, doorAt, FLOORS, PERIOD, planSolids, rows, SIDES, SIGHT, STREET, STOOP, toBlock, TO_KERB, viewOfSide, wayBack } from '../src/dreams/there/block.ts'
 import { miles, minutes, MODES, route, THERE } from '../src/dreams/there/routes.ts'
 import { BEGINNING, isPhoneUp, next, type Moment, type Story } from '../src/dreams/there/story.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
@@ -101,6 +101,18 @@ test('the dreamer gets lost, remembers the phone, and wakes up after putting it 
 
 test('someone who stands still gets lost too', () => {
   assert.equal(wait(BEGINNING, 60, 0).lines.length, 2)
+})
+
+test('walking up to a crossing never makes the trees around the corner appear', () => {
+  const offset = PERIOD / 2
+  for (let along = -PERIOD / 2; along <= PERIOD / 2; along += 0.5) for (const across of [-9, -6, 0, 6, 9]) for (const [x, z] of [[along, across], [across, along]] as const) {
+    for (const [i, j] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) for (const side of SIDES) {
+      const isBehind = viewOfSide(side, x - i * offset, z - j * offset) === 'hidden'
+      const { at: [tx, , tz] } = toBlock({ side, along: 0, out: 0 })
+      const facesAway = Math.abs(x) > Math.abs(z) || Math.abs(z) <= 10 && Math.abs(x) <= 10 ? tz * j > 0 : tx * i > 0
+      assert.ok(!isBehind || facesAway, `side ${side} of block ${i},${j} from ${x},${z}`)
+    }
+  }
 })
 
 const TABS: readonly Tab[] = MODES.map((_, i) => ({ left: i * 160, width: 133 }))
