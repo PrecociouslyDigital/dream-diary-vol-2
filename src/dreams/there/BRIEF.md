@@ -27,18 +27,18 @@ We're walking through manhattan streets when I realize I need to get "there" but
 
 ### The phone
 
-- After a short walk the dreamer says "I don't know how to get there." and "I should check google maps." These are subtitles for now. Tab takes out the phone at any time, which cuts the lines short.
+- After a short walk the dreamer says "I don't know how to get there." and "I should check google maps." These are subtitles for now. Tab takes out the phone at any time, which cuts the lines short. After four minutes without it, the dreamer says "I can pull out my phone with Tab".
 - At first a big circle shows how unsure the phone is of where they are. It shrinks in uneven steps, and wanders a little as they walk.
 - Any change to the trip makes the grey bars pulse again, and the map glides to fit the new route.
 - The destination is "There". The first five modes are in view, with an arrow to the rest. The row has icons and times, and no names.
 - The details under the time are grey bars that pulse. They never finish loading.
 - The settings button opens "Trip options", which has one switch: "Avoid ferries".
 - The share button says "Maps copied to your clipboard".
-- "Add stops" opens the same search, and every stop is There too. Past a few stops, the card only counts them. "Start" looks up the route again.
+- "Add stops" opens the same search, and every stop is There too. Past a few stops, the card only counts them. "Start" puts the phone away, which ends the dream.
 - The dreamer has to look down at the phone. It is centred in front of them, 15 degrees off the ground, and nobody is holding it.
 - The sheet can be pulled up. It only has more grey bars, however far you scroll.
 - The three dots open "Options", "Share directions" and "Refresh". There is no close button. The arrows swap the two ends of the trip.
 - Both ends can be searched for. Every result is There.
-- Tab puts the phone away and ends the dream. The scene changes at once, but the phone is still in front of the dreamer. It drops out of view as they look up. The old ground used to stay as well, and `KEEPS_GROUND` in `afterimage.ts` brings it back.
+- Tab or "Start" puts the phone away and ends the dream. The scene changes at once, but the phone is still in front of the dreamer. It drops out of view as they look up. The old ground used to stay as well, and `KEEPS_GROUND` in `afterimage.ts` brings it back.
 
 It follows Google Maps on Android in its dark theme. The dreamer sent screenshots to match.

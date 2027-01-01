@@ -47,6 +47,8 @@ export type App = {
   pull: number
   pullTo: number
   avoidsFerries: boolean
+  /** Starting the trip puts the phone away. */
+  hasStarted: boolean
   /** Seconds left of the message, and of looking up the trip. */
   toast: number
   lookup: number
@@ -56,7 +58,7 @@ export type App = {
   fix: Fix
 }
 const DIRECTIONS: Page = { kind: 'directions', isMenuOpen: false }
-export const OPENED: App = { page: DIRECTIONS, from: 'you', to: 'there', stops: 0, chosen: 1, scroll: 0, scrollTo: 0, pull: 0, pullTo: 0, avoidsFerries: false, toast: 0, lookup: LOOKUP.opening, isRetiming: true, flight: landed({ ...frame([HERE]), zoom: 1.75 }), fix: UNSURE }
+export const OPENED: App = { page: DIRECTIONS, from: 'you', to: 'there', stops: 0, chosen: 1, scroll: 0, scrollTo: 0, pull: 0, pullTo: 0, avoidsFerries: false, hasStarted: false, toast: 0, lookup: LOOKUP.opening, isRetiming: true, flight: landed({ ...frame([HERE]), zoom: 1.75 }), fix: UNSURE }
 const lookUp = (app: App): App => ({ ...app, lookup: LOOKUP.trip, isRetiming: true })
 
 /** The lines of the card from top to bottom. Too many stops to fit become a single line. */
@@ -165,7 +167,8 @@ export const tap = (app: App, tabs: readonly Tab[], point: Point): App => match(
   .with('reverse', () => lookUp({ ...app, from: app.to, to: app.from }))
   .with('Options', () => ({ ...app, page: { kind: 'options' } }))
   .with('Share directions', () => ({ ...app, page: DIRECTIONS, toast: TOAST }))
-  .with('Refresh', 'start', () => lookUp({ ...app, page: DIRECTIONS }))
+  .with('Refresh', () => lookUp({ ...app, page: DIRECTIONS }))
+  .with('start', () => ({ ...app, hasStarted: true }))
   .with('more', () => ({ ...app, scrollTo: furthest(tabs) }))
   .with('ferries', () => ({ ...app, avoidsFerries: !app.avoidsFerries }))
   // Everywhere you can search for is There.

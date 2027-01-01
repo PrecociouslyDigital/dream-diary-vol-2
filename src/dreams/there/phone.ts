@@ -181,6 +181,7 @@ export const loadPhone = async () => {
   carried.update(0, 0)
   return {
     carried,
+    get hasStarted() { return screen.hasStarted },
     /** The dot on the map moves as the player does. */
     walkTo(metres: number) { metresWalked = metres },
     /** Passes on what the mouse did. A press that doesn't slide is a tap. */

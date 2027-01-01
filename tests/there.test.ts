@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Vector3 } from 'three'
-import { ADD_STOPS, BUTTONS, CARD, cardLines, drag, furthest, letGo, MENU, OPENED, OPTIONS, SCREEN, scrolled, SEARCH, SHEET, sheetTop, STRIP, tap, tick, turn, type App, type Point, type Tab } from '../src/dreams/there/app.ts'
+import { ADD_STOPS, BUTTONS, CARD, cardLines, drag, furthest, letGo, MENU, OPENED, OPTIONS, SCREEN, scrolled, SEARCH, SHEET, sheetTop, START, STRIP, tap, tick, turn, type App, type Point, type Tab } from '../src/dreams/there/app.ts'
 import { birdCall } from '../src/dreams/there/birds.ts'
 import { copies, kerbs, middleOf, doorAt, FLOORS, PERIOD, planSolids, rows, SIDES, SIGHT, STREET, STOOP, toBlock, TO_KERB, viewOfSide, wayBack } from '../src/dreams/there/block.ts'
 import { miles, minutes, MODES, route, THERE } from '../src/dreams/there/routes.ts'
@@ -103,6 +103,13 @@ test('someone who stands still gets lost too', () => {
   assert.equal(wait(BEGINNING, 60, 0).lines.length, 2)
 })
 
+test('after four minutes, the dreamer remembers which key takes out the phone, once', () => {
+  const { story } = wait(BEGINNING, 10, 40)
+  assert.deepEqual(wait(story, 230, 40).lines, [])
+  assert.deepEqual(wait(story, 900, 40).lines, ['I can pull out my phone with Tab'])
+  assert.ok(isPhoneUp(step(wait(story, 300, 40).story, { wantsPhone: true }).story))
+})
+
 test('walking up to a crossing never makes the trees around the corner appear', () => {
   const offset = PERIOD / 2
   for (let along = -PERIOD / 2; along <= PERIOD / 2; along += 0.5) for (const across of [-9, -6, 0, 6, 9]) for (const [x, z] of [[along, across], [across, along]] as const) {
@@ -132,6 +139,12 @@ test('the menu opens the options, shares, and refreshes', () => {
   assert.ok(refreshed.lookup > 0)
   assert.equal(settle(refreshed).lookup, 0)
   assert.equal(press(OPENED, DOTS, { x: 60, y: 900 }).page.kind, 'directions')
+})
+
+test('starting the trip puts the phone away, once the trip has been looked up', () => {
+  const start = { x: START.left + 40, y: SHEET.buttons + 60 }
+  assert.ok(!press(OPENED, start).hasStarted)
+  assert.ok(press(settle(OPENED), start).hasStarted)
 })
 
 test('the ferry switch works, and its page closes', () => {

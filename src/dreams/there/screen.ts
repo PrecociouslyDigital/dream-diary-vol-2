@@ -415,6 +415,7 @@ export const buildScreen = () => {
   return {
     canvas,
     reset() { app = OPENED },
+    get hasStarted() { return app.hasStarted },
     /** Where the placeholders are, if any can be seen. `scrolled` is how much of them is out of sight above. `summary` is the line that `SEARCHING.summary` is measured from. */
     get placeholders(): { top: number; bottom: number; scrolled: number; isSearching: boolean; summary: number | undefined } | undefined {
       if (app.page.kind !== 'directions') return undefined

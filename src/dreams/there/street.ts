@@ -286,7 +286,7 @@ export const brownstones: DreamScene = {
             }
 
             const [taps, clicks, notches, slid] = [player.takeTaps(), player.takeClicks(), player.takeNotches(), player.takeSlide()]
-            const { story: later, says } = next(story, { seconds, metresWalked: player.metresWalked, wantsPhone: taps.includes('Tab') && (player.glance === 0 || player.glance === 1) })
+            const { story: later, says } = next(story, { seconds, metresWalked: player.metresWalked, wantsPhone: phone.hasStarted || (taps.includes('Tab') && (player.glance === 0 || player.glance === 1)) })
             story = later
             if (says) say(says)
             const isUp = isPhoneUp(story)
