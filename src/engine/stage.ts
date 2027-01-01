@@ -192,16 +192,17 @@ export class Stage {
     const { camera, renderer, carried, afterimage } = this
     const [show, { toneMappingExposure }, { needsUpdate }] = [this.#current, renderer, renderer.shadowMap]
     const [position, rotation, { fov }] = [camera.position.clone(), camera.rotation.clone(), camera]
-    draw()
-    Object.assign(this, { carried, afterimage })
-    this.#current = show
-    renderer.toneMappingExposure = toneMappingExposure
-    renderer.shadowMap.needsUpdate = needsUpdate
-    camera.position.copy(position)
-    camera.rotation.copy(rotation)
-    camera.fov = fov
-    camera.updateProjectionMatrix()
-    this.render(0)
+    try { draw() } finally {
+      Object.assign(this, { carried, afterimage })
+      this.#current = show
+      renderer.toneMappingExposure = toneMappingExposure
+      renderer.shadowMap.needsUpdate = needsUpdate
+      camera.position.copy(position)
+      camera.rotation.copy(rotation)
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+      this.render(0)
+    }
   }
 
   /** Draws everything in a scene once, so that showing it later is quick. It leaves that scene on screen. */

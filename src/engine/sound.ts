@@ -176,6 +176,13 @@ export const playSound = async (id: SoundId, volume = 1, out: AudioNode = speake
 export const listenFrom = (eye: PerspectiveCamera) => {
   const { listener, currentTime } = audio()
   const [at, ahead, up] = [eye.position, eye.getWorldDirection(new Vector3()), new Vector3(0, 1, 0).applyQuaternion(eye.quaternion)]
+  // Firefox only has the older way to move the listener.
+  if (!('positionX' in listener)) {
+    const old = listener as AudioListener
+    old.setPosition(at.x, at.y, at.z)
+    old.setOrientation(ahead.x, ahead.y, ahead.z, up.x, up.y, up.z)
+    return
+  }
   const settings = [
     [listener.positionX, at.x], [listener.positionY, at.y], [listener.positionZ, at.z], [listener.forwardX, ahead.x], [listener.forwardY, ahead.y], [listener.forwardZ, ahead.z],
     [listener.upX, up.x], [listener.upY, up.y], [listener.upZ, up.z],
