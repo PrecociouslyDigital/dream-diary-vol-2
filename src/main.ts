@@ -275,7 +275,7 @@ const picture = query.get('picture')
 const [view, moment] = picture?.split('@') ?? []
 const [sceneName, closeUp] = view?.split('-') ?? []
 const pictured = dreams.flatMap(d => d.scenes).find(s => s.name === sceneName)
-if (import.meta.env.DEV && query.has('gallery')) await (await import('./engine/gallery.ts')).gallery(stage)
+if (import.meta.env.DEV && query.has('gallery')) await (await import('./engine/gallery.ts')).gallery(stage, query.get('gallery')!.split(',').filter(Boolean))
 else if (picture && pictured) {
   const wanted: CloseUp = closeUp ? pictured.closeUps![closeUp]! : pictured
   await takePicture(picture, pictured, { ...wanted, picturedAt: moment === undefined ? wanted.picturedAt : Number(moment) })

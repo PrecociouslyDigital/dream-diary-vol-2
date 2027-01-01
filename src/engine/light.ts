@@ -1,4 +1,4 @@
-import { CubeCamera, DirectionalLight, HalfFloatType, Mesh, MeshPhongMaterial, MeshStandardMaterial, PerspectiveCamera, PMREMGenerator, ShaderChunk, WebGLCubeRenderTarget, WebGLRenderTarget, type LightShadow, type Material, type Object3D, type Scene, type Texture } from 'three'
+import { CubeCamera, DirectionalLight, HalfFloatType, Mesh, MeshPhongMaterial, MeshStandardMaterial, PerspectiveCamera, PMREMGenerator, ShaderChunk, WebGLCubeRenderTarget, WebGLRenderTarget, type LightShadow, type Material, type Object3D, type Scene, type Texture, type WebGLProgramParametersWithUniforms } from 'three'
 import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js'
 import type { Metres } from './dream.ts'
 import { rest } from './pace.ts'
@@ -95,7 +95,7 @@ export const blendLight = (scene: Scene, { x, z, sun, baked, deep }: Circle) => 
 		return way * cos( angle ) + cross( axis, way ) * sin( angle ) + axis * dot( axis, way ) * ( 1.0 - cos( angle ) );
 	}
 	void main() {`
-  // Anything fully in the fog skips lighting.
+  // Solid things that are fully in the fog skip lighting.
   const hazy = `${turn}
 		#if defined( USE_FOG ) && ! defined( FOG_EXP2 )
 			if ( vFogDepth > fogFar ) {
@@ -145,7 +145,72 @@ export const shareShadows = (copies: readonly Object3D[], first: Metres) => {
   })
 }
 
-/** Draws a scene's shadows now and never again. Use it when nothing that casts a shadow moves, and hide things freely afterwards. */
+/**
+ * Gives the area around one spot sharper shadows than the rest of the scene.
+ * It needs two lights that shine the same way. The first added to the scene lights the area, and the second lights everything else.
+ * Call it once everything is in the scene.
+ */
+export const sharpenShadows = (scene: Scene, { at: [x, y, z], radius }: { at: Metres; radius: number }) => {
+  const number = (n: number) => n.toFixed(3)
+  const split = swap(ShaderChunk.lights_fragment_begin, /getDirectionalLightInfo\( directionalLight, directLight \);/, `$&
+		directLight.color *= UNROLLED_LOOP_INDEX == 0 ? isClose : 1.0 - isClose;
+		directLight.visible = directLight.visible && directLight.color != vec3( 0.0 );`)
+  patch(scene, 'sharp shadows', shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', `
+	vec3 litSpot = ( ( vec4( - vViewPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
+	float isClose = 1.0 - smoothstep( ${number(radius * 0.85)}, ${number(radius)}, distance( litSpot, vec3( ${[x, y, z].map(number).join()} ) ) );
+	${split}`)
+  })
+}
+
+type Shader = WebGLProgramParametersWithUniforms
+/** Changes the shader of every standard material in a scene. */
+const patch = (scene: Object3D, name: string, change: (shader: Shader) => void) => {
+  const done = new Set<Material>()
+  scene.traverse(part => {
+    if (!(part instanceof Mesh)) return
+    for (const material of [part.material].flat() as Material[]) {
+      if (done.has(material) || !(material instanceof MeshStandardMaterial)) continue
+      done.add(material)
+      patchOne(material, name, change)
+    }
+  })
+}
+const patchOne = (material: Material, name: string, change: (shader: Shader) => void) => {
+  const [before, key] = [material.onBeforeCompile, `${material.customProgramCacheKey()} ${name}`]
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer)
+    change(shader)
+  }
+  material.customProgramCacheKey = () => key
+  material.needsUpdate = true
+}
+
+/** Marks concrete that is too big for its texture with rain streaks and broad stains, and turns it a cool grey. This changes the material it is given. */
+export const weather = <M extends MeshStandardMaterial>(material: M, strength = 1): M => {
+  patchOne(material, `weathered ${strength}`, shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
+	float speckle( vec2 at ) { return fract( sin( dot( at, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+	float cloud( vec2 at ) {
+		vec2 cell = floor( at ), within = fract( at );
+		within = within * within * ( 3.0 - 2.0 * within );
+		return mix( mix( speckle( cell ), speckle( cell + vec2( 1, 0 ) ), within.x ), mix( speckle( cell + vec2( 0, 1 ) ), speckle( cell + 1.0 ), within.x ), within.y );
+	}
+	void main() {`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+	{
+		vec3 stainedAt = ( ( vec4( - vViewPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
+		vec3 faces = abs( inverseTransformDirection( normalize( vNormal ), viewMatrix ) );
+		vec2 onWall = faces.y > 0.7 ? stainedAt.xz : vec2( faces.x > faces.z ? stainedAt.z : stainedAt.x, stainedAt.y );
+		float streak = faces.y > 0.7 ? 0.5 : cloud( onWall * vec2( 0.9, 0.03 ) ) * 0.6 + cloud( onWall * vec2( 0.23, 0.012 ) ) * 0.4;
+		float shade = ( streak - 0.5 ) * 0.5 + ( cloud( onWall * 0.045 ) - 0.5 ) * 0.28;
+		diffuseColor.rgb = mix( luminance( diffuseColor.rgb ) * vec3( 0.8, 1.01, 1.27 ), diffuseColor.rgb, 0.15 );
+		diffuseColor.rgb *= 1.0 + shade * ${strength.toFixed(2)};
+	}`)
+  })
+  return material
+}
+
+/** Draws a light's shadows now and never again. Use it when nothing that casts a shadow moves. You can hide things freely afterwards. */
 export const castOnce = async (stage: Stage, scene: Scene, light: DirectionalLight) => {
   await stage.send({ scene })
   const { renderer } = stage
@@ -153,6 +218,7 @@ export const castOnce = async (stage: Stage, scene: Scene, light: DirectionalLig
   light.shadow.needsUpdate = true
   const [target, blind] = [new WebGLRenderTarget(1, 1), new PerspectiveCamera(1, 1, 0.01, 0.02)]
   blind.position.y = -1000
+  blind.layers.enableAll()
   blind.updateMatrixWorld()
   renderer.shadowMap.needsUpdate = true
   renderer.setRenderTarget(target)

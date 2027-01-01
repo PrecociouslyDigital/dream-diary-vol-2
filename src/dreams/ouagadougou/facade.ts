@@ -1,0 +1,35 @@
+import { CanvasTexture, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three'
+import { dice } from '../../engine/kit.ts'
+
+/** One window's share of a wall, in metres. */
+export const BAY = { wide: 3, tall: 3.2 } as const
+const BAYS = 8
+const PIXELS = 64
+
+/** Walls of windows for buildings in the distance. Expects UVs in metres and vertex colours, as `Quads` makes them. */
+export const facadeMaterial = (): MeshStandardMaterial => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: BAYS * PIXELS, height: BAYS * PIXELS })
+  const context = canvas.getContext('2d')!
+  const random = dice(31)
+  const fill = (colour: string, x: number, y: number, wide: number, tall: number) => { context.fillStyle = colour; context.fillRect(x, y, wide, tall) }
+  fill('#ffffff', 0, 0, canvas.width, canvas.height)
+  for (let row = 0; row < BAYS; row++) for (let column = 0; column < BAYS; column++) {
+    const [x, y] = [column * PIXELS, row * PIXELS]
+    const isRecessed = column % 4 === 3
+    fill(isRecessed ? '#b9b9b9' : '#f2f2f2', x, y, PIXELS, PIXELS)
+    fill('#cfcfcf', x, y, PIXELS, 4)
+    const [left, top, wide, tall] = isRecessed ? [6, 10, 52, 34] : [12, 14, 40, 30]
+    fill('#2b3238', x + left, y + top, wide, tall)
+    if (random.chance(0.4)) fill(random.pick(['#8f8a80', '#a9a295', '#6f7a80']), x + left, y + top, wide * random.pick([0.5, 1]), tall * random.between(0.3, 1))
+    fill('#dddddd', x + left + wide / 2 - 1, y + top, 2, tall)
+    fill('#e6e6e6', x + left - 2, y + top + tall, wide + 4, 3)
+    if (isRecessed) fill('#8b8b8b', x + 2, y + 44, 60, 14)
+    else if (random.chance(0.45)) fill('#c6c8c8', x + random.between(16, 34), y + 50, 15, 10)
+  }
+  const map = new CanvasTexture(canvas)
+  map.wrapS = map.wrapT = RepeatWrapping
+  map.colorSpace = SRGBColorSpace
+  map.anisotropy = 8
+  map.repeat.set(1 / (BAY.wide * BAYS), 1 / (BAY.tall * BAYS))
+  return new MeshStandardMaterial({ map, vertexColors: true, roughness: 0.85 })
+}

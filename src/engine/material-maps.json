@@ -109,5 +109,15 @@
     "color",
     "normal",
     "roughness"
+  ],
+  "mossyBrick": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "tinSheet": [
+    "color",
+    "normal",
+    "roughness"
   ]
 }

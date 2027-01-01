@@ -1,21 +1,35 @@
 import {
-  BlendFunction, BloomEffect, BrightnessContrastEffect, ChromaticAberrationEffect, EffectComposer, EffectPass, HueSaturationEffect,
+  BlendFunction, BloomEffect, BrightnessContrastEffect, ChromaticAberrationEffect, Effect, EffectComposer, EffectPass, HueSaturationEffect,
   NoiseEffect, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing'
 import { N8AOPostPass } from 'n8ao'
 import { Afterimage, widen } from './afterimage.ts'
+import { AirEffect, type Air } from './air.ts'
 import { DoorwayEffect, type Doorway } from './doorway.ts'
 import { SunbeamsEffect, type Beams } from './sunbeams.ts'
 import { Box2, HalfFloatType, InstancedMesh, LOD, Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type BufferGeometry, type Material, type Object3D, type Scene } from 'three'
 import { openingOnScreen } from './opening.ts'
 import { isSomeonePlaying, rest } from './pace.ts'
 
+/** What red, green and blue light are multiplied by before the picture is developed. More blue and less red makes it cooler. */
+export type Balance = readonly [red: number, green: number, blue: number]
+
+class BalanceEffect extends Effect {
+  constructor(balance: Balance) {
+    super('BalanceEffect', `void mainImage(const in vec4 seen, const in vec2 uv, out vec4 colour) { colour = vec4(seen.rgb * vec3(${balance.map(n => n.toFixed(3)).join()}), seen.a); }`)
+  }
+}
+
 export type Look =
   /** Straight from the renderer, like an old game. */
   | { film: 'none' }
-  | { film: 'video'; exposure: number; bloom: number; grain: number; vignette: number; saturation: number; contrast: number; fringe: number }
+  | { film: 'video'; exposure: number; bloom: number; grain: number; vignette: number; saturation: number; contrast: number; fringe: number; balance?: Balance }
 
-/** Turned copies of the scene. Past `mouth.x`, they are only visible through the mouth. Past `until` along x, they are not drawn. */
+/** The nearest and furthest things that are drawn, in metres. Distant things flicker if `near` is small and `far` is large. */
+export type Sight = { near: number; far: number }
+const USUAL_SIGHT: Sight = { near: 0.05, far: 600 }
+
+/** Turned copies of the scene. Once the player is past `mouth.x`, they only show through the mouth. Past `until` along x, they aren't drawn. */
 export type Repeats = { x: number; z: number; count: number; until: number; mouth: Mouth }
 /** An upright rectangle at `x`. It spans `from` to `to` along z. */
 export type Mouth = { x: number; height: number; from: number; to: number }
@@ -24,8 +38,8 @@ const NOTHING = 31
 const SENDING = 30
 const SENT_AT_ONCE = 8
 
-type View = { scene: Scene; look: Look; repeats?: Repeats; held?: Scene; carried?: { scene: Scene }; doorway?: Doorway; beams?: Beams }
-type Show = { composer: EffectComposer; doorway?: { effect: DoorwayEffect; pass: EffectPass }; copies: { eye: PerspectiveCamera; turn: Matrix4; pass: CopyPass; repeats: Repeats }[] }
+type View = { scene: Scene; look: Look; repeats?: Repeats; held?: Scene; carried?: { scene: Scene }; doorway?: Doorway; beams?: Beams; air?: Air; sight?: Sight }
+type Show = { composer: EffectComposer; sight: Sight; doorway?: { effect: DoorwayEffect; pass: EffectPass }; copies: { eye: PerspectiveCamera; turn: Matrix4; pass: CopyPass; repeats: Repeats }[] }
 
 /** Leaves shadow redraws to a later pass. This one sees nothing that casts shadows, so it would draw an empty shadow map. */
 class SkyPass extends RenderPass {
@@ -59,7 +73,7 @@ const shapeOf = (part: Drawn) => part instanceof InstancedMesh ? part : part.geo
 
 /** Shadow maps only redraw when you set `renderer.shadowMap.needsUpdate`. */
 export class Stage {
-  readonly camera = new PerspectiveCamera(70, 1, 0.05, 600)
+  readonly camera = new PerspectiveCamera(70, 1, USUAL_SIGHT.near, USUAL_SIGHT.far)
   readonly renderer: WebGLRenderer
   readonly #sky = new PerspectiveCamera()
   readonly #handEye = new PerspectiveCamera(70, 1, 0.05, 10)
@@ -101,10 +115,16 @@ export class Stage {
 
   /** Puts a scene on screen. The first time is slow, unless `warm` has already been called. */
   show(view: View) {
+    this.#see(view.sight)
     const show = this.#shows.get(view.scene) ?? this.#build(view)
     this.#shows.set(view.scene, show)
     this.#current = show
     this.renderer.toneMappingExposure = view.look.film === 'none' ? 1 : view.look.exposure
+  }
+
+  #see({ near, far } = USUAL_SIGHT) {
+    Object.assign(this.camera, { near, far })
+    this.camera.updateProjectionMatrix()
   }
 
   /** Compiles a scene's shaders without stalling the game. Set `isOnScreen` for a scene that is drawn straight to the screen. */
@@ -200,7 +220,7 @@ export class Stage {
       camera.position.copy(position)
       camera.rotation.copy(rotation)
       camera.fov = fov
-      camera.updateProjectionMatrix()
+      this.#see(show?.sight)
       this.render(0)
     }
   }
@@ -236,7 +256,7 @@ export class Stage {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
   }
 
-  #build({ scene, look, repeats, held, doorway, beams }: View): Show {
+  #build({ scene, look, repeats, held, doorway, beams, air, sight = USUAL_SIGHT }: View): Show {
     const composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType, multisampling: look.film === 'none' ? 4 : 0 })
     const draw = <P extends RenderPass>(pass: P): P => {
       pass.clear = false
@@ -270,7 +290,7 @@ export class Stage {
     if (look.film === 'none') {
       // Only the last pass reaches the screen, so this one carries the others there unchanged.
       composer.addPass(new EffectPass(this.camera, new BrightnessContrastEffect()))
-      return { composer, copies }
+      return { composer, sight, copies }
     }
 
     const occlusion = new N8AOPostPass(scene, this.camera, innerWidth, innerHeight)
@@ -282,11 +302,13 @@ export class Stage {
     occlusion.configuration.halfRes = true
     composer.addPass(occlusion)
     if (beams) composer.addPass(new EffectPass(this.camera, new SunbeamsEffect(this.camera, beams)))
+    if (air) composer.addPass(new EffectPass(this.camera, new AirEffect(this.camera, air)))
 
     const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY })
     grain.blendMode.opacity.value = look.grain
     composer.addPass(new EffectPass(this.camera,
       new BloomEffect({ intensity: look.bloom, luminanceThreshold: 1, luminanceSmoothing: 0.4, mipmapBlur: true, radius: 0.72 }),
+      ...look.balance ? [new BalanceEffect(look.balance)] : [],
       new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
       new HueSaturationEffect({ saturation: look.saturation }),
       new BrightnessContrastEffect({ contrast: look.contrast }),
@@ -300,7 +322,7 @@ export class Stage {
     const seeThrough = through && new EffectPass(this.camera, through)
     if (seeThrough) composer.addPass(seeThrough)
     composer.addPass(new EffectPass(this.camera, new SMAAEffect()))
-    return { composer, copies, ...through && seeThrough ? { doorway: { effect: through, pass: seeThrough } } : {} }
+    return { composer, sight, copies, ...through && seeThrough ? { doorway: { effect: through, pass: seeThrough } } : {} }
   }
 
   /** The part of the picture where the copies can be seen. */

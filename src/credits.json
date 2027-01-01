@@ -80,6 +80,14 @@
     "url": "https://sketchfab.com/3d-models/bar-table-4517652104744f4981defb6d4d18e481"
   },
   {
+    "kind": "models",
+    "name": "barge",
+    "title": "Barge",
+    "author": "SMK Nurul Jadid",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/barge-6b3fbc0f0037401cbe8091a2e0684f45"
+  },
+  {
     "kind": "materials",
     "name": "sandstone",
     "title": "Beige Wall 002",
@@ -158,6 +166,14 @@
     "author": "Rahul Chaudhary",
     "license": "CC0",
     "url": "https://polyhaven.com/a/cardboard_box_01"
+  },
+  {
+    "kind": "models",
+    "name": "freighter",
+    "title": "Cargo ship",
+    "author": "hungry_drifter",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/cargo-ship-b7c97df584824ca682d26daabf401f87"
   },
   {
     "kind": "models",
@@ -254,6 +270,14 @@
     "author": "Greg Zaal, Dario Barresi",
     "license": "CC0",
     "url": "https://polyhaven.com/a/croissant"
+  },
+  {
+    "kind": "models",
+    "name": "pottedCypress",
+    "title": "Cypress Tree",
+    "author": "Smaug",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/cypress-tree-a81126aa966b4664bb6185134e53415b"
   },
   {
     "kind": "materials",
@@ -360,6 +384,14 @@
     "url": "https://freesound.org/s/444920/"
   },
   {
+    "kind": "models",
+    "name": "rowingBoat",
+    "title": "Fishing boat",
+    "author": "Pabooklas",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/fishing-boat-f4b38ccf5ffb46018aa7931c0e106654"
+  },
+  {
     "kind": "sounds",
     "name": "leaves",
     "title": "Footsteps on dry leaves",
@@ -417,6 +449,14 @@
   },
   {
     "kind": "models",
+    "name": "brutalKit",
+    "title": "Future Brutalism",
+    "author": "Vishchun",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/future-brutalism-c9043d3066954260aef09877526f5b16"
+  },
+  {
+    "kind": "models",
     "name": "trashBag",
     "title": "Garbage Bag",
     "author": "IMNT",
@@ -438,6 +478,14 @@
     "author": "mhtaylor67",
     "license": "CC0",
     "url": "https://freesound.org/s/126041/"
+  },
+  {
+    "kind": "models",
+    "name": "gondola",
+    "title": "Gondola",
+    "author": "mrTorch",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/gondola-9f2a7e32570641269d2550bfc7421181"
   },
   {
     "kind": "libraries",
@@ -592,6 +640,14 @@
     "url": "https://ambientcg.com/a/MetalWalkway006"
   },
   {
+    "kind": "materials",
+    "name": "mossyBrick",
+    "title": "Mossy Brick Floor",
+    "author": "Charlotte Baglioni",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/mossy_brick_floor"
+  },
+  {
     "kind": "sounds",
     "name": "cardinal",
     "title": "Northern Cardinal Closeup",
@@ -630,6 +686,14 @@
     "author": "ambientCG",
     "license": "CC0",
     "url": "https://ambientcg.com/a/OfficeCeiling001"
+  },
+  {
+    "kind": "models",
+    "name": "tinShack",
+    "title": "Old Shack",
+    "author": "Myjato",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/old-shack-4698d6d9b2c444dca5cc78637e0dfd90"
   },
   {
     "kind": "models",
@@ -672,6 +736,14 @@
     "url": "https://polyhaven.com/a/painted_plaster_wall"
   },
   {
+    "kind": "models",
+    "name": "parasol",
+    "title": "Parasol Clear",
+    "author": "Sungebob",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/parasol-clear-c97432ffbe97469694f2ee4364aabf30"
+  },
+  {
     "kind": "sounds",
     "name": "parisNight",
     "title": "paris night ambiance Edgar Quinet",
@@ -694,6 +766,14 @@
     "author": "eyes360vr",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/peas-with-carrots-635bdaa39ce44523823ccaf7a239d522"
+  },
+  {
+    "kind": "models",
+    "name": "dugout",
+    "title": "Piroga (pirogue)",
+    "author": "Alex Martire",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/piroga-pirogue-36b2e4c732834705880f44e3981f5ed8"
   },
   {
     "kind": "models",
@@ -737,6 +817,14 @@
   },
   {
     "kind": "models",
+    "name": "vinePot",
+    "title": "Potted Plant 01",
+    "author": "Rico Cilliers",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/potted_plant_01"
+  },
+  {
+    "kind": "models",
     "name": "pottedPlant",
     "title": "Potted Plant 02",
     "author": "Rico Cilliers",
@@ -766,6 +854,14 @@
     "author": "Dimitrios Savva, Rico Cilliers",
     "license": "CC0",
     "url": "https://polyhaven.com/a/rust_coarse_01"
+  },
+  {
+    "kind": "materials",
+    "name": "tinSheet",
+    "title": "Rusty Corrugated Iron",
+    "author": "Charlotte Baglioni",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/rusty_corrugated_iron"
   },
   {
     "kind": "materials",
@@ -833,11 +929,43 @@
   },
   {
     "kind": "models",
+    "name": "dockCrane",
+    "title": "simple Industry Crane 1",
+    "author": "ribot02",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/simple-industry-crane-1-5d20917b925d4d0dae63e56058af1d11"
+  },
+  {
+    "kind": "models",
     "name": "cafeChair",
     "title": "Simple Soviet Wooden Chair",
     "author": "Artem P",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/simple-soviet-wooden-chair-30861044fa0d4d0b858cdc9eaa843af4"
+  },
+  {
+    "kind": "models",
+    "name": "shackRow",
+    "title": "Slum",
+    "author": "wawa",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/slum-42f42629a3a241968bc58c48426ad0c5"
+  },
+  {
+    "kind": "models",
+    "name": "slumHouse",
+    "title": "Slum house",
+    "author": "DESIGN BUREAU",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/slum-house-e902e0af80804d01924387da6af8eecf"
+  },
+  {
+    "kind": "models",
+    "name": "rustyHut",
+    "title": "Slum01",
+    "author": "Sula",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/slum01-3bd366a20d3b48a8b38cbdd0f56375ec"
   },
   {
     "kind": "models",
@@ -945,6 +1073,22 @@
   },
   {
     "kind": "models",
+    "name": "trawler",
+    "title": "Trawler",
+    "author": "JasperTobias",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/trawler-421f3239115c44539686fcb62835f115"
+  },
+  {
+    "kind": "models",
+    "name": "steamTug",
+    "title": "tugBoat_wip",
+    "author": "pisachoff",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/tugboat-wip-13f5a79025134018a59d1c3b945861e5"
+  },
+  {
+    "kind": "models",
     "name": "meadHall",
     "title": "Viking Dining Hall",
     "author": "RongstadJ",
@@ -1022,6 +1166,14 @@
     "author": "movingplaid",
     "license": "CC-BY",
     "url": "https://freesound.org/s/76186/"
+  },
+  {
+    "kind": "models",
+    "name": "skiff",
+    "title": "Wooden Boat",
+    "author": "sumitmangela",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/wooden-boat-800ba0d317de4b86b0e3646416c77193"
   },
   {
     "kind": "models",

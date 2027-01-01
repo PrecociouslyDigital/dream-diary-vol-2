@@ -5,11 +5,12 @@ import type { Stage } from './stage.ts'
 
 const COLUMNS = 9
 
-/** Every model from the front, labelled with its name and size, to check which way up it is. */
-export const gallery = async ({ renderer }: Stage) => {
-  const ids = Object.keys(manifest.models) as ModelId[]
-  const width = innerWidth / COLUMNS
-  const height = innerHeight / Math.ceil(ids.length / COLUMNS)
+/** Models from the front, labelled with their name and size, to check which way up they are. It shows all of them unless `names` picks some. */
+export const gallery = async ({ renderer }: Stage, names: readonly string[]) => {
+  const ids = (Object.keys(manifest.models) as ModelId[]).filter(id => names.length === 0 || names.includes(id))
+  const columns = names.length === 0 ? COLUMNS : Math.ceil(Math.sqrt(names.length * 1.4))
+  const width = innerWidth / columns
+  const height = innerHeight / Math.ceil(ids.length / columns)
   renderer.setScissorTest(true)
   renderer.autoClear = false
   for (const [i, id] of ids.entries()) {
@@ -25,8 +26,8 @@ export const gallery = async ({ renderer }: Stage) => {
     const camera = new PerspectiveCamera(30, width / height, 0.001, 1000)
     camera.position.copy(centre).add(new Vector3(0.35, 0.25, 1).multiplyScalar(size.length() * 1.9))
     camera.lookAt(centre)
-    const left = (i % COLUMNS) * width
-    const top = Math.floor(i / COLUMNS) * height
+    const left = (i % columns) * width
+    const top = Math.floor(i / columns) * height
     renderer.setViewport(left, innerHeight - top - height, width, height)
     renderer.setScissor(left, innerHeight - top - height, width, height)
     renderer.clear()

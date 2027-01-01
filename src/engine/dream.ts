@@ -1,8 +1,9 @@
 import type { Scene } from 'three'
 import type { SoundId } from '../../assets.manifest.ts'
 import type { Doorway } from './doorway.ts'
+import type { Air } from './air.ts'
 import type { Beams } from './sunbeams.ts'
-import type { Look, Repeats, Stage } from './stage.ts'
+import type { Look, Repeats, Sight, Stage } from './stage.ts'
 import type { Gait, Player } from './player.ts'
 import type { Gate, Loose, Solid } from './physics.ts'
 
@@ -27,6 +28,8 @@ export type World = {
   repeats?: Repeats
   doorway?: Doorway
   beams?: Beams
+  air?: Air
+  sight?: Sight
   /** Drawn over everything else, from a camera that never moves. */
   held?: Scene
   carried?: Carried

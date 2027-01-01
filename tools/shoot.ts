@@ -3,7 +3,7 @@ import { openGame, watch } from './browser.ts'
 
 const names = process.argv.slice(2)
 if (names.length === 0) {
-  console.error('usage: npm run shoot -- <scene|gallery> [<scene>...]')
+  console.error('usage: npm run shoot -- <scene|gallery|gallery=model,model> [<scene>...]')
   process.exit(1)
 }
 
@@ -14,9 +14,10 @@ const shoot = async (name: string) => {
   const started = performance.now()
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
   const problems = watch(page)
-  await page.goto(name === 'gallery' ? `${url}?gallery` : `${url}?picture=${name}`)
+  const isGallery = name.startsWith('gallery')
+  await page.goto(isGallery ? `${url}?${name}` : `${url}?picture=${name}`)
   await Promise.race([
-    page.waitForSelector(`html[data-pictured="${name}"]`, { state: 'attached', timeout: 400_000 }).catch(e => problems.push(e.message)),
+    page.waitForSelector(`html[data-pictured="${isGallery ? 'gallery' : name}"]`, { state: 'attached', timeout: 400_000 }).catch(e => problems.push(e.message)),
     page.waitForEvent('pageerror', { timeout: 0 }).catch(() => undefined),
   ])
   await page.waitForTimeout(1500)
