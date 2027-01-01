@@ -9,7 +9,7 @@ import { sitting } from '../../engine/player.ts'
 import { echo, listenFrom, loopSound, soundFrom } from '../../engine/sound.ts'
 import { say } from '../../engine/subtitles.ts'
 import { flicker, light } from './fire.ts'
-import { BENCH_MOVES, CLEARED, FLOOR, flames, HEARTH, HIM, INSIDE, PLAYER, TABLE_TOP, TAKEN_OUT, WINDOW, type Box } from './plan.ts'
+import { BENCH_MOVES, CLEARED, FLOOR, flames, HEARTH, HIGH_TABLE, HIM, INSIDE, PLAYER, TABLE_TOP, TAKEN_OUT, WINDOW, type Box } from './plan.ts'
 import { sitDown, stirring } from './posture.ts'
 import { BEGINNING, next } from './story.ts'
 
@@ -21,12 +21,16 @@ const FIRELIGHT = new Color(1, 0.5, 0.18)
 const isIn = ({ x, y, z }: Vector3, { from, to }: Box) => x > from[0] && x < to[0] && y > from[1] && y < to[1] && z > from[2] && z < to[2]
 const FURNITURE = /^(TableWood|BenchWood)_Mat$/
 const LAID = /^(DrinkingHorn|PlateSteel)_Mat$/
+const HORN = 'DrinkingHorn_Mat'
 /** Furniture is all below this. The building uses the same wood higher up. */
 const HEAD_HEIGHT = 1.2
 
 const buildHall = async (): Promise<Object3D> => {
   const [found, floor, beam, table] = await Promise.all([model('meadHall'), material('hallFloor', { color: '#a08a78' }), material('hallBeam', { color: '#8d6a4c' }), material('hallTable', { color: '#a5805f' })])
-  const isTaken = (middle: Vector3, { name }: Material) => isIn(middle, TAKEN_OUT) && middle.y > FLOOR + 0.005 && (FURNITURE.test(name) || LAID.test(name)) || LAID.test(name) && isIn(middle, CLEARED)
+  const isTaken = (middle: Vector3, { name }: Material) =>
+    (isIn(middle, TAKEN_OUT) && middle.y > FLOOR + 0.005 && (FURNITURE.test(name) || LAID.test(name)))
+    || (LAID.test(name) && isIn(middle, CLEARED))
+    || (name === HORN && middle.z > HIGH_TABLE)
   const hall = new Group()
   const furniture = sift(found, (middle, m) => FURNITURE.test(m.name) && middle.y < HEAD_HEIGHT && !isTaken(middle, m))
   await rest()
@@ -60,7 +64,7 @@ const buildHall = async (): Promise<Object3D> => {
     part.geometry.deleteAttribute('tangent')
     const painted = part.material as Material
     painted.shadowSide = DoubleSide
-    if (painted instanceof MeshStandardMaterial && painted.name === 'DrinkingHorn_Mat') painted.color.set('#b59a78')
+    if (painted instanceof MeshStandardMaterial && painted.name === HORN) painted.color.set('#b59a78')
   })
   return hall
 }

@@ -22,7 +22,7 @@ The dreamer chose the model for him. He is meant to look bearded and weary. He d
 - The player sits across the table from him and cannot get up or turn right round. He is about 45 degrees to their left.
 - Looking at him for two seconds starts his lines. Until then, nothing happens.
 - The windows light him from the front.
-- There is no meat on the table.
+- There is no meat on the table. Only the high table has drinking horns.
 - A fire crackles. Under it is quiet fighting, which echoes in through the window behind the player.
 
 Claude chose these. The dreamer has not said anything about them yet.

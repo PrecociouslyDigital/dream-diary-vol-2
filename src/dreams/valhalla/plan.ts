@@ -4,6 +4,8 @@ import type { Metres } from '../../engine/dream.ts'
 export const FLOOR = 0.03
 export const INSIDE = { left: -8.33, right: 8.1, back: -14.3, front: 14.4 }
 export const TABLE_TOP = 0.8
+/** The high table is beyond this, along z. It is the only one with drinking horns. */
+export const HIGH_TABLE = -10
 
 /** His table is half as deep as the others, so that the two of them sit close. */
 export const HIS_TABLE = { from: 0, to: 5.615, left: -4.63, right: -3.475 }
