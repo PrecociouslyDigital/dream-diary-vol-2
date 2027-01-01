@@ -187,6 +187,7 @@ export const manifest = define({
     blueJay: { source: freesound(848096), above: 700 },
     leaves: { source: freesound(683958), from: 0.4, seconds: 0.55, above: 300 },
     pocket: { source: freesound(476804), from: 21.75, seconds: 0.6 },
+    lockedDoor: { source: freesound(727791), from: 16.37, seconds: 0.95, above: 120 },
     hearth: { source: freesound(444920), from: 8, seconds: 40, above: 90, isLoop: true },
     farBattle: { source: freesound(192072), from: 20, seconds: 60, below: 900, above: 120, isLoop: true },
   },

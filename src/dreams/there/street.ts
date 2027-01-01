@@ -7,7 +7,7 @@ import { rest } from '../../engine/pace.ts'
 import { cityNoise, footstep, listenFrom, NEW_YORK, playAt, playSound } from '../../engine/sound.ts'
 import { hush, say } from '../../engine/subtitles.ts'
 import { birdsong } from './birds.ts'
-import { beds, BLOCK, CARS, copies, doorAt, fences, FLOORS, forSides, fromBlock, HOUSE, kerbs, KERBSTONE, KERB_HEIGHT, middleOf, PERIOD, planSolids, rows, SIDES, SIGHT, STREET, toBlock, TO_FENCE, TO_KERB, viewOfSide, wayBack, type Side } from './block.ts'
+import { beds, BLOCK, CARS, copies, doorAt, doorInReach, fences, FLOORS, forSides, fromBlock, HOUSE, kerbs, KERBSTONE, KERB_HEIGHT, middleOf, PERIOD, planSolids, rows, SIDES, SIGHT, STREET, toBlock, TO_FENCE, TO_KERB, viewOfSide, wayBack, type Side } from './block.ts'
 import { buildEndWall, buildFence, buildHouse, coloured, type Kit } from './brownstone.ts'
 import { shadowsOnCloth } from './curtains.ts'
 import { plantTrees } from './foliage.ts'
@@ -160,6 +160,9 @@ const buildHaze = () => {
   return haze
 }
 
+/** Seconds before a locked door can be tried again. */
+const RATTLE = 0.8
+
 const START = { feet: [-31.4, 0, -7], yaw: -88, pitch: 4, fov: 74 } as const
 
 export const brownstones: DreamScene = {
@@ -239,6 +242,7 @@ export const brownstones: DreamScene = {
         let story = BEGINNING
         let stepped = 0
         let rustle = 0
+        let sinceRattle = RATTLE
         const was = new Vector3(...START.feet)
         let companion: number | undefined
         const birds = birdsong(random.between)
@@ -296,6 +300,12 @@ export const brownstones: DreamScene = {
             }
             player.isLookingDown = isUp
             phone.walkTo(player.metresWalked)
+            const knob = clicks.length > 0 && player.glance === 0 ? doorInReach(player.eye.position.toArray(), player.looking.toArray()) : undefined
+            sinceRattle += seconds
+            if (knob && sinceRattle > RATTLE) {
+              sinceRattle = 0
+              void playAt('lockedDoor', 0.5, new Vector3(...knob))
+            }
             if (isUp) phone.handle({ clicks: clicks.length, isPressing: player.isPressing('left'), slid, notches })
             return story.kind === 'over' ? 'leaving' : 'staying'
           },

@@ -12,9 +12,12 @@ const bend = ([x0, y0]: Point, [x1, y1]: Point, [vx, vy]: Point, steps = 4): Poi
   return [a * x0 + b * vx + c * x1, a * y0 + b * vy + c * y1]
 })
 
+/** How far carved stone reaches over the edge of an opening. Flush with the wall, the two flicker. */
+export const LIP = 0.004
+
 /** A plain frame with a rounded lip and a bead round the outside. */
 const MOULDED: Profile = [
-  [0, -0.1], ...bend([0, 0.015], [0.02, 0.035], [0, 0.035]), ...bend([0.052, 0.035], [0.08, 0.06], [0.08, 0.035]),
+  [-LIP, -0.1], ...bend([-LIP, 0.015], [0.02, 0.035], [-LIP, 0.035]), ...bend([0.052, 0.035], [0.08, 0.06], [0.08, 0.035]),
   ...bend([0.08, 0.06], [0.096, 0.074], [0.08, 0.074], 3), ...bend([0.096, 0.074], [0.112, 0.058], [0.112, 0.074], 3), [0.112, 0],
 ]
 /** A flat strip with grooves cut down it. */
@@ -25,7 +28,7 @@ const fluted = (wide: number, out: number, grooves: number): Profile => {
     const [from, to, deep] = [edge + i * (groove + ridge), edge + i * (groove + ridge) + groove, out - groove * 0.45]
     return [...bend([from, out], [(from + to) / 2, deep], [from, deep], 3), ...bend([(from + to) / 2, deep], [to, out], [to, deep], 3).slice(1)]
   })
-  return [[0, -0.1], [0, out], ...cuts.flat(), [wide, out], [wide, 0]]
+  return [[-LIP, -0.1], [-LIP, out], ...cuts.flat(), [wide, out], [wide, 0]]
 }
 /** `CORNICE`, `SILL` and `BAND` are cut from top to bottom, so each point is a distance out from the wall and a height. */
 const CORNICE: Profile = [

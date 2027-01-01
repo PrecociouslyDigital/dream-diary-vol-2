@@ -2,9 +2,9 @@ import { BoxGeometry, BufferAttribute, Color, CylinderGeometry, ExtrudeGeometry,
 import type { Metres } from '../../engine/dream.ts'
 import { dice, within, type Batch, type Placement } from '../../engine/kit.ts'
 import { rest } from '../../engine/pace.ts'
-import { band, cornice, dentils, frame, panel, pilaster, rosette, sill } from './trim.ts'
+import { band, cornice, dentils, frame, LIP, panel, pilaster, rosette, sill } from './trim.ts'
 import { curtain, shadowOn } from './curtains.ts'
-import { FLOORS, HOUSE, STOOP, TO_FENCE, type Cloth, type House, type Wall } from './block.ts'
+import { DOORWAY, FLOORS, HOUSE, STOOP, TO_FENCE, type Cloth, type House, type Wall } from './block.ts'
 
 export type Kit = {
   /** What gives the street its shape, drawn at any distance. */
@@ -133,13 +133,13 @@ const wallBuilder = ({ solid, fine, distant, materials }: Kit, face: Placement, 
       const meet = bottom + height * 0.5
       for (const x of [left, right - 0.06]) plain(sash, [x, x + 0.06], [bottom, top], [-0.2, -0.12])
       for (const [y, tall] of [[bottom, 0.09], [meet - 0.025, 0.05], [top - 0.07, 0.07]] as const) plain(sash, [left, right], [y, y + tall], [-0.2, -0.13])
-      stone([left, right], [bottom - 0.085, bottom], [-0.2, 0])
+      stone([left, right], [bottom - 0.085, bottom + LIP], [-0.2, 0])
       stone([left - 0.12, right + 0.12], [bottom - 0.08, bottom], [-0.1, 0.07], distant)
       carved(sill(left - 0.13, right + 0.13), [0, bottom, 0])
       const LINTEL = 0.2
-      if (hood === 'lintel') { stone([left - 0.1, right + 0.1], [top, top + LINTEL], [-0.1, 0.05]); return }
+      if (hood === 'lintel') { stone([left - 0.1, right + 0.1], [top - LIP, top + LINTEL], [-0.1, 0.05]); return }
       if (rise > 0) {
-        for (const wedge of wedges(width / 2 - 0.06, rise - 0.06, 0.06, 0.08, 6, 0)) add(fine, materials.plain, coloured(wedge, sash), { at: [middle, top - rise, -0.2] })
+        for (const wedge of wedges(width / 2 - 0.06, rise - 0.06, 0.06, 0.076, 6, 0)) add(fine, materials.plain, coloured(wedge, sash), { at: [middle, top - rise, -0.2] })
         for (const wedge of wedges(width / 2, rise, 0.11, 0.05, 6, 0)) add(distant, materials.stone, coloured(wedge, trim, BLEACH.stone), { at: [middle, top - rise, 0] })
         carved(frame([[left, bottom], ...arch(width / 2, rise).map(({ x, y }) => [middle + x, top - rise + y] as const), [right, bottom]]))
         stone([middle - 0.055, middle + 0.055], [top - 0.015, top + 0.17], [0, 0.1], fine)
@@ -159,11 +159,11 @@ const wallBuilder = ({ solid, fine, distant, materials }: Kit, face: Placement, 
           const edge = side === -1 ? left : right
           const across: Span = side === -1 ? [left - SIDE, left] : [right, right + SIDE]
           carved(pilaster(edge, side, bottom, top, SIDE, 0.05, 3))
-          for (const [low, high] of [[bottom, bottom + 0.16], [top - 0.62, top - 0.45], [top - 0.02, ledge]] as const) stone(across, [low, high], [0, 0.066], fine)
+          for (const [low, high] of [[bottom, bottom + 0.16], [top - 0.62, top - 0.45], [top - 0.02, ledge]] as const) stone([across[0] - LIP * 2, across[1] + LIP * 2], [low, high], [0, 0.066], fine)
           stone([across[0] + 0.02, across[1] - 0.02], [top + 0.04, ledge], [0, 0.1], fine)
           for (const y of [top - 0.535, top + 0.15]) carved(rosette(0.062), [(across[0] + across[1]) / 2, y, y > top ? 0.1 : 0.066])
         }
-        stone([left, right], [top, ledge], [-0.1, 0.045])
+        stone([left, right], [top - LIP, ledge], [-0.1, 0.045])
         carved(dentils(left + 0.02, right - 0.02, ledge - 0.055, ledge, 0.08))
         carved(dentils(left - 0.1, right + 0.1, bottom - 0.13, bottom - 0.085, 0.04))
       }
@@ -183,7 +183,6 @@ const wallBuilder = ({ solid, fine, distant, materials }: Kit, face: Placement, 
 }
 type WallBuilder = ReturnType<typeof wallBuilder>
 
-const DOORWAY = { width: 1.5, height: 3.05, transom: 0.55 }
 const riseOf = ({ hood }: House) => hood === 'arched' ? DOORWAY.width / 2 : 0
 
 /** Double doors with a window over them, square or arched. */
@@ -202,12 +201,12 @@ const buildDoor = ({ stone, plain, wood, add, carved }: WallBuilder, { materials
     const [low, high] = [floor + 0.98, lintel - 0.2]
     // Stiles and rails.
     for (const edge of [-1, 1]) wood(paint, [leaf + edge * (half - 0.055) - 0.055, leaf + edge * (half - 0.055) + 0.055], [floor, lintel], [-0.25, -0.2])
-    for (const [y0, y1] of [[floor, floor + 0.24], [low - 0.16, low], [high, lintel]] as const) wood(paint, [leaf - half, leaf + half], [y0, y1], [-0.25, -0.2])
+    for (const [y0, y1] of [[floor, floor + 0.24], [low - 0.16, low], [high, lintel]] as const) wood(paint, [leaf - half, leaf + half], [y0, y1], [-0.25, -0.202])
     plain('#77643a', [leaf - half + 0.03, leaf + half - 0.03], [floor + 0.03, floor + 0.21], [-0.2, -0.195])
     for (const [inset, out] of [[0.13, -0.236], [0.2, -0.214]] as const) wood(paint, [leaf - half + inset, leaf + half - inset], [floor + 0.24 + inset - 0.09, low - 0.16 - inset + 0.09], [-0.25, out])
     add(fine, materials.cloth, curtain({ width: half * 2 - 0.2, height: high - low, folds: 7, phase: side + house.seed % 5, deep: 0.007 }, colour), { at: [leaf, (low + high) / 2, -0.226] })
     add(fine, materials.glass, new PlaneGeometry(half * 2 - 0.2, high - low), { at: [leaf, (low + high) / 2, -0.207] })
-    add(fine, materials.plain, coloured(new SphereGeometry(0.034, 10, 8), '#8f7640'), { at: [x + side * 0.075, floor + 1.02, -0.16] })
+    add(fine, materials.plain, coloured(new SphereGeometry(0.034, 10, 8), '#8f7640'), { at: [x + side * 0.075, floor + DOORWAY.knob, -0.16] })
     plain('#8f7640', [x + side * 0.075 - 0.022, x + side * 0.075 + 0.022], [floor + 0.92, floor + 1.12], [-0.2, -0.192])
   }
   wood(paint, [x - 0.018, x + 0.018], [floor, lintel], [-0.22, -0.185])
@@ -215,11 +214,11 @@ const buildDoor = ({ stone, plain, wood, add, carved }: WallBuilder, { materials
   add(solid, materials.cloth, curtain({ width, height: over, folds: 15, phase: 1, deep: 0.014, rows: 2 }, colour), { at: [x, top - over / 2, -0.26] })
   add(solid, materials.glass, new PlaneGeometry(width, over), { at: [x, top - over / 2, -0.19] })
   if (rise > 0) {
-    for (const wedge of wedges(width / 2 - 0.09, rise - 0.09, 0.09, 0.12, 8, 0)) add(fine, materials.wood, coloured(wedge, paint, BLEACH.wood), { at: [x, lintel, -0.24] })
+    for (const wedge of wedges(width / 2 - 0.09, rise - 0.09, 0.09, 0.12, 8, 0)) add(fine, materials.wood, coloured(wedge, paint, BLEACH.wood), { at: [x, lintel + 0.01, -0.24] })
     for (const wedge of wedges(width / 2, rise, 0.36, 0.09, 11, 0.012)) add(solid, materials.stone, coloured(wedge, WALLS[house.wall].trim, BLEACH.stone), { at: [x, lintel, 0] })
     stone([x - 0.13, x + 0.13], [top - 0.02, top + 0.46], [0, 0.17])
     for (const [x0, x1] of [[left - 0.34, left], [right, right + 0.34]] as const) {
-      stone([x0, x1], [floor, lintel - 0.14], [-0.1, 0.07])
+      stone(x1 === left ? [x0, x1 + LIP] : [x0 - LIP, x1], [floor, lintel - 0.14], [-0.1, 0.07])
       stone([x0 - 0.05, x1 + 0.05], [lintel - 0.14, lintel], [-0.1, 0.16])
       stone([x0 - 0.04, x1 + 0.04], [floor, floor + 0.26], [-0.1, 0.13])
     }
@@ -232,7 +231,7 @@ const buildDoor = ({ stone, plain, wood, add, carved }: WallBuilder, { materials
     stone([x0 - 0.04, x1 + 0.04], [floor, floor + 0.24], [-0.1, 0.2])
     stone([x0 + 0.05, x1 - 0.05], [top - 0.3, top + 0.02], [0.1, 0.42])
   }
-  stone([left - 0.36, right + 0.36], [top, top + 0.22], [-0.1, 0.2])
+  stone([left - 0.36, right + 0.36], [top - LIP, top + 0.22], [-0.1, 0.2])
   stone([left - 0.42, right + 0.42], [top + 0.22, top + 0.33], [-0.1, 0.44])
   carved(cornice(left - 0.42, right + 0.42, 0.5), [0, top + 0.22, 0.44], solid)
   carved(dentils(left - 0.3, right + 0.3, top + 0.14, top + 0.22, 0.09), [0, 0, 0.2])
@@ -422,7 +421,7 @@ export const buildHouse = async (kit: Kit, row: Placement, house: House, isAtCor
     }
     // Corner stones, which also hide where the faces meet.
     for (const x of [middle - BAY.front / 2, middle + BAY.front / 2]) front.stone([x - 0.07, x + 0.07], [0, roof], [BAY.out - 0.16, BAY.out + 0.03])
-    front.courses([[bay.from, 0], [middle - BAY.front / 2, BAY.out], [middle + BAY.front / 2, BAY.out], [bay.to, 0]], belts)
+    front.courses([[bay.from, 0], [middle - BAY.front / 2, BAY.out], [middle + BAY.front / 2, BAY.out], [bay.to, 0]], belts.map(y => y + LIP))
     const cap = new Shape().moveTo(bay.from, 0).lineTo(middle - BAY.front / 2, BAY.out).lineTo(middle + BAY.front / 2, BAY.out).lineTo(bay.to, 0).closePath()
     front.add(kit.solid, kit.materials.plain, coloured(new ExtrudeGeometry(cap, { depth: 0.05, bevelEnabled: false }), '#3a3a3c'), { at: [0, roof, 0], turn: [90, 0, 0] })
   }
@@ -434,7 +433,7 @@ export const buildHouse = async (kit: Kit, row: Placement, house: House, isAtCor
   front.plain(cornice, [-edge, edge], [roof, roof + 0.62], [-0.3, 0.1], kit.solid)
   front.plain(cornice, [-edge, edge], [roof + 0.62, roof + 0.78], [-0.3, out], kit.solid)
   front.plain(cornice, [-edge, edge], [roof + 0.78, roof + 0.9], [-0.3, out + 0.14], kit.solid)
-  front.plain(cornice, [-edge, edge], [roof + 0.04, roof + 0.12], [0, 0.17], kit.solid)
+  front.plain(cornice, [-edge + LIP, edge - LIP], [roof + 0.04, roof + 0.12], [0, 0.17], kit.solid)
   for (let x = -edge + 0.25; x < edge; x += 0.55) front.plain(cornice, [x - 0.07, x + 0.07], [roof + 0.16, roof + 0.64], [0, out - 0.06])
   front.add(kit.solid, kit.materials.brick, coloured(box([isAtCorner ? -edge + 0.3 : -edge, edge], [0, roof + 0.6], [-HOUSE.depth, -0.3]), '#8d5a48', BLEACH.brick))
   front.plain('#94604d', [edge * 0.5, edge * 0.5 + 0.9], [roof + 0.6, roof + 2.2], [-6, -4.6], kit.solid)

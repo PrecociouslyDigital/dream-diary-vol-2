@@ -106,6 +106,24 @@ export const rows = SIDES.map(side => planRow(41 + side * 7))
 export const middleOf = (house: number) => -HALF + (house + 0.5) * HOUSE.width
 export const doorAt = ({ door }: House) => door * 1.95
 
+/** The opening for the front doors, with a window across its top. The doors sit `behind` the front of the wall. Their knobs are `knob` above the step. */
+export const DOORWAY = { width: 1.5, height: 3.05, transom: 0.55, behind: 0.2, knob: 1.02 } as const
+const REACH = 1.9
+/** The knob of the front door that someone is looking at, if it is close enough to touch. */
+export const doorInReach = (eye: Metres, looking: Metres): Metres | undefined => {
+  for (const [i, j] of copies) for (const side of SIDES) {
+    const [from, to] = [fromBlock(side, eye[0] - i, eye[2] - j), fromBlock(side, eye[0] + looking[0] - i, eye[2] + looking[2] - j)]
+    const distance = (from.out + DOORWAY.behind) / (from.out - to.out)
+    if (from.out < 0 || !(distance > 0 && distance < REACH)) continue
+    const [along, up] = [from.along + (to.along - from.along) * distance, eye[1] + looking[1] * distance - FLOORS.parlour]
+    const house = rows[side]!.findIndex((house, n) => Math.abs(along - middleOf(n) - doorAt(house)) < DOORWAY.width / 2)
+    if (house < 0 || up < 0 || up > DOORWAY.height - DOORWAY.transom) continue
+    const { at: [x, y, z] } = toBlock({ side, along: middleOf(house) + doorAt(rows[side]![house]!), out: -DOORWAY.behind, up: FLOORS.parlour + DOORWAY.knob })
+    return [x + i, y, z + j]
+  }
+  return undefined
+}
+
 export const CARS = ['cutlass', 'crownVic', 'sedan', 'taxi'] as const
 export type Car = typeof CARS[number]
 const CAR = { width: 1.85, length: 4.9 }

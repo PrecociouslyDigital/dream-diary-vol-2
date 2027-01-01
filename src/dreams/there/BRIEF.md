@@ -19,6 +19,7 @@ We're walking through manhattan streets when I realize I need to get "there" but
 - The houses follow photos the dreamer sent. They have tall double doors of polished wood, and bars that bulge at the bottom on the garden and parlour windows. The stone around the windows is thin and rounded, with a little carving.
 - The pavement is square slabs of smooth concrete with sharp corners, as in Manhattan.
 - Every window has its curtains drawn. They hang in uneven folds, and some show the soft shadow of a plant, a lamp, a cat or some books.
+- Clicking on a front door rattles its locked doorknob. None of them open.
 - There is no way out. The streets repeat in every direction without a seam, so walking away only leads to more brownstones.
 - No cars move, and only a few are parked. The dreamer did not like how scanned cars looked, so these are modelled by hand.
 - The dreamer is walking with someone, who is only heard as a second set of footsteps.

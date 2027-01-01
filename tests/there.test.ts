@@ -3,7 +3,7 @@ import { before, test } from 'node:test'
 import { Vector3 } from 'three'
 import { ADD_STOPS, BUTTONS, CARD, cardLines, drag, furthest, letGo, MENU, OPENED, OPTIONS, SCREEN, scrolled, SEARCH, SHEET, sheetTop, START, STRIP, tap, tick, turn, type App, type Point, type Tab } from '../src/dreams/there/app.ts'
 import { birdCall } from '../src/dreams/there/birds.ts'
-import { copies, kerbs, middleOf, doorAt, FLOORS, PERIOD, planSolids, rows, SIDES, SIGHT, STREET, STOOP, toBlock, TO_KERB, viewOfSide, wayBack } from '../src/dreams/there/block.ts'
+import { copies, kerbs, middleOf, doorAt, doorInReach, DOORWAY, FLOORS, PERIOD, planSolids, rows, SIDES, SIGHT, STREET, STOOP, toBlock, TO_KERB, viewOfSide, wayBack } from '../src/dreams/there/block.ts'
 import { miles, minutes, MODES, route, THERE } from '../src/dreams/there/routes.ts'
 import { BEGINNING, isPhoneUp, next, type Moment, type Story } from '../src/dreams/there/story.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
@@ -212,4 +212,23 @@ test('birds take turns, and so do the sides of the street', () => {
 
 test('trees stand clear of the middle of the crossing', () => {
   for (const tree of kerbs.flatMap(k => k.trees)) assert.ok(new Vector3(...toBlock(tree).at).length() > 10)
+})
+
+test('every front door can be tried from its top step, and from nowhere else', () => {
+  const EYES = 1.62
+  const look = (from: Vector3, to: Vector3) => doorInReach(from.toArray(), to.clone().sub(from).normalize().toArray())
+  for (const [i, j] of [[-0.5, -0.5], [-0.5, 0.5], [0.5, -0.5], [0.5, 0.5]] as const) for (const side of SIDES) rows[side]!.forEach((house, n) => {
+    const spot = (along: number, out: number, up: number) => {
+      const { at: [x, y, z] } = toBlock({ side, along: middleOf(n) + doorAt(house) + along, out, up })
+      return new Vector3(x + i * PERIOD, y, z + j * PERIOD)
+    }
+    const step = spot(0.2, 0.5, FLOORS.parlour + EYES)
+    const knob = spot(0, -DOORWAY.behind, FLOORS.parlour + DOORWAY.knob)
+    const tried = look(step, knob)
+    assert.ok(tried && new Vector3(...tried).distanceTo(knob) < 0.01, `can't try the door of house ${n} on side ${side}`)
+    assert.equal(look(spot(0, 0.5, FLOORS.parlour + EYES), spot(-house.door * 1.1, 0, FLOORS.parlour + 1.2)), undefined, 'the wall beside it')
+    assert.equal(look(step, spot(0.2, 5, FLOORS.parlour)), undefined, 'the street')
+    assert.equal(look(step, spot(0, -DOORWAY.behind, FLOORS.parlour + 2.8)), undefined, 'the window over it')
+    assert.equal(look(spot(0, 3.5, EYES), knob), undefined, 'from the pavement')
+  })
 })
