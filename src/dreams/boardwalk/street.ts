@@ -8,6 +8,7 @@ import { material, model, sky, use } from '../../engine/assets.ts'
 import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { Batch, block, dice, matrix, paintedLight, scatter, type Placement } from '../../engine/kit.ts'
 import { bakeLight, blendLight } from '../../engine/light.ts'
+import { rest } from '../../engine/pace.ts'
 import { growRoots } from '../../engine/roots.ts'
 import { cityNoise, footstep, hum, PARIS } from '../../engine/sound.ts'
 import { alleysAway, balconies, BALCONY, BENCHES, BOLLARDS, BUILDING, facade, flights, isInShop, LAMPS, LANE, LOOPS_AT, MINISTRY, ministrySteps, MOUTH, nearestDoor, OPPOSITE, OUTER, planFurnishings, planPlants, planSolids, PLANTERS, PLANTS, PLINTH, POLES, REPEAT, RIGHT, ROUNDABOUT, SHOP_DOORS, SIGHT, stretch, STRETCHES, TOP, TREES, TURN } from './alley.ts'
@@ -244,13 +245,16 @@ const buildFront = (batch: Batch, detail: Batch, m: Materials, fittings: Fitting
     .exhaustive()
 }
 
-const buildFacade = (batch: Batch, detail: Batch, m: Materials, fittings: Fittings, wall: Material, storeys: Facade, left: number) => {
-  storeys.forEach((fronts, storey) => {
+const buildFacade = async (batch: Batch, detail: Batch, m: Materials, fittings: Fittings, wall: Material, storeys: Facade, left: number) => {
+  for (const [storey, fronts] of storeys.entries()) {
     const y = storey * STOREY
-    fronts.forEach((front, bay) => buildFront(batch, detail, m, fittings, wall, front, left + (bay + 0.5) * BAY, y))
+    for (const [bay, front] of fronts.entries()) {
+      buildFront(batch, detail, m, fittings, wall, front, left + (bay + 0.5) * BAY, y)
+      await rest()
+    }
     const width = fronts.length * BAY
     batch.add(m.concrete, block(width, 0.28, 0.16), { at: [left + width / 2, y + STOREY - 0.14, 0.06] })
-  })
+  }
 }
 
 const scaffolding = (batch: Batch, detail: Batch, m: Materials) => ({
@@ -327,7 +331,7 @@ const buildCornice = (batch: Batch, m: Materials, middle: number, width: number,
 }
 
 /** A plain wall of big sandstone flags. */
-const buildBlankWall = (batch: Batch, detail: Batch, m: Materials, { from, to, z, turn, stones, origin = from }: { from: number; to: number; z: number; turn: number; stones: readonly Material[]; origin?: number }) => {
+const buildBlankWall = async (batch: Batch, detail: Batch, m: Materials, { from, to, z, turn, stones, origin = from }: { from: number; to: number; z: number; turn: number; stones: readonly Material[]; origin?: number }) => {
   const { slab, height } = BLANK
   const put = (material: Material, w: number, h: number, d: number, along: number, up: number, out: number, into: Batch) => {
     const at: Metres = turn === 180 ? [along, up, z - out] : [z - out, up, along]
@@ -336,6 +340,7 @@ const buildBlankWall = (batch: Batch, detail: Batch, m: Materials, { from, to, z
   const JOINT = 0.012
   for (let row = 0; row * slab.height < height; row++) put(m.joint, to - from, JOINT, JOINT, (from + to) / 2, row * slab.height, 0, detail)
   for (let row = 0; row * slab.height < height; row++) for (let column = 0; ; column++) {
+    if (column === 0) await rest()
     const left = origin + (column - (row % 2) / 2) * slab.width
     const [low, high] = [Math.max(left, from), Math.min(left + slab.width, to)]
     if (left >= to) break
@@ -428,11 +433,11 @@ const buildStretches = async (m: Materials, hang: (fittings: Fittings) => Object
   const [batch, detail, fittings] = [new Batch(), new Batch(), noFittings()]
   const [from, to] = [RIGHT, RIGHT + REPEAT.metres]
   const middle = (from + to) / 2
-  buildFacade(batch, detail, m, fittings, m.stone, stretch, from)
+  await buildFacade(batch, detail, m, fittings, m.stone, stretch, from)
   buildCornice(batch, m, middle, REPEAT.metres, TOP)
   buildRoof(batch, m, middle, REPEAT.metres, TOP)
   layGround(batch, m, from, to, floor)
-  buildBlankWall(batch, detail, m, { from, to, origin: MOUTH + 0.4, z: OPPOSITE, turn: 180, stones: m.sandstone })
+  await buildBlankWall(batch, detail, m, { from, to, origin: MOUTH + 0.4, z: OPPOSITE, turn: 180, stones: m.sandstone })
   // Nobody can climb up here, so the shops higher up are never seen close to.
   fittings.shown = fittings.shown.filter(({ at: [, y] }) => y < SHOWN_WITHIN)
   const { pole, deck, rail } = scaffolding(batch, detail, m)
@@ -442,7 +447,7 @@ const buildStretches = async (m: Materials, hang: (fittings: Fittings) => Object
     rail([from, y, BALCONY], [to, y, BALCONY])
   }
   const one = new Group()
-  one.add(batch.build(LENGTH), detail.build(LENGTH), ...hang(fittings), await placePlants(planPlants(BAYS, REPEAT.bays)))
+  one.add(await batch.buildSlowly(LENGTH), await detail.buildSlowly(LENGTH), ...hang(fittings), await placePlants(planPlants(BAYS, REPEAT.bays)))
   const all = new Group()
   for (let i = 0; i < STRETCHES; i++) {
     const copy = one.clone()
@@ -552,6 +557,7 @@ const plantGarden = async (mortar: Material): Promise<Group> => {
     pit.add(growRoots({ bark: tree.branchesMesh.material as Material, trunk: tree.options.branch.radius[0] * scale, grain: tree.options.branch.length[0] / tree.options.branch.sections[0] * scale, reach: BED.radius, seed }))
     pit.applyMatrix4(matrix(ringSpot(degrees, out, 0)))
     garden.add(tree, pit)
+    await rest()
   }
   for (const { degrees, out, length } of PLANTERS) {
     const planter = new Group()
@@ -564,6 +570,7 @@ const plantGarden = async (mortar: Material): Promise<Group> => {
       const bush = grow('Bush 1', Math.round(degrees + along * 100))
       bush.applyMatrix4(matrix({ at: [0, 0.78, along], scale: 0.055 }))
       planter.add(bush)
+      await rest()
     }
     planter.applyMatrix4(matrix(ringSpot(degrees, out, 0)))
     garden.add(planter)
@@ -659,8 +666,8 @@ export const street: DreamScene = {
 
     const [batch, detail] = [new Batch(), new Batch()]
     const fittings = noFittings()
-    buildFacade(batch, detail, m, fittings, m.stone, facade, LEFT)
-    buildFacade(batch, detail, m, fittings, m.dark, planFacade(5, 1, 5, 0), LEFT - BAY)
+    await buildFacade(batch, detail, m, fittings, m.stone, facade, LEFT)
+    await buildFacade(batch, detail, m, fittings, m.dark, planFacade(5, 1, 5, 0), LEFT - BAY)
     buildCornice(batch, m, CENTRE, BAYS * BAY, TOP)
     batch.add(m.dark, block(BAYS * BAY + 8, TOP + 0.9, 0.3), { at: [CENTRE - 2, TOP / 2, -14] })
     batch.add(m.dark, block(BAYS * BAY + 8, 0.3, 14), { at: [CENTRE - 2, TOP + 0.6, -7.2] })
@@ -669,11 +676,12 @@ export const street: DreamScene = {
     // A stone sill hides where the alley's straight brick meets the round brick outside.
     batch.add(m.concrete, block(0.45, 0.12, OPPOSITE), { at: [MOUTH + 0.1, floor - 0.05, OPPOSITE / 2] })
     buildRoof(batch, m, CENTRE, BAYS * BAY, TOP)
-    buildBlankWall(batch, detail, m, { from: MOUTH + 0.4, to: RIGHT, z: OPPOSITE, turn: 180, stones: m.sandstone })
-    buildBlankWall(batch, detail, m, { from: OPPOSITE, to: OPPOSITE + 16, z: MOUTH, turn: -90, stones: m.sunnySandstone })
+    await buildBlankWall(batch, detail, m, { from: MOUTH + 0.4, to: RIGHT, z: OPPOSITE, turn: 180, stones: m.sandstone })
+    await buildBlankWall(batch, detail, m, { from: OPPOSITE, to: OPPOSITE + 16, z: MOUTH, turn: -90, stones: m.sunnySandstone })
     buildMinistry(batch, detail, m)
     buildBalconies(batch, detail, m)
     buildStairs(detail, m)
+    await rest()
 
     const [plants, hang, middle, souvenirs, furniture] = await Promise.all([
       placePlants(PLANTS), loadFittings(), buildMiddle(m.sandstone[1]!, m.joint), theShop(), buildRoundabout(batch, m),
@@ -698,21 +706,21 @@ export const street: DreamScene = {
     }
     scene.add(souvenirs.room)
     openShopAt(0)
-    const neighbour = ({ seed, bays, storeys, at, turn }: typeof CORNER) => {
+    const neighbour = async ({ seed, bays, storeys, at, turn }: typeof CORNER) => {
       const [solid, fine] = [new Batch(), new Batch()]
       const theirs = noFittings()
       const [width, height] = [bays * BAY, storeys * STOREY]
-      buildFacade(solid, fine, m, theirs, m.dark, planFacade(seed, bays, storeys, 0), -width / 2)
+      await buildFacade(solid, fine, m, theirs, m.dark, planFacade(seed, bays, storeys, 0), -width / 2)
       buildCornice(solid, m, 0, width, height)
       buildRoof(solid, m, 0, width, height)
       solid.add(m.dark, block(width, height, 0.2), { at: [0, height / 2, -1] })
-      const [walls, trimmings] = [solid.build(), new Group()]
-      trimmings.add(fine.build(), ...hang(theirs))
+      const [walls, trimmings] = [await solid.buildSlowly(), new Group()]
+      trimmings.add(await fine.buildSlowly(), ...hang(theirs))
       for (const half of [walls, trimmings]) half.applyMatrix4(matrix({ at, turn }))
       return { walls, trimmings }
     }
-    const corner = neighbour(CORNER)
-    const details = [plants, detail.build(LENGTH), corner.trimmings, ...hang(fittings), ...furniture, middle, souvenirs.room, ...shutDoors]
+    const corner = await neighbour(CORNER)
+    const details = [plants, await detail.buildSlowly(LENGTH), corner.trimmings, ...hang(fittings), ...furniture, middle, souvenirs.room, ...shutDoors]
 
     const [haze, stretches] = [buildHaze(), await buildStretches(m, hang, floor)]
     stretches.visible = false
@@ -726,7 +734,7 @@ export const street: DreamScene = {
     sun.shadow.bias = -0.0001
     sun.shadow.normalBias = 0.05
     sun.shadow.radius = 3
-    scene.add(batch.build(LENGTH), corner.walls, ...details, sun, sun.target, ...haze.curtains, stretches)
+    scene.add(await batch.buildSlowly(LENGTH), corner.walls, ...details, sun, sun.target, ...haze.curtains, stretches)
 
     blendLight(scene, CIRCLE)
     await bakeLight(stage, scene, { centre: [(MOUTH + RIGHT) / 2, 22, 4.2], size: [RIGHT - MOUTH, 46, 8.4], probes: [15, 9, 3], bounces: 1, details })

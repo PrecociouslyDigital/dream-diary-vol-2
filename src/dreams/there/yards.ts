@@ -2,7 +2,8 @@ import { BufferAttribute, Color, DoubleSide, Group, InstancedMesh, LatheGeometry
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { material } from '../../engine/assets.ts'
 import { block, dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
-import { beds, forSides, toBlock, TO_FENCE, type Bed, type Side, type Spot } from './block.ts'
+import { rest } from '../../engine/pace.ts'
+import { beds, forSidesSlowly, toBlock, TO_FENCE, type Bed, type Side, type Spot } from './block.ts'
 import { PLANT, type Kit } from './brownstone.ts'
 import { arrive, softenCrown } from './foliage.ts'
 
@@ -30,6 +31,7 @@ const planYard = ({ side, house, planted: [from, to] }: Bed): { hedges: Spot[]; 
 const growBushes = async (): Promise<{ whole: Group; leafy: MeshStandardMaterial }[]> => {
   const { Tree } = await import('@dgreenheck/ez-tree')
   return Promise.all(BUSHES.map(async ({ preset, seed, tall }) => {
+    await rest()
     const bush = new Tree()
     bush.loadPreset(preset)
     Object.assign(bush.options, { seed })
@@ -85,10 +87,12 @@ export const plantYards = async (kits: Record<Side, Kit>): Promise<{ whole: Obje
   const core = new Mesh(new RoundedBoxGeometry(HEDGE.along * 0.86, HEDGE.up * 0.84, HEDGE.out * 0.82, 2, 0.09).translate(0, HEDGE.up / 2, 0), new MeshStandardMaterial({ color: '#18220f', roughness: 1 }))
   return {
     whole: [scatter(core, yards.flatMap(yard => yard.hedges).map(toBlock))],
-    close: forSides(side => {
+    close: await forSidesSlowly(async side => {
       const mine = yards.filter(yard => yard.side === side)
+      const hedges = clothe(HEDGE, mine.flatMap(yard => yard.hedges).map(toBlock), bushes[0]!.leafy, 40 + side)
+      await rest()
       return [
-        clothe(HEDGE, mine.flatMap(yard => yard.hedges).map(toBlock), bushes[0]!.leafy, 40 + side), clothe(TUFT, kits[side].planters, bushes[0]!.leafy, 50 + side),
+        hedges, clothe(TUFT, kits[side].planters, bushes[0]!.leafy, 50 + side),
         ...bushes.flatMap(({ whole }, kind) => {
           const spots = mine.flatMap(yard => yard.bushes).filter(bush => bush.kind === kind)
           return spots.length === 0 ? [] : [scatter(whole, spots.map(({ spot }) => toBlock(spot)))]

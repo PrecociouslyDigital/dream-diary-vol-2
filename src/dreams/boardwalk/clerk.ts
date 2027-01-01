@@ -1,6 +1,7 @@
 import { AnimationMixer, BoxGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, Quaternion, Raycaster, SkinnedMesh, Vector3, type Object3D } from 'three'
 import { match } from 'ts-pattern'
 import { actor } from '../../engine/assets.ts'
+import { rest } from '../../engine/pace.ts'
 import type { Player } from '../../engine/player.ts'
 import { isBehindShelves } from './shop-plan.ts'
 
@@ -55,6 +56,7 @@ const NAMETAG = { width: 0.052, height: 0.017 }
 
 const person = async () => {
   const { body, clips } = await actor('woman')
+  await rest()
   body.traverse(part => { part.frustumCulled = false })
   const woman = new Group()
   woman.add(body)

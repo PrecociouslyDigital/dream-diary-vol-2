@@ -1,6 +1,7 @@
 import { BoxGeometry, BufferAttribute, Color, CylinderGeometry, ExtrudeGeometry, PlaneGeometry, Shape, SphereGeometry, TorusGeometry, type BufferGeometry, type Material } from 'three'
 import type { Metres } from '../../engine/dream.ts'
 import { dice, within, type Batch, type Placement } from '../../engine/kit.ts'
+import { rest } from '../../engine/pace.ts'
 import { band, cornice, dentils, frame, panel, pilaster, rosette, sill } from './trim.ts'
 import { curtain, shadowOn } from './curtains.ts'
 import { FLOORS, HOUSE, STOOP, TO_FENCE, type Cloth, type House, type Wall } from './block.ts'
@@ -357,7 +358,7 @@ export const roofOf = ({ isTall }: House) => isTall ? FLOORS.top.tall : FLOORS.t
 const BAY = { base: 3.3, front: 1.7, out: 0.8 }
 
 /** `row` is where the pavement meets the middle of the house front. */
-export const buildHouse = (kit: Kit, row: Placement, house: House, isAtCorner: boolean) => {
+export const buildHouse = async (kit: Kit, row: Placement, house: House, isAtCorner: boolean) => {
   const front = wallBuilder(kit, row, house.wall)
   const edge = HOUSE.width / 2
   const roof = roofOf(house)
@@ -374,7 +375,8 @@ export const buildHouse = (kit: Kit, row: Placement, house: House, isAtCorner: b
   const hoodFor = (level: number): Hood => level === 0 ? 'none' : level === 1 ? house.hood : level < 4 ? 'flat' : 'none'
 
   const bay = { from: -house.door * 1.2 - BAY.base / 2, to: -house.door * 1.2 + BAY.base / 2 }
-  levels.forEach(({ low, high, bottom, top }, level) => {
+  for (const [level, { low, high, bottom, top }] of levels.entries()) {
+    await rest()
     // The bay covers the other columns.
     const columns = house.hasBay ? [door] : [-1.95, 0, 1.95]
     const openings = columns.map((middle): Opening => {
@@ -392,7 +394,7 @@ export const buildHouse = (kit: Kit, row: Placement, house: House, isAtCorner: b
         if (hasGuards(level)) buildGuard(front, kit, opening, (n + level) % 2 === 0)
       }
     })
-  })
+  }
   const belts = [FLOORS.parlour - 0.14, FLOORS.second - 0.1, ...house.isTall ? [FLOORS.fourth - 0.1] : []]
   front.courses([[-edge, 0], [edge, 0]], belts)
 
@@ -406,7 +408,8 @@ export const buildHouse = (kit: Kit, row: Placement, house: House, isAtCorner: b
       { at: [middle, 0, BAY.out] as Metres, turn: 0, width: BAY.front, pane: 1.08, tuck: [0, 0] },
       { at: [middle + BAY.front / 2 + lean / 2, 0, BAY.out / 2] as Metres, turn: angle, width: slant, pane: 0.66, tuck: [0, WALL] },
     ] as const
-    faces.forEach(({ at, turn, width, pane, tuck }, n) => {
+    for (const [n, { at, turn, width, pane, tuck }] of faces.entries()) {
+      await rest()
       const face = wallBuilder(kit, within(row, { at, turn: [0, turn, 0] }), house.wall)
       levels.forEach(({ low, high, bottom, top }, level) => {
         const opening = { middle: 0, width: pane, bottom, top }
@@ -416,7 +419,7 @@ export const buildHouse = (kit: Kit, row: Placement, house: House, isAtCorner: b
         if (hasGuards(level)) buildGuard(face, kit, opening, n === 1)
       })
       face.stone([-width / 2 - 0.05, width / 2 + 0.05], [roof - 0.3, roof], [-0.2, 0.1])
-    })
+    }
     // Corner stones, which also hide where the faces meet.
     for (const x of [middle - BAY.front / 2, middle + BAY.front / 2]) front.stone([x - 0.07, x + 0.07], [0, roof], [BAY.out - 0.16, BAY.out + 0.03])
     front.courses([[bay.from, 0], [middle - BAY.front / 2, BAY.out], [middle + BAY.front / 2, BAY.out], [bay.to, 0]], belts)

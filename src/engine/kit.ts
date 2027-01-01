@@ -4,6 +4,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Metres } from './dream.ts'
+import { rest } from './pace.ts'
 
 /** `turn` is in degrees. */
 export type Placement = { at: Metres; turn?: Metres; scale?: number }
@@ -42,12 +43,23 @@ export class Batch {
   }
 
   /** `every` cuts it into lengths of this many metres along x, so that the ones out of view aren't drawn. */
-  build(every = Infinity): Group {
+  build(every = Infinity): Group { return new Group().add(...this.#meshes(every)) }
+
+  /** `build` for big batches. It calls `rest` between meshes. */
+  async buildSlowly(every = Infinity): Promise<Group> {
+    const group = new Group()
+    for (const mesh of this.#meshes(every)) {
+      group.add(mesh)
+      await rest()
+    }
+    return group
+  }
+
+  *#meshes(every: number): Generator<Mesh> {
     const lengthOf = (geometry: BufferGeometry) => {
       geometry.computeBoundingBox()
       return Math.floor(geometry.boundingBox!.min.x / every)
     }
-    const group = new Group()
     for (const [material, parts] of Map.groupBy(this.#parts, part => part.material)) {
       const lengths = every === Infinity ? [parts] : Map.groupBy(parts, part => lengthOf(part.geometry)).values()
       for (const length of lengths) {
@@ -55,10 +67,9 @@ export class Batch {
         mesh.castShadow = mesh.receiveShadow = true
         // Drawn after the walls, so that pixels behind a wall are skipped.
         if (material === painted) mesh.renderOrder = 1
-        group.add(mesh)
+        yield mesh
       }
     }
-    return group
   }
 }
 

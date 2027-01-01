@@ -57,4 +57,10 @@ export type DreamScene = {
 }
 
 /** Scenes play in order. Leaving the last one starts the next dream. */
-export type Dream = { name: string; scenes: readonly [DreamScene, ...DreamScene[]]; sounds: readonly SoundId[] }
+export type Dream = {
+  name: string
+  scenes: readonly [DreamScene, ...DreamScene[]]
+  sounds: readonly SoundId[]
+  /** Set this when an earlier scene borrows objects from a later one. The scenes then load together, last to first. */
+  isShared?: true
+}

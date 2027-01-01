@@ -6,8 +6,9 @@ import { N8AOPostPass } from 'n8ao'
 import { Afterimage, widen } from './afterimage.ts'
 import { DoorwayEffect, type Doorway } from './doorway.ts'
 import { SunbeamsEffect, type Beams } from './sunbeams.ts'
-import { Box2, HalfFloatType, LOD, Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Vector2, Vector3, WebGLRenderer, type Object3D, type Scene, type WebGLRenderTarget } from 'three'
+import { Box2, HalfFloatType, InstancedMesh, LOD, Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type BufferGeometry, type Material, type Object3D, type Scene } from 'three'
 import { openingOnScreen } from './opening.ts'
+import { isSomeonePlaying, rest } from './pace.ts'
 
 export type Look =
   /** Straight from the renderer, like an old game. */
@@ -20,6 +21,8 @@ export type Repeats = { x: number; z: number; count: number; until: number; mout
 export type Mouth = { x: number; height: number; from: number; to: number }
 export const DRAWN_ONCE = 1
 const NOTHING = 31
+const SENDING = 30
+const SENT_AT_ONCE = 8
 
 type View = { scene: Scene; look: Look; repeats?: Repeats; held?: Scene; carried?: { scene: Scene }; doorway?: Doorway; beams?: Beams }
 type Show = { composer: EffectComposer; doorway?: { effect: DoorwayEffect; pass: EffectPass }; copies: { eye: PerspectiveCamera; turn: Matrix4; pass: CopyPass; repeats: Repeats }[] }
@@ -46,6 +49,14 @@ class CopyPass extends RenderPass {
   }
 }
 
+type Drawn = Object3D & { geometry: BufferGeometry; material: Material | Material[] }
+const partsOf = (root: Object3D, except: readonly Object3D[] = []): Drawn[] =>
+  except.includes(root) ? [] : ['geometry' in root && 'material' in root ? [root as Drawn] : [], ...root.children.map(child => partsOf(child, except))].flat()
+const texturesOf = ({ material }: Drawn): Texture[] => [material].flat().flatMap(m => Object.values(m).filter(value => value instanceof Texture))
+
+/** What to upload for a part. Instanced meshes have their own positions to upload, even when they share a geometry. */
+const shapeOf = (part: Drawn) => part instanceof InstancedMesh ? part : part.geometry
+
 /** Shadow maps only redraw when you set `renderer.shadowMap.needsUpdate`. */
 export class Stage {
   readonly camera = new PerspectiveCamera(70, 1, 0.05, 600)
@@ -60,6 +71,8 @@ export class Stage {
   afterimage: Afterimage | undefined
   readonly #afterimage = new Afterimage()
   readonly #shows = new Map<Scene, Show>()
+  /** What is already on the graphics card. */
+  readonly #sent = new WeakSet<object>()
   #current: Show | undefined
 
   constructor(canvas: HTMLCanvasElement) {
@@ -92,6 +105,103 @@ export class Stage {
     this.#shows.set(view.scene, show)
     this.#current = show
     this.renderer.toneMappingExposure = view.look.film === 'none' ? 1 : view.look.exposure
+  }
+
+  /** Compiles a scene's shaders without stalling the game. Set `isOnScreen` for a scene that is drawn straight to the screen. */
+  async compile(scene: Scene, { except = [], isOnScreen = false }: { except?: readonly Object3D[]; isOnScreen?: boolean } = {}) {
+    const { renderer } = this
+    const [eye, onto] = [new PerspectiveCamera(), isOnScreen ? null : new WebGLRenderTarget(1, 1, { type: HalfFloatType })]
+    const compiling: Promise<unknown>[] = []
+    const looks = Map.groupBy(partsOf(scene, except), part => [
+      part.type, part instanceof InstancedMesh && part.instanceColor !== null, ...Object.keys(part.geometry.attributes), ...[part.material].flat().map(m => m.id),
+    ].join())
+    for (const [part] of looks.values()) {
+      renderer.setRenderTarget(onto)
+      compiling.push(renderer.compileAsync(part!, eye, scene))
+      renderer.setRenderTarget(null)
+      await rest()
+    }
+    await Promise.all(compiling)
+    onto?.dispose()
+  }
+
+  /** Uploads a scene to the graphics card in small steps, so that `warm` doesn't stall the game. `onStep` hears how much is done, from 0 to 1. */
+  async send({ scene, held, carried }: Pick<View, 'scene' | 'held' | 'carried'>, onStep: (done: number) => void = () => {}) {
+    const isNew = (thing: object) => {
+      if (this.#sent.has(thing)) return false
+      this.#sent.add(thing)
+      return true
+    }
+    const roots = [scene, ...held ? [held] : []]
+    const pictures = [...roots, ...carried ? [carried.scene] : []].flatMap(root => partsOf(root)).flatMap(texturesOf).filter(isNew)
+    const film = roots.map(root => ({ root, parts: partsOf(root).filter(part => isNew(shapeOf(part))) }))
+    const total = pictures.length + film.reduce((sum, { parts }) => sum + parts.length, 0)
+    let done = 0
+    const step = async (count: number) => {
+      onStep((done += count) / total)
+      await rest()
+    }
+
+    for (const root of roots) await this.compile(root)
+    if (carried) await this.compile(carried.scene, { isOnScreen: true })
+    for (const picture of pictures) {
+      // Decodes off the main thread. That costs a wait for a frame, so the loading screen skips it.
+      if (isSomeonePlaying() && picture.image instanceof HTMLImageElement) await picture.image.decode().catch(() => undefined)
+      this.renderer.initTexture(picture)
+      await step(1)
+    }
+
+    const [eye, target] = [new PerspectiveCamera(), new WebGLRenderTarget(4, 4, { type: HalfFloatType })]
+    eye.layers.set(SENDING)
+    for (const { root, parts } of film) {
+      root.traverse(part => { if ('isLight' in part) part.layers.enable(SENDING) })
+      root.updateMatrixWorld()
+      for (let start = 0; start < parts.length; start += SENT_AT_ONCE) {
+        const some = parts.slice(start, start + SENT_AT_ONCE)
+        this.#drawOnly(root, some, eye, target)
+        await step(some.length)
+      }
+    }
+    target.dispose()
+  }
+
+  #drawOnly(root: Scene, parts: readonly Drawn[], eye: PerspectiveCamera, target: WebGLRenderTarget) {
+    const { shadowMap } = this.renderer
+    const { background, matrixWorldAutoUpdate } = root
+    const { needsUpdate } = shadowMap
+    const hidden: Object3D[] = []
+    root.traverse(part => { if (!part.visible) hidden.push(part) })
+    const culled = parts.filter(part => part.frustumCulled)
+    for (const part of hidden) part.visible = true
+    for (const part of culled) part.frustumCulled = false
+    for (const part of parts) part.layers.enable(SENDING)
+    Object.assign(root, { background: null, matrixWorldAutoUpdate: false })
+    shadowMap.needsUpdate = false
+    this.renderer.setRenderTarget(target)
+    this.renderer.render(root, eye)
+    this.renderer.setRenderTarget(null)
+    shadowMap.needsUpdate = needsUpdate
+    Object.assign(root, { background, matrixWorldAutoUpdate })
+    for (const part of parts) part.layers.disable(SENDING)
+    for (const part of culled) part.frustumCulled = true
+    for (const part of hidden) part.visible = false
+  }
+
+  /** Lets `draw` use the stage for another scene, then puts everything back before the player can see. */
+  aside(draw: () => void) {
+    const { camera, renderer, carried, afterimage } = this
+    const [show, { toneMappingExposure }, { needsUpdate }] = [this.#current, renderer, renderer.shadowMap]
+    const [position, rotation, { fov }] = [camera.position.clone(), camera.rotation.clone(), camera]
+    draw()
+    Object.assign(this, { carried, afterimage })
+    this.#current = show
+    renderer.toneMappingExposure = toneMappingExposure
+    renderer.shadowMap.needsUpdate = needsUpdate
+    camera.position.copy(position)
+    camera.rotation.copy(rotation)
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+    this.render(0)
   }
 
   /** Draws everything in a scene once, so that showing it later is quick. It leaves that scene on screen. */

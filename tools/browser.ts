@@ -23,5 +23,5 @@ export const finish = (problems: readonly string[]): never => {
   process.exit(problems.length > 0 ? 1 : 0)
 }
 
-/** Waits for a scene to be running. */
-export const isPlaying = (page: Page, timeout = 100_000) => page.waitForSelector('html[data-scene]', { state: 'attached', timeout })
+/** Waits for a scene to be on screen. */
+export const isPlaying = (page: Page, timeout = 100_000) => page.waitForSelector('html[data-scene]:not([data-scene=loading])', { state: 'attached', timeout })

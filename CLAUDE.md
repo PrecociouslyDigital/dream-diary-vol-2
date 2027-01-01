@@ -27,6 +27,7 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 - `npm run shoot -- <scene>...` saves a picture of each scene's shot to `shots/`. Add a time, as in `shop-clerk@2.4`, to see that many seconds in. `npm run shoot -- gallery` draws every model with its name and size.
 - `npm run check` type-checks and runs the tests. The tests walk through each place with the real physics, so run them after moving anything solid.
 - `npm run play -- <scene> <keys> <seconds>` plays the game in a real browser. It reports errors, how long frames took in each scene, and the most triangles drawn in one frame. `npm run play -- 'street&at=0,10.2,1.3' KeyW 30` starts at a chosen spot.
+- `npm run skip -- <scene> <times> [<seconds>]` skips through the dreams faster than they load. It checks that the loading screen comes up, and lists the longest pauses. The seconds hold up each download. Run it after changing how anything loads.
 - `npm run weigh -- <scene>` lists the shapes that cost the most triangles in one frame. Run it when a scene gets heavy.
 - `npm run handover -- <scene> <keys>` ends a dream with those keys, such as `Tab,Tab`, and saves `shots/handover.png`. It shows how the next dream comes in, slowed down. It takes about two minutes.
 - `npm run phone -- <taps>...` saves `shots/phone.png`, a picture of the maps app for each list of taps, such as `400,1810+300,472`. `open` is the app as it starts. The grey bars that pulse are not in it.
@@ -59,6 +60,7 @@ Only use CC0 and CC-BY assets. Avoid models of characters and brands that belong
 - Work out what goes where in pure functions, and keep loading, drawing and input in a thin outer layer.
 - Branch with `match(...).exhaustive()` from `ts-pattern`.
 - Let the compiler catch mistakes. Asset names are typed, so a misspelled one does not build.
-- Going from one scene to the next must be instant. Every scene is built and drawn once before the player can move, so do slow work in `load`.
+- Going from one scene to the next must be instant, so do slow work in `load`. The first two scenes load before the player can move, and the rest load while they play. Call `rest` between the steps of slow work, or the game stutters. The loading screen comes back if the player gets ahead.
+- Scenes that share objects must load together. Set `isShared` on their dream.
 - Draw small props only near the player when the ground repeats. Every copy of the block draws them again.
 - When something is tedious, build a tool for it and add it to the commands above.

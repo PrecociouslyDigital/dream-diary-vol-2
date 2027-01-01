@@ -3,6 +3,7 @@ import {
   MeshStandardMaterial, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3,
 } from 'three'
 import { dice } from '../../engine/kit.ts'
+import { rest } from '../../engine/pace.ts'
 import { planFood, SLIDE, topOf } from './morsels.ts'
 import { along, bowl, CELLS, RIM, SPAN, Syrup } from './syrup.ts'
 
@@ -225,14 +226,17 @@ const DRAG = 1.6
 const SETTLING = 2
 
 /** `onPop` hears about the bigger bubbles as they burst, with their size from 0 to 1. */
-export const caramelMess = (onPop: (size: number) => void) => {
+export const caramelMess = async (onPop: (size: number) => void) => {
   const food = planFood()
   const tops = topOf(food)
   const lumps = (x: number, z: number) => 0.5 + 0.5 * Math.sin(x * 210 + 1.3) * Math.sin(z * 180 + x * 90)
   const syrup = new Syrup(tops, (x, z, height) => height > 0
     ? 0.0022 + 0.0068 * lumps(x, z) ** 2
     : Math.hypot(x, z) < 0.072 ? 0.014 : 0)
-  for (let t = 0; t < SETTLING; t += 1 / 60) syrup.update(1 / 60, 0, 0)
+  for (let t = 0; t < SETTLING; t += 1 / 60) {
+    syrup.update(1 / 60, 0, 0)
+    await rest()
+  }
 
   const mess = new Group()
   const crisp = crispPicture()

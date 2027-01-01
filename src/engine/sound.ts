@@ -1,6 +1,7 @@
 import { effect } from '@preact/signals'
 import { Vector3, type PerspectiveCamera } from 'three'
 import { LOOP_MARGIN, manifest, type SoundId } from '../../assets.manifest.ts'
+import { keepTrying } from './download.ts'
 import { settings } from './settings.ts'
 
 let shared: AudioContext | undefined
@@ -145,9 +146,14 @@ export const footstep = (ground: Ground, loudness = 1, side = 0) => {
   else for (const ring of [840, 1310, 2270]) thud(ring, 0.3, 0.28, 34)
 }
 
+const download = (id: SoundId) => keepTrying(id, async () => {
+  const response = await fetch(`assets/sounds/${id}.mp3`)
+  if (!response.ok) throw new Error(`The server answered ${response.status}`)
+  return audio().decodeAudioData(await response.arrayBuffer())
+})
 const recordings = new Map<SoundId, Promise<AudioBuffer>>()
 const recording = (id: SoundId) => {
-  const known = recordings.get(id) ?? fetch(`assets/sounds/${id}.mp3`).then(r => r.arrayBuffer()).then(bytes => audio().decodeAudioData(bytes))
+  const known = recordings.get(id) ?? download(id)
   recordings.set(id, known)
   return known
 }

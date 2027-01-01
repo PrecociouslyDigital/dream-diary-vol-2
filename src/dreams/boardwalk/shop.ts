@@ -270,7 +270,7 @@ const buildPan = async () => {
   burner.add(ring.mesh)
   let loudness = 0
   let loops: ReturnType<typeof loopSound>[] = []
-  const { food, cook } = caramelMess(size => { if (loudness > 0.05) popBubble(size, 0.12 * loudness) })
+  const { food, cook } = await caramelMess(size => { if (loudness > 0.05) popBubble(size, 0.12 * loudness) })
   food.position.y = DISH.floor
   const handled = new Group()
   pan.position.z = -DISH.bowl
@@ -409,7 +409,7 @@ const buildRoom = async () => {
   const [clerk, woman] = await Promise.all([cashier(at(-3.05, -1.9)), panHolder({ beside: new Vector3(...BESIDE_PAN), pan: new Vector3(...PAN), grip: pan.grip })])
 
   const room = new Group()
-  for (const part of [batch.build(), door.hinge, door.bracket, units, fine.build(), goods, pan.burner, ...clutter, wet.sign, camera.body, clerk.body, woman.body, ...surfaces]) room.add(fullbright(part))
+  for (const part of [await batch.buildSlowly(), door.hinge, door.bracket, units, await fine.buildSlowly(), goods, pan.burner, ...clutter, wet.sign, camera.body, clerk.body, woman.body, ...surfaces]) room.add(fullbright(part))
   room.add(tubes, pan.pan)
 
   const flicker = lamps[FLICKERING]!
@@ -484,7 +484,7 @@ export const shop: DreamScene = {
       scene.add(room)
     }
     moveIn()
-    captureReflections(stage, scene, [PAN[0], 2.2, -9.6], 1)
+    await captureReflections(stage, scene, [PAN[0], 2.2, -9.6], 1)
     return {
       scene,
       solids: planSolids(),

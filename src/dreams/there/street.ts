@@ -3,6 +3,7 @@ import { material, model, sky } from '../../engine/assets.ts'
 import type { DreamScene } from '../../engine/dream.ts'
 import { Batch, block, dice, matrix, scatter, within, type Placement } from '../../engine/kit.ts'
 import { castOnce, reflectionsAt, shareShadows } from '../../engine/light.ts'
+import { rest } from '../../engine/pace.ts'
 import { cityNoise, footstep, listenFrom, NEW_YORK, playAt, playSound } from '../../engine/sound.ts'
 import { hush, say } from '../../engine/subtitles.ts'
 import { birdsong } from './birds.ts'
@@ -122,21 +123,28 @@ const buildBlock = async (m: Materials) => {
   layGround(solid, m)
   for (const side of SIDES) {
     const [kit, row] = [kits[side], toBlock({ side, along: 0, out: 0 })]
-    rows[side]!.forEach((house, i) => buildHouse(kit, within(row, { at: [middleOf(i), 0, 0] }), house, i === 0))
+    for (const [i, house] of rows[side]!.entries()) {
+      await buildHouse(kit, within(row, { at: [middleOf(i), 0, 0] }), house, i === 0)
+      await rest()
+    }
     // The end wall faces the street on the next side.
     buildEndWall(kits[((side + 3) % 4) as Side], within(row, { at: [-BLOCK / 2, 0, -HOUSE.depth / 2], turn: [0, -90, 0] }), rows[side]![0]!)
-    fences(side).forEach((fence, i) => buildFence(kit, row, fence, rows[side]![Math.min(i, rows[side]!.length - 1)]!.fence))
+    for (const [i, fence] of fences(side).entries()) {
+      buildFence(kit, row, fence, rows[side]![Math.min(i, rows[side]!.length - 1)]!.fence)
+      await rest()
+    }
   }
   const [{ near, leaves, drift }, cars, props] = await Promise.all([plantTrees(kits, m.paving), parkCars(), furnish()])
   const yards = await plantYards(kits)
   const whole = new Group()
-  whole.add(solid.build(), ...props.whole, ...yards.whole)
-  const sides = SIDES.map(side => {
+  whole.add(await solid.buildSlowly(), ...props.whole, ...yards.whole)
+  const sides = []
+  for (const side of SIDES) {
     const [close, distant] = [new Group(), new Group()]
-    close.add(kits[side].fine.build(), ...near[side], ...cars.near[side], ...yards.close[side], props.close[side], leaves[side].mesh)
-    distant.add(kits[side].distant.build(), ...cars.far[side])
-    return { side, close, distant, fallen: leaves[side] }
-  })
+    close.add(await kits[side].fine.buildSlowly(), ...near[side], ...cars.near[side], ...yards.close[side], props.close[side], leaves[side].mesh)
+    distant.add(await kits[side].distant.buildSlowly(), ...cars.far[side])
+    sides.push({ side, close, distant, fallen: leaves[side] })
+  }
   return { whole, sides, drift, polishAll: cars.polishAll }
 }
 
@@ -219,8 +227,8 @@ export const brownstones: DreamScene = {
     sun.shadow.normalBias = 0.04
     sun.shadow.radius = 2.5
     scene.add(sun, sun.target, new HemisphereLight('#c3d3e6', '#9c8461', 1.5))
-    castOnce(stage, scene, sun)
-    polishAll(reflectionsAt(stage, scene, [-20, 1, 0]))
+    await castOnce(stage, scene, sun)
+    polishAll(await reflectionsAt(stage, scene, [-20, 1, 0]))
 
     return {
       scene,

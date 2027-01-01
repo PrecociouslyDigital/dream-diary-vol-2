@@ -1,5 +1,6 @@
 import type { Metres } from '../../engine/dream.ts'
 import { dice, type Placement } from '../../engine/kit.ts'
+import { rest } from '../../engine/pace.ts'
 import type { Solid } from '../../engine/physics.ts'
 
 /** Distances from the middle of the street, in metres. The pavement is at height 0. */
@@ -25,6 +26,14 @@ export const PIT = { from: TO_FENCE + SQUARE.deep, to: TO_KERB - KERBSTONE } as 
 export const SIDES = [0, 1, 2, 3] as const
 export type Side = typeof SIDES[number]
 export const forSides = <T>(make: (side: Side) => T): Record<Side, T> => ({ 0: make(0), 1: make(1), 2: make(2), 3: make(3) })
+/** `forSides` for slow work. It calls `rest` between sides. */
+export const forSidesSlowly = async <T>(make: (side: Side) => T | Promise<T>): Promise<Record<Side, T>> => {
+  const turn = async (side: Side) => {
+    await rest()
+    return make(side)
+  }
+  return { 0: await turn(0), 1: await turn(1), 2: await turn(2), 3: await turn(3) }
+}
 
 /** A spot in front of one side of the block. `along` runs left to right as you face away from the houses, and `out` is metres in front of them. */
 export type Spot = { side: Side; along: number; out: number; up?: number; turn?: number; scale?: number }

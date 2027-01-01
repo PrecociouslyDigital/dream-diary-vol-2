@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, NearestFilter, RepeatWrapping, SRGBColorSpace, type Texture } from 'three'
 import type { Metres } from '../../engine/dream.ts'
 import { dice } from '../../engine/kit.ts'
+import { rest } from '../../engine/pace.ts'
 
 type Rgb = readonly [number, number, number]
 type Paint = (x: number, y: number, random: ReturnType<typeof dice>) => Rgb | 'clear'
@@ -137,8 +138,9 @@ export class Blocks {
     this.face(skin, [[x + a, y, z + b], [x + b, y, z + a], [x + b, y + 1, z + a], [x + a, y + 1, z + b]], [1, 1, 1, 1])
   }
 
-  #cubeFaces() {
+  async #cubeFaces() {
     for (const [key, skin] of this.#cubes) {
+      await rest()
       const [x, y, z] = key.split(',').map(Number) as [number, number, number]
       for (const { out, light, corners } of SIDES) {
         const [nx, ny, nz] = [x + out[0], y + out[1], z + out[2]]
@@ -154,8 +156,8 @@ export class Blocks {
     }
   }
 
-  build(): Group {
-    this.#cubeFaces()
+  async build(): Promise<Group> {
+    await this.#cubeFaces()
     const group = new Group()
     let seed = 1
     for (const [skin, { position, uv, colour }] of this.#faces) {
@@ -166,6 +168,7 @@ export class Blocks {
       const material = new MeshBasicMaterial({ map: texture(skin, seed++), vertexColors: true, alphaTest: 0.5, side: DoubleSide })
       if (skin === 'water') material.setValues({ transparent: true, opacity: 0.74, alphaTest: 0, depthWrite: false })
       group.add(new Mesh(geometry, material))
+      await rest()
     }
     return group
   }

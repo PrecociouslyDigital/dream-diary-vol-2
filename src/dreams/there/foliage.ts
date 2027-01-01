@@ -4,8 +4,9 @@ import {
 } from 'three'
 import { material, use } from '../../engine/assets.ts'
 import { block, dice, scatter } from '../../engine/kit.ts'
+import { rest } from '../../engine/pace.ts'
 import { growRoots } from '../../engine/roots.ts'
-import { forSides, kerbs, KERB_HEIGHT, PIT, SIDES, SQUARE, toBlock, type Side } from './block.ts'
+import { forSidesSlowly, kerbs, KERB_HEIGHT, PIT, SIDES, SQUARE, toBlock, type Side } from './block.ts'
 import { coloured, type Kit } from './brownstone.ts'
 import { planLeaves, stir, type Loose } from './leaves.ts'
 import { heave, lifter, mound } from './paving.ts'
@@ -120,6 +121,7 @@ export const plantTrees = async (kits: Record<Side, Kit>, paving: Material): Pro
       leafy = new MeshStandardMaterial({ map, alphaTest: 0.45, side: DoubleSide, roughness: 1, envMapIntensity: 0.6, vertexColors: true, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.3 })
       leafy.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;') }
     }
+    await rest()
     tree.branchesMesh.material = barky
     tree.leavesMesh.material = leafy
     softenCrown(tree.leavesMesh.geometry, seed, { turned: AGES[kind]! })
@@ -129,6 +131,7 @@ export const plantTrees = async (kits: Record<Side, Kit>, paving: Material): Pro
     const whole = new Group()
     whole.add(tree, growRoots({ bark: barky, trunk: branch.radius[0] * TREE.size, grain: branch.length[0] / branch.sections[0] * TREE.size, reach: TREE.reach, seed, detail: 0.6 }))
     kinds.push({ whole, far })
+    await rest()
   }
 
   const random = dice(77)
@@ -137,7 +140,7 @@ export const plantTrees = async (kits: Record<Side, Kit>, paving: Material): Pro
     const lifters = kerbs[side]!.trees.map((tree, i) => lifter(tree, seedOf(seeds[side]![i]!)))
     return (along: number, out: number) => lifters.reduce((most, lift) => Math.max(most, lift(along, out)), 0)
   })
-  const near = forSides(side => {
+  const near = await forSidesSlowly(side => {
     const { solid, fine, distant } = kits[side]
     const trees = kerbs[side]!.trees.map((spot, i) => ({ spot, kind: seeds[side]![i]! % SEEDS.length, colour: new Color(random.pick(TINTS)) }))
     for (const { spot, kind, colour } of trees) {
@@ -165,7 +168,7 @@ export const plantTrees = async (kits: Record<Side, Kit>, paving: Material): Pro
   const flat = new PlaneGeometry(1, 1)
   flat.setAttribute('color', new BufferAttribute(new Float32Array(12).fill(0.8), 3))
   const lying = flat.clone().rotateX(-Math.PI / 2)
-  const leaves = forSides((side): Fallen => {
+  const leaves = await forSidesSlowly((side): Fallen => {
     const loose = planLeaves(side, lifts[side]!).map((leaf): Loose => ({ leaf, motion: undefined }))
     const mesh = new InstancedMesh(lying, leafy!, loose.length)
     const place = (i: number) => {

@@ -1,5 +1,5 @@
 import {
-  EquirectangularReflectionMapping, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader,
+  DefaultLoadingManager, EquirectangularReflectionMapping, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader,
   type AnimationClip, type DataTexture, type Group, type MeshStandardMaterialParameters, type Object3D, type Texture,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -7,6 +7,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { manifest, type MaterialId, type ModelId, type SkyId, type SoundId } from '../../assets.manifest.ts'
 import type { MaterialMap } from '../../tools/sources.ts'
+import { keepTrying } from './download.ts'
 import maps from './material-maps.json'
 
 const textures = new TextureLoader()
@@ -28,6 +29,16 @@ export const namesUsedBy = async (load: () => Promise<unknown>): Promise<Readonl
   return new Set(used)
 }
 
+let arrivedSoFar = 0
+/** Reports the progress, from 0 to 1, of downloads started after this call. It replaces the last watcher. Call it when nothing else is downloading. */
+export const watchDownloads = (onProgress: (arrived: number) => void) => {
+  const before = arrivedSoFar
+  DefaultLoadingManager.onProgress = (_, arrived, asked) => {
+    arrivedSoFar = arrived
+    onProgress((arrived - before) / (asked - before))
+  }
+}
+
 const once = <K extends CreditId, V>(load: (key: K) => Promise<V>) => {
   const loaded = new Map<K, Promise<V>>()
   return (key: K) => {
@@ -38,7 +49,7 @@ const once = <K extends CreditId, V>(load: (key: K) => Promise<V>) => {
   }
 }
 
-const loadModel = once((id: ModelId) => gltf.loadAsync(`assets/models/${id}.glb`))
+const loadModel = once((id: ModelId) => keepTrying(id, () => gltf.loadAsync(`assets/models/${id}.glb`)))
 /** A clone, which still shares geometry and materials with every other clone. */
 export const model = async (id: ModelId): Promise<Group> => (await loadModel(id)).scene.clone()
 
@@ -49,7 +60,7 @@ export const actor = async (id: ModelId): Promise<{ body: Object3D; clips: Anima
 }
 
 const loadMap = async (id: MaterialId, map: MaterialMap): Promise<Texture> => {
-  const texture = await textures.loadAsync(`assets/materials/${id}.${map}.webp`)
+  const texture = await keepTrying(`${id}.${map}`, () => textures.loadAsync(`assets/materials/${id}.${map}.webp`))
   texture.wrapS = texture.wrapT = RepeatWrapping
   texture.colorSpace = map === 'color' ? SRGBColorSpace : NoColorSpace
   texture.repeat.setScalar(1 / manifest.materials[id].metres)
@@ -71,7 +82,7 @@ export const material = async (id: MaterialId, tweaks: MeshStandardMaterialParam
 }
 
 export const sky = once(async (id: SkyId): Promise<DataTexture> => {
-  const texture = await hdr.loadAsync(`assets/skies/${id}.hdr`)
+  const texture = await keepTrying(id, () => hdr.loadAsync(`assets/skies/${id}.hdr`))
   texture.mapping = EquirectangularReflectionMapping
   return texture
 })

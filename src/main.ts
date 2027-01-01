@@ -1,9 +1,12 @@
 import { KEEPS_GROUND } from './engine/afterimage.ts'
 import { match } from 'ts-pattern'
-import { namesUsedBy } from './engine/assets.ts'
+import { namesUsedBy, watchDownloads } from './engine/assets.ts'
 import type { Carried, CloseUp, Dream, DreamScene, Shot, Visit, World } from './engine/dream.ts'
 import { startPhysics } from './engine/physics.ts'
 import { Player, watchKeys, type Waking } from './engine/player.ts'
+import { lineUp, loadInTurn } from './engine/lineup.ts'
+import { loadingScreen } from './engine/loading-screen.ts'
+import { rest, setPace } from './engine/pace.ts'
 import { leave, nextDream, openingDream, readProgress } from './engine/progress.ts'
 import { load, save } from './engine/saved.ts'
 import { allowSound, loadSounds, pauseSound } from './engine/sound.ts'
@@ -133,58 +136,69 @@ const listenForNudging = (world: World, signal: AbortSignal) => {
   }, { signal })
 }
 
-type Ready = { worlds: World[]; uses: ReadonlySet<string> }
+type Ready = { world: World; uses: ReadonlySet<string> }
 const seeFrom = (world: World, shot: Shot) => enter(world, shot).player.dispose()
-
-/** A dream's scenes load last to first, because the alley borrows the shop's room. */
-const prepare = async ({ scenes, sounds }: Dream, onScene: () => Promise<void>): Promise<Ready> => {
-  const worlds: World[] = []
-  const uses = await namesUsedBy(async () => {
-    for (const scene of scenes.toReversed()) {
-      const world = await scene.load(stage)
-      seeFrom(world, scene.shot)
-      stage.warm(world)
-      worlds.unshift(world)
-      await onScene()
-    }
-    await loadSounds(sounds)
-  })
-  return { worlds, uses: new Set([...uses, ...sounds]) }
+const dreamOf = (scene: DreamScene) => dreams.find(d => d.scenes.includes(scene))!
+const loadedWith = (scene: DreamScene): readonly DreamScene[] => {
+  const { isShared, scenes } = dreamOf(scene)
+  return isShared ? scenes.toReversed() : [scene]
 }
 
-/** Loads and draws every dream up front, so that nothing has to load while someone is playing. Then shows the opening one. */
-const prepareAll = async (opening: Dream, shot: Shot): Promise<Map<Dream, Ready>> => {
-  const total = dreams.flatMap(d => d.scenes).length
-  let loaded = 0
-  const fillBar = async () => {
-    document.documentElement.style.setProperty('--loaded', String(++loaded / total))
-    // Gives the browser time to draw the bar.
-    await wait(30)
-  }
-  const ready = new Map<Dream, Ready>()
-  for (const dream of dreams) ready.set(dream, await prepare(dream, fillBar))
+/** Loads a scene, and any that share with it, and draws them so that entering is instant. Another scene may be playing meanwhile. */
+const loadScene = async (wanted: DreamScene): Promise<ReadonlyMap<DreamScene, Ready>> => {
+  const worlds = new Map<DreamScene, World>()
+  const { sounds } = dreamOf(wanted)
+  const uses = await namesUsedBy(async () => {
+    const heard = loadSounds(sounds)
+    for (const scene of loadedWith(wanted)) {
+      await rest()
+      watchDownloads(arrived => loadingScreen.fill(scene, arrived * 0.4))
+      const world = await scene.load(stage)
+      loadingScreen.fill(scene, 0.5)
+      await stage.send(world, done => loadingScreen.fill(scene, 0.5 + done * 0.4))
+      stage.aside(() => {
+        seeFrom(world, scene.shot)
+        stage.warm(world)
+      })
+      loadingScreen.fill(scene, 1)
+      worlds.set(scene, world)
+    }
+    await heard
+  })
+  return new Map([...worlds].map(([scene, world]) => [scene, { world, uses: new Set([...uses, ...sounds]) }]))
+}
+const loader = loadInTurn(loadScene)
 
-  seeFrom(ready.get(opening)!.worlds[0]!, shot)
-  stage.renderer.shadowMap.needsUpdate = true
-  stage.render(STEP)
-  canvas.classList.add('awake')
-  return ready
+/** Returns the first scene once all are ready, showing the loading screen if it has to wait. */
+const arriveAt = async (...scenes: readonly [DreamScene, ...DreamScene[]]): Promise<Ready> => {
+  if (scenes.some(scene => !loader.get(scene))) {
+    setPace('waiting')
+    loadingScreen.show(scenes.flatMap(loadedWith))
+    for (const scene of scenes) await loader.need(scene)
+    setPace('playing')
+  }
+  return loader.need(scenes[0])
 }
 
 /** Plays one dream from start to end, or until the player skips it. */
-const dreamThrough = async ({ scenes }: Dream, { worlds, uses }: Ready, from: { scene: number; shot: Shot; waking?: Waking | undefined }): Promise<Waking | undefined> => {
-  creditDream(uses)
+const dreamThrough = async ({ scenes }: Dream, from: { scene: number; shot: Shot; waking?: Waking | undefined }): Promise<Waking | undefined> => {
   let { shot, waking } = from
-  for (const [i, world] of [...worlds.entries()].slice(from.scene)) {
+  for (const [i, scene] of [...scenes.entries()].slice(from.scene)) {
+    const { world, uses } = await arriveAt(scene)
+    creditDream(uses)
+    // Ignores skips made on the loading screen.
+    wantsToSkip = false
     const { player, visit } = enter(world, shot, waking)
     if (waking) stage.afterimage?.lay(stage.camera, player.feet)
     waking = undefined
     stage.renderer.shadowMap.needsUpdate = true
-    document.documentElement.dataset['scene'] = scenes[i]!.name
+    document.documentElement.dataset['scene'] = scene.name
     const listeners = new AbortController()
     listenForNudging(world, listeners.signal)
     const stopSound = visit.startSound?.()
-    const ending = await live(world, visit, player)
+    const living = live(world, visit, player)
+    loadingScreen.hide()
+    const ending = await living
     shot = visit.handOver?.(player) ?? scenes[i + 1]?.shot ?? shot
     listeners.abort()
     stopSound?.()
@@ -219,7 +233,17 @@ const play = async () => {
   let from: { scene: number; shot: Shot; waking?: Waking | undefined } = { scene, shot: x !== undefined && y !== undefined && z !== undefined ? { feet: [x, y, z] as const, yaw, pitch: 0, fov: opening.fov } : opening }
 
   const firstClick = new Promise<void>(resolve => document.addEventListener('click', () => resolve(), { once: true }))
-  const ready = await prepareAll(dream, scene === 0 ? from.shot : dream.scenes[0].shot)
+  // Chosen early, so that it can start loading.
+  const chooseNext = () => called(nextDream(names, leave(names, progress, dream.name), Math.random()))
+  let next = chooseNext()
+  const lookAhead = () => lineUp(dreams, { dream, scene: from.scene, next })
+  const [first, second = first] = lookAhead() as [DreamScene, ...DreamScene[]]
+  loader.expect(lookAhead())
+  const { world } = await arriveAt(first, second)
+  seeFrom(world, from.shot)
+  stage.renderer.shadowMap.needsUpdate = true
+  stage.render(STEP)
+  loadingScreen.hide()
   document.documentElement.dataset['scene'] = dream.scenes[scene]!.name
   await firstClick
   allowSound()
@@ -235,10 +259,12 @@ const play = async () => {
   })
 
   for (;;) {
-    const waking = await dreamThrough(dream, ready.get(dream)!, from)
+    loader.expect(lookAhead())
+    const waking = await dreamThrough(dream, from)
     progress = leave(names, progress, dream.name)
     save('progress', progress)
-    dream = called(nextDream(names, progress, Math.random()))
+    dream = next
+    next = chooseNext()
     from = { scene: 0, shot: dream.scenes[0].shot, waking }
   }
 }

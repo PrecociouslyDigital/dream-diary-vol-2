@@ -4,6 +4,7 @@ import {
 } from 'three'
 import type { DreamScene, Metres } from '../../engine/dream.ts'
 import { dice } from '../../engine/kit.ts'
+import { rest } from '../../engine/pace.ts'
 import type { Gait } from '../../engine/player.ts'
 import { Blocks, texture, type Skin } from './blocks.ts'
 import { buildHand, buildOutline, lookAtBlock, type Box } from './hands.ts'
@@ -56,7 +57,7 @@ const { near: NEAR, far: FAR, y: FLOOR } = DECK
 /** The sea and land carry on past the ends of the deck, for as far as the fog lets you see. */
 const LAND = { far: FAR - 70, near: NEAR + 115 }
 
-const layBlocks = (): Blocks => {
+const layBlocks = async (): Promise<Blocks> => {
   const blocks = new Blocks()
   const random = dice(77)
   const heights = new Map<number, number>()
@@ -71,6 +72,7 @@ const layBlocks = (): Blocks => {
   const sunk = (y: number) => y >= 1 ? 1 : Math.max(0.35, 1 + (y - 1) * 0.16)
 
   for (let x = LEFT; x < RIGHT; x++) for (let z = LAND.far; z < LAND.near; z++) {
+    if (z === LAND.far) await rest()
     const h = height(x, z)
     const top: Skin = h < 1 ? (random.chance(0.15) ? 'dirt' : 'sand') : isBeach(x, z) ? 'sand' : 'grassTop'
     const corner = (dx: number, dz: number) => {
@@ -197,12 +199,12 @@ export const boardwalk: DreamScene = {
     const scene = new Scene()
     const fog = new Fog(SKY, ...FOG_RANGE.clear)
     scene.fog = fog
-    const blocks = layBlocks()
+    const blocks = await layBlocks()
     const doorways = buildDoors()
     const outline = buildOutline()
     const hand = buildHand()
     const pig = pigman()
-    scene.add(blocks.build(), buildSky(), doorways.group, outline.lines, pig.body)
+    scene.add(await blocks.build(), buildSky(), doorways.group, outline.lines, pig.body)
 
     const use = (door: Door) => {
       door.isOpen = !door.isOpen
