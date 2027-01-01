@@ -1,11 +1,12 @@
-import { Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, TorusGeometry, Vector3, type Object3D, type Texture } from 'three'
+import { Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type Object3D, type Texture } from 'three'
 import { material, model } from '../../engine/assets.ts'
 import { scatter, type Placement } from '../../engine/kit.ts'
 import { patchOne } from '../../engine/light.ts'
 import { Painted } from '../../engine/painted.ts'
+import { buildName } from './line-map.ts'
 import { bays, BAY, benches, STATION, TO_MALL } from './metro-plan.ts'
 import { layMosaic, MOSAIC_SHAPE, type MosaicName } from './mosaic.ts'
-import { LOWER, STAIRS } from './stairwell.ts'
+import { frameArch, LOWER, spandrels, STAIRS } from './stairwell.ts'
 
 const { left, right, edge, back, far, springing, crown } = STATION
 const MIDDLE = (far + back) / 2
@@ -74,8 +75,15 @@ const buildEnd = (painted: Painted, surface: MeshBasicMaterial, tint: Color, x: 
   }
 }
 
-/** The tunnel the train comes out of, which is long enough to hide the start. */
-const TUNNEL = { near: 0.75, far: -4.75, roof: 3.2, long: 150, every: 12 } as const
+/** The train comes out of one tunnel, which is long enough to hide the start, and stops with its nose in the next. */
+const TUNNEL = { near: 0.75, far: -4.75, roof: 3.3, springing: 1, behind: 150, ahead: 72, every: 12 } as const
+/** Its outline, from the far side over the top to the near side. */
+const BORE: readonly (readonly [z: number, y: number])[] = Array.from({ length: 17 }, (_, i) => {
+  const [angle, { near, far, roof, springing }] = [Math.PI * (1 - i / 16), TUNNEL]
+  // Rounder than a box and squarer than a circle.
+  const squared = (n: number) => Math.sign(n) * Math.abs(n) ** 0.8
+  return [(near + far) / 2 + squared(Math.cos(angle)) * (near - far) / 2, springing + squared(Math.sin(angle)) * (roof - springing)]
+})
 const tunnelLight = (at: Vector3, out: Vector3): Color => {
   const colour = new Color(0.03, 0.035, 0.045)
   for (const z of [TUNNEL.near - 0.12, TUNNEL.far + 0.12]) for (const x of [-12, 0, 12]) {
@@ -85,28 +93,34 @@ const tunnelLight = (at: Vector3, out: Vector3): Color => {
   }
   return colour
 }
+/** One length of tunnel, along +x. */
 const buildTunnel = (concrete: MeshBasicMaterial, plain: MeshBasicMaterial): Group => {
   const painted = new Painted(tunnelLight)
   const grey = new Color('#98a2aa')
   const [x0, x1] = [0, TUNNEL.every]
-  const { near, far: away, roof } = TUNNEL
+  const { near, far: away, springing } = TUNNEL
+  const middle = (near + away) / 2
+  /** A band around the whole bore, set `thick` metres in from the wall. */
+  const line = (tint: Color, from: number, to: number, thick: number) => {
+    const inner = ([z, y]: readonly [number, number]) => [middle + (z - middle) * (1 - thick / 2.75), y > springing ? springing + (y - springing) * (1 - thick / 2.3) : y] as const
+    const outline = [[away, TRENCH], ...BORE, [near, TRENCH]].map(spot => inner(spot as [number, number]))
+    for (let i = 0; i + 1 < outline.length; i++) {
+      const [[z0, y0], [z1, y1]] = [outline[i]!, outline[i + 1]!]
+      painted.sheet(concrete, tint, [[from, y0, z0], [to, y0, z0], [to, y1, z1], [from, y1, z1]], [0, 0.8 - (y0 + y1) / 2, middle - (z0 + z1) / 2], 0.6)
+    }
+  }
+  line(grey, x0, x1, 0)
+  // A rib every few metres shows how fast the train is going.
+  for (const x of [0, 4, 8]) {
+    line(new Color('#6b757f'), x, x + 0.35, 0.16)
+  }
   for (const [z, facing] of [[near, -1], [away, 1]] as const) {
-    painted.sheet(concrete, grey, [[x0, TRENCH, z], [x1, TRENCH, z], [x1, roof, z], [x0, roof, z]], [0, 0, facing], 0.5)
-    for (const y of [0.4, 0.62, 0.84]) painted.sheet(concrete, new Color('#26282a'), [[x0, y, z + facing * 0.07], [x1, y, z + facing * 0.07], [x1, y + 0.07, z + facing * 0.07], [x0, y + 0.07, z + facing * 0.07]], [0, 0, facing], 0.6)
-    painted.sheet(plain, new Color(60, 50, 36), [[5.6, 2.24, z + facing * 0.1], [6.4, 2.24, z + facing * 0.1], [6.4, 2.36, z + facing * 0.1], [5.6, 2.36, z + facing * 0.1]], [0, 0, facing], 2)
-    // A rib in the wall every few metres shows how fast the train is going.
-    for (const x of [0, 4, 8]) painted.sheet(concrete, new Color('#66707a'), [[x, TRENCH, z + facing * 0.16], [x + 0.35, TRENCH, z + facing * 0.16], [x + 0.35, roof, z + facing * 0.16], [x, roof, z + facing * 0.16]], [0, 0, facing], 0.5)
+    for (const y of [0.2, 0.42, 0.64]) painted.sheet(concrete, new Color('#26282a'), [[x0, y, z + facing * 0.07], [x1, y, z + facing * 0.07], [x1, y + 0.07, z + facing * 0.07], [x0, y + 0.07, z + facing * 0.07]], [0, 0, facing], 0.6)
+    painted.sheet(plain, new Color(60, 50, 36), [[5.6, 1.9, z + facing * 0.34], [6.4, 1.9, z + facing * 0.34], [6.4, 2.02, z + facing * 0.4], [5.6, 2.02, z + facing * 0.4]], [0, 0, facing], 2)
   }
-  painted.sheet(concrete, grey, [[x0, roof, away], [x1, roof, away], [x1, roof, near], [x0, roof, near]], [0, -1, 0], 0.6)
   painted.sheet(concrete, new Color('#4a4844'), [[x0, TRENCH, away], [x1, TRENCH, away], [x1, TRENCH, near], [x0, TRENCH, near]], [0, 1, 0], 0.8)
-  const piece = painted.build()
-  const tunnel = new Group()
-  for (let x = left - TUNNEL.every; x > left - TUNNEL.long; x -= TUNNEL.every) {
-    const copy = piece.clone()
-    copy.position.x = x
-    tunnel.add(copy)
-  }
-  return tunnel
+  for (const z of [STATION.track - 0.72, STATION.track + 0.72]) painted.sheet(plain, new Color('#8d8c88'), [[x0, TRENCH + 0.2, z - 0.035], [x1, TRENCH + 0.2, z - 0.035], [x1, TRENCH + 0.2, z + 0.035], [x0, TRENCH + 0.2, z + 0.035]], [0, 1, 0], 1)
+  return painted.build()
 }
 
 /** A material that ignores the scene's lights, like the rest of the painted pieces, but that `polish` can still work on. */
@@ -114,33 +128,6 @@ const selfLit = (map: Texture | null): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({ color: 'black', emissive: 'white', emissiveMap: map, vertexColors: true, side: DoubleSide })
   patchOne(material, 'self lit', shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb;') })
   return material
-}
-
-const TIME = { hour: 11, minute: 0 } as const
-const buildClock = (plain: MeshBasicMaterial): Group => {
-  const clock = new Group()
-  const R = 0.62
-  const add = (shape: CylinderGeometry | TorusGeometry, colour: Color, z: number, turn = 0) => {
-    const part = new Mesh(shape, new MeshBasicMaterial({ color: colour }))
-    part.position.z = z
-    part.rotation.z = turn
-    clock.add(part)
-    return part
-  }
-  add(new CylinderGeometry(R, R, 0.1, 48).rotateX(Math.PI / 2), new Color('#efe6d2').multiplyScalar(1.25), 0)
-  add(new TorusGeometry(R, 0.05, 12, 64), new Color('#9a7440'), 0.05)
-  const mark = (angle: number, from: number, to: number, wide: number, colour: Color) => {
-    const painted = new Painted(() => new Color(1, 1, 1))
-    painted.sheet(plain, colour, [[-wide / 2, from, 0], [wide / 2, from, 0], [wide / 2, to, 0], [-wide / 2, to, 0]], [0, 0, 1], 5)
-    const hand = painted.build()
-    hand.rotation.z = -angle
-    hand.position.z = 0.056
-    clock.add(hand)
-  }
-  for (let i = 0; i < 12; i++) mark(i / 12 * Math.PI * 2, R * (i % 3 === 0 ? 0.74 : 0.82), R * 0.92, i % 3 === 0 ? 0.05 : 0.025, new Color('#2a2622'))
-  mark((TIME.hour + TIME.minute / 60) / 12 * Math.PI * 2, -0.08, R * 0.5, 0.05, new Color('#2a2622'))
-  mark(TIME.minute / 60 * Math.PI * 2, -0.1, R * 0.78, 0.032, new Color('#8e2a24'))
-  return clock
 }
 
 /** The station and its tunnel, with the light painted on, so that they can slide past the train. `floor` is the marble, for `polish`. */
@@ -184,6 +171,7 @@ export const buildStation = async (): Promise<{ station: Object3D; floor: [Mesh,
   // Both walls: a dark base, white marble, brass lines, and a mosaic in each bay between flat pillars.
   const mosaics = (['arch', 'docks', 'harvest'] as const satisfies readonly MosaicName[]).map(name => unlit(layMosaic(name)))
   const scene = new Group()
+  const tunnel = buildTunnel(concrete, plain)
   for (const [z, facing] of [[far, 1], [back, -1]] as const) {
     const ledge = z + facing * 0.7
     upright(black, WHITE, long, [facing > 0 ? TRENCH : 0, 0.5], z, facing)
@@ -217,19 +205,33 @@ export const buildStation = async (): Promise<{ station: Object3D; floor: [Mesh,
     })
   }
 
-  // The ends. The stairs have a red marble surround with a clock over it.
+  // The ends. The stairs have a red surround.
+  for (const [x, facing] of [[left, 1], [right, -1]] as const) for (const [i, [z0, y0]] of BORE.slice(0, -1).entries()) {
+    const [z1, y1] = BORE[i + 1]!
+    painted.sheet(marble, new Color('#e4e8ec'), [[x, y0, z0], [x, y1, z1], [x, TUNNEL.roof, z1], [x, TUNNEL.roof, z0]], [facing, 0, 0], 0.6)
+  }
   const stairs = TO_MALL.at[2] + LOWER
   const [s0, s1] = [stairs - STAIRS.wide / 2, stairs + STAIRS.wide / 2]
-  buildEnd(painted, marble, new Color('#e4e8ec'), right, -1, [{ z: [s0, s1], y: [0, STAIRS.head] }, { z: [TUNNEL.far, TUNNEL.near - 1.2], y: [TRENCH, 3.2] }])
+  for (const [a, b, c, d] of spandrels) painted.sheet(marble, new Color('#e4e8ec'), [[right, a[1], stairs + a[0]], [right, b[1], stairs + b[0]], [right, c[1], stairs + c[0]], [right, d[1], stairs + d[0]]], [-1, 0, 0], 0.6)
+  buildEnd(painted, marble, new Color('#e4e8ec'), right, -1, [{ z: [s0, s1], y: [0, STAIRS.head] }, { z: [TUNNEL.far, TUNNEL.near], y: [TRENCH, TUNNEL.roof] }])
   buildEnd(painted, marble, new Color('#e4e8ec'), left, 1, [{ z: [TUNNEL.far, TUNNEL.near], y: [TRENCH, TUNNEL.roof] }])
-  const surround = (z0: number, z1: number, y0: number, y1: number, tint: Color, out: number) => painted.sheet(tint === WHITE ? black : plain, tint, [[right - out, y0, z0], [right - out, y0, z1], [right - out, y1, z1], [right - out, y1, z0]], [-1, 0, 0], 0.4)
-  for (const [z0, z1, y0, y1] of [[s0 - 0.45, s0, 0, STAIRS.head], [s1, s1 + 0.45, 0, STAIRS.head], [s0 - 0.45, s1 + 0.45, STAIRS.head, STAIRS.head + 0.45]] as const) surround(z0, z1, y0, y1, red, 0.05)
-  for (const [z0, z1, y0, y1] of [[s0 - 0.49, s0 - 0.45, 0, STAIRS.head + 0.49], [s1 + 0.45, s1 + 0.49, 0, STAIRS.head + 0.49], [s0 - 0.45, s1 + 0.45, STAIRS.head + 0.45, STAIRS.head + 0.49]] as const) surround(z0, z1, y0, y1, brass, 0.055)
-  const clock = buildClock(plain)
-  clock.position.set(right - 0.08, STAIRS.head + 1.5, stairs)
-  clock.rotation.y = -Math.PI / 2
-  // The tunnel ahead is dark.
-  painted.sheet(plain, new Color('#08080a'), [[right + 0.2, TRENCH, TUNNEL.far], [right + 0.2, TRENCH, TUNNEL.near], [right + 0.2, 3.4, TUNNEL.near], [right + 0.2, 3.4, TUNNEL.far]], [-1, 0, 0], 3)
+  const frame = (surface: MeshBasicMaterial, tint: Color, gap: number, broad: number, out: number) => frameArch({
+    gap, broad, out, put: (across, up, out) => [right - out, up, stairs + across],
+    draw(corners, facing) {
+      const middle = corners.reduce((sum, [, y, z]) => [sum[0] + y / 4, sum[1] + z / 4] as const, [0, 0] as readonly [number, number])
+      const [y, z] = [STAIRS.head / 2 - middle[0], stairs - middle[1]]
+      painted.sheet(surface, tint, corners, facing === 'out' ? [-1, 0, 0] : facing === 'in' ? [0, y, z] : [0, -y, -z], 0.4)
+    },
+  })
+  frame(plain, red, 0, 0.45, 0.06)
+  frame(plain, brass, 0.45, 0.04, 0.07)
+  for (const copies of [Array.from({ length: Math.ceil(TUNNEL.behind / TUNNEL.every) }, (_, i) => left - (i + 1) * TUNNEL.every), Array.from({ length: Math.ceil(TUNNEL.ahead / TUNNEL.every) }, (_, i) => right + i * TUNNEL.every)]) for (const x of copies) {
+    const copy = tunnel.clone()
+    copy.position.x = x
+    scene.add(copy)
+  }
+  // The far tunnel ends in black.
+  painted.sheet(plain, new Color('#050506'), [[right + TUNNEL.ahead, TRENCH, TUNNEL.far], [right + TUNNEL.ahead, TRENCH, TUNNEL.near], [right + TUNNEL.ahead, 3.4, TUNNEL.near], [right + TUNNEL.ahead, 3.4, TUNNEL.far]], [-1, 0, 0], 3)
 
   const block = (surface: MeshBasicMaterial, tint: Color, [x, y, z]: Corner, [w, h, d]: Corner) => {
     const [l, r, n, f] = [x - w / 2, x + w / 2, z - d / 2, z + d / 2]
@@ -246,9 +248,16 @@ export const buildStation = async (): Promise<{ station: Object3D; floor: [Mesh,
   })
   const hung = scatter(rings, RINGS.map(({ x, y, z }, i): Placement => ({ at: [x, y - 0.3, z], turn: [0, i * 50, 0], scale: 1.25 })))
   for (const { x, y, z } of RINGS) block(plain, new Color('#6a5230'), [x, y + 1.6, z], [0.03, onVault((z - far) / (back - far), 0)[0] - y, 0.03])
+  const name = await buildName(0.3)
+  for (const [z, facing] of [[far, 1], [back, -1]] as const) for (const x of bays) {
+    const copy = name.clone()
+    copy.position.set(x, springing - 0.01, z + facing * 0.71)
+    copy.rotation.y = facing > 0 ? 0 : Math.PI
+    scene.add(copy)
+  }
   const floor: Mesh[] = []
   const slabs = laid.build()
   slabs.traverse(part => { if (part instanceof Mesh) floor.push(part) })
-  scene.add(painted.build(), slabs, clock, hung, buildTunnel(concrete, plain))
+  scene.add(painted.build(), slabs, hung)
   return { station: scene, floor: floor as [Mesh, ...Mesh[]] }
 }

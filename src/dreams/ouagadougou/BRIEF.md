@@ -21,27 +21,39 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 - The ivy hangs longest down the sides of the opening. It never hangs into empty air.
 - The dreamer did not like trees made of balls of leaves. The forest is flat pictures of whole trees.
 - It is a working bridge. Cars drive over it, and the road carries on as a freeway.
+- There are arcologies and tall towers in the same concrete and ivy, which the dreamer called "kind of cyberpunky". The towers stand behind the arch and show through its opening, on both sides of the sun. In front of the arch there is one stepped pyramid on the left bank. Three blocks of fancy apartments stick out of the cliff on the right, halfway up, to balance it.
+- The ground between the buildings is covered with low trees. Bare gaps were distracting.
 - The city below lies along the valley floor and is industrial: concrete blocks, sheds, viaducts and haze. The dreamer first described terraced roofs like southern France, and then dropped them.
 - It is sunset, but the colours are cool. The concrete is a grey just on the blue side of neutral, with no joints or tiles in it.
 - There are no sunbeams anywhere in this dream. The light is physical and realistic.
 - The dreamer sent photos for the stone and brick of the courtyard, for plants growing over concrete, and for the haze and the buildings.
 - We found no good free model of someone to row the gondola. Its oar rows by itself.
 
+### The courtyard
+
+- Its steps are made of the same brick as the floor. They spread out on three sides, like the steps of a courthouse, so there is no edge to fall off.
+
 ### The train and the station
 
 - The dream opens on a subway train that is about to pull in. A reminder in the corner says "Mtg. with President", in an hour. Its calendar shows a flight to Ouagadougou that landed this morning.
 - The dreamer first asked for a cyberpunk wireframe pop-up. After seeing one in 3D, they asked for something simple, flat and like a HUD.
 - The train and the station are clean and grand, as a showpiece of the utopia. A worn old subway car was wrong.
-- The mosaics, the clock and the vault are our own idea. One mosaic shows the arch, before the player has seen it.
+- The mosaics and the vault are our own idea. One mosaic shows the arch, before the player has seen it. The dreamer didn't like a clock over the stairs.
+- Three cars fill the platform, so nobody can get onto the track. The doors slide along the outside of the car.
+- There are no ticket gates.
+- A screen over each door says "Next stop: Nemnin" and shows the line. The city has no metro. The stops are real neighbourhoods, in the order you would reach them from the south.
 
 ### The mall
 
-- The station, the mall and the plaza are stacked on top of each other, with concrete stairs between them.
+- The station, the mall and the plaza are stacked on top of each other, with concrete stairs between them. The stairs run through round tunnels, like the London Underground, and the tunnel bends around at each landing.
 - It is a luxury mall full of stocked, lit shops, with no people anywhere.
 - One side is open to the weather. It is bright day there, with a blue sky and no clouds. The sun is behind the mall, so all of it is in shade.
-- Over the railing there is a river, then a hill of lush emerald grass with no trees, and more hills in the distance.
+- The escalator works.
+- The floor is clean apart from puddles. There are no leaves on it.
+- Over the railing there is a river, a bank of real grass on the near side, then a hill of lush emerald grass with no trees, and more hills in the distance.
 
 ### How it ends
 
 - Standing still and looking at the view from the café for a few seconds ends the dream.
-- So does going back down from the plaza towards the mall.
+- So does leaving the courtyard by the stairs, or staying in it for three minutes.
+- Until someone steps into the courtyard, they can turn around and go back to the mall, and from there to the station. The train is still at the platform.

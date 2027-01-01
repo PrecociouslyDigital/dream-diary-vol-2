@@ -5,6 +5,9 @@ import type { Metres } from './dream.ts'
 /** A box you can't walk through. Turns are in degrees about x, y and z. */
 export type Solid = { centre: Metres; size: Metres; turn?: Metres }
 
+/** A convex solid, given by its corners. */
+export type Mound = { corners: readonly Metres[] }
+
 const RADIUS = 0.28
 const HALF_HEIGHT = 0.57
 const FEET_TO_CENTRE = RADIUS + HALF_HEIGHT
@@ -39,7 +42,7 @@ export class Body {
   #falling = 0
   #gravity = GRAVITY
 
-  constructor(solids: readonly Solid[], feet: Metres, gates: readonly Gate[] = [], loose: readonly Loose[] = []) {
+  constructor(solids: readonly (Solid | Mound)[], feet: Metres, gates: readonly Gate[] = [], loose: readonly Loose[] = []) {
     this.#controller.enableAutostep(0.35, 0.1, false)
     this.#controller.enableSnapToGround(0.35)
     this.#controller.setMaxSlopeClimbAngle(MathUtils.degToRad(50))
@@ -51,7 +54,12 @@ export class Body {
           .setTranslation(...centre)
           .setRotation(new Quaternion().setFromEuler(new Euler(x, y, z))))
     }
-    solids.forEach(build)
+    for (const solid of solids) {
+      if (!('corners' in solid)) { build(solid); continue }
+      const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(solid.corners.flat()))
+      if (!hull) throw new Error('These corners are all in one plane')
+      this.#world.createCollider(hull)
+    }
     this.#gates = gates.map(gate => ({ gate, collider: build(gate.solid) }))
     this.#loose = loose.map(thing => this.#drop(thing))
     this.moveTo(new Vector3(...feet))

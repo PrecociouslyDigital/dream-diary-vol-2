@@ -1,11 +1,12 @@
-import { Color, Group, MeshStandardMaterial, Mesh } from 'three'
+import { Color, Group, MathUtils, MeshStandardMaterial, Mesh } from 'three'
 import { model } from '../../engine/assets.ts'
-import { matrix, sift } from '../../engine/kit.ts'
+import { Batch, block, matrix, sift } from '../../engine/kit.ts'
 import { patchOne } from '../../engine/light.ts'
-import { CAR, STATION } from './metro-plan.ts'
+import { buildScreens } from './line-map.ts'
+import { CAR, cars, STATION } from './metro-plan.ts'
 
-/** How far out the doors move to slide inside the wall. */
-const POCKET = 0.02
+/** The doors move out first, and then slide along the outside of the car. */
+const DOORS = { out: 0.108, until: 0.3 } as const
 const rgb = (hex: string) => `vec3( ${new Color(hex).toArray().map(n => n.toFixed(4)).join()} )`
 
 /** Repaints part of the car by where it is, in place of its worn texture. `paint` is GLSL that sets `diffuseColor.rgb`. It can use `at`, which is metres from the middle of the floor, and `isInside`. */
@@ -13,8 +14,9 @@ const repaint = (material: MeshStandardMaterial, name: string, paint: string) =>
   shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
 	{
 		vec3 at = ( ( vec4( - vViewPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz - vec3( 0.0, 0.0, ${STATION.track.toFixed(3)} );
+		at.x = mod( at.x + ${(CAR.apart / 2).toFixed(3)}, ${CAR.apart.toFixed(3)} ) - ${(CAR.apart / 2).toFixed(3)};
 		vec3 out_ = inverseTransformDirection( normalize( vNormal ), viewMatrix );
-		bool isInside = dot( out_.yz, at.yz - vec2( 1.3, 0.0 ) ) < 0.0;
+		bool isInside = abs( at.x ) > 10.3 && abs( out_.x ) > 0.6 ? out_.x * at.x < 0.0 : dot( out_.yz, at.yz - vec2( 1.3, 0.0 ) ) < 0.0;
 		${paint}
 	}
 	#include <emissivemap_fragment>`)
@@ -24,13 +26,15 @@ const repaint = (material: MeshStandardMaterial, name: string, paint: string) =>
 const WALLS = `
 		float band = smoothstep( 0.0, 0.004, at.y - 0.93 );
 		float line = 1.0 - smoothstep( 0.012, 0.016, abs( at.y - 0.93 ) );
-		float grain = 0.93 + 0.07 * sin( at.x * 140.0 + 3.0 * sin( at.y * 9.0 + at.x * 2.0 ) );
+		float along = abs( out_.x ) > 0.6 ? at.z : at.x;
+		float board = along / 0.115;
+		float grain = ( 0.9 + 0.16 * fract( sin( floor( board ) * 12.99 ) * 43758.5 ) ) * ( 1.0 - 0.45 * ( 1.0 - smoothstep( 0.0, 0.03 + fwidth( board ), min( fract( board ), 1.0 - fract( board ) ) ) ) );
 		diffuseColor.rgb = isInside ? mix( ${rgb('#8a5a34')} * grain, ${rgb('#ecdfc4')}, band ) : mix( ${rgb('#6e1f1c')}, ${rgb('#e6dfcd')}, band );
 		diffuseColor.rgb = mix( diffuseColor.rgb, ${rgb('#b08a4c')}, line );`
 
-/** The train, clean and well kept, with the doors on the platform side cut free so that they can slide. */
-export const buildTrain = async (): Promise<{ train: Group; slide(open: number): void }> => {
-  const whole = await model('metroCar')
+/** The train: three cars, clean and well kept, with the doors on the platform side cut free so that they can slide. */
+export const buildTrain = async (): Promise<{ train: Group; slide(open: number): void; arrive(hasArrived: boolean): void }> => {
+  const [whole, screens] = await Promise.all([model('metroCar'), buildScreens()])
   whole.applyMatrix4(matrix({ at: [0, -0.1, STATION.track], turn: [0, -90, 0] }))
   whole.updateMatrixWorld(true)
   const plain = { roughnessMap: null, metalnessMap: null, normalMap: null, aoMap: null, metalness: 0, roughness: 0.4 }
@@ -63,18 +67,47 @@ export const buildTrain = async (): Promise<{ train: Group; slide(open: number):
     }
   })
   const isDoor = (z: number, name: string) => name === 'side_door' && z > STATION.track
-  const train = new Group().add(sift(whole, (middle, { name }) => !isDoor(middle.z, name) && name !== 'Advertisement_posters'))
+  const car = new Group().add(sift(whole, (middle, { name }) => !isDoor(middle.z, name) && name !== 'Advertisement_posters'))
   const leaves = CAR.doors.flatMap(door => ([-1, 1] as const).map(way => {
     const leaf = sift(whole, (middle, { name }) => isDoor(middle.z, name) && Math.abs(middle.x - door) < 1 && Math.sign(middle.x - door) === way)
-    train.add(leaf)
+    car.add(leaf)
     // The model has only one pair of doors on the far side.
     if (door > -8) {
       const across = leaf.clone()
       across.rotation.y = Math.PI
       across.position.z = STATION.track * 2
-      train.add(across)
+      car.add(across)
     }
-    return { leaf, way }
+    return { place: car.children.indexOf(leaf), way }
   }))
-  return { train, slide(open) { for (const { leaf, way } of leaves) leaf.position.set(way * open * CAR.leaf, 0, open > 0 ? POCKET : 0) } }
+  // The doors hang from a rail on the outside.
+  const steel = new MeshStandardMaterial({ color: '#b8935a', metalness: 0.6, roughness: 0.35 })
+  for (const door of CAR.doors) {
+    const rail = new Mesh(block(CAR.leaf * 4 + 0.1, 0.05, 0.085), steel)
+    rail.position.set(door, 1.995, STATION.track + 1.635)
+    const { screen } = screens
+    for (const side of [-1, 1]) {
+      const copy = screen.clone()
+      copy.position.set(door, 2.155, STATION.track + side * 1.3)
+      copy.rotation.set(0.42, side > 0 ? Math.PI : 0, 0, 'YXZ')
+      car.add(copy)
+    }
+    car.add(rail)
+  }
+  // Rubber folds join the cars. Each is a hollow frame as wide as a car, which hides the gap.
+  const rubber = new MeshStandardMaterial({ color: '#1b1c1e', roughness: 0.9 })
+  const folds = new Batch()
+  for (const side of [-1, 1]) for (const [i, along] of [-0.3, -0.18, -0.06, 0.06, 0.18, 0.3].entries()) {
+    const [x, wide, top] = [side * CAR.apart / 2 + along, 1.4 - (i % 2) * 0.06, 2.02 - (i % 2) * 0.06]
+    for (const edge of [-1, 1]) folds.add(rubber, block(0.11, top - 0.14, 0.14), { at: [x, top / 2, STATION.track + edge * (wide - 0.07)] })
+    for (const y of [-0.07, top]) folds.add(rubber, block(0.11, 0.14, wide * 2), { at: [x, y, STATION.track] })
+  }
+  const all = cars.map(x => { const copy = car.clone(); copy.position.x = x; return copy })
+  return {
+    train: new Group().add(...all, folds.build()), arrive: screens.arrive,
+    slide(open) {
+      const [out, along] = [MathUtils.smoothstep(open, 0, DOORS.until) * DOORS.out, MathUtils.smoothstep(open, DOORS.until * 0.8, 1) * CAR.leaf]
+      for (const copy of all) for (const { place, way } of leaves) copy.children[place]!.position.set(way * along, 0, out)
+    },
+  }
 }

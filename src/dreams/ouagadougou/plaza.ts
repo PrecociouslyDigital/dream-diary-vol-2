@@ -4,16 +4,21 @@ import { dice, scatter, type Placement } from '../../engine/kit.ts'
 import type { Tuft } from '../../engine/leaves.ts'
 import { Quads } from '../../engine/quads.ts'
 import { BENCH, benches, HIGH, HOLE, LOW, PERGOLA, pillars, RAIL, rails, STEPS, tables, TERRACE, type Run } from './plaza-plan.ts'
+import { STAIRS, surfacesAt, VAULT } from './stairwell.ts'
 
 type Materials = { brick: Material; ashlar: Material; stone: Material; concrete: Material; plain: Material; pane: Material; leafy: Material; flower: Material }
 
-const buildRail = (quads: Quads, stone: Material, { from, to, y }: Run) => {
+const buildRail = (quads: Quads, stone: Material, { from, to, y }: Run, posts: Set<string>) => {
   const long = Math.hypot(to[0] - from[0], to[1] - from[1])
   const { box, quad } = quads.at({ at: [from[0], y, from[1]], turn: [0, from[1] === to[1] ? 0 : -90, 0] })
   const pale = new Color('#d3c4b4')
   const spans = Math.max(1, Math.round(long / 4))
   for (let i = 0; i <= spans; i++) {
     const x = i / spans * long
+    // Rails that meet share the post at the corner.
+    const post = [from[0] + (to[0] - from[0]) * i / spans, y, from[1] + (to[1] - from[1]) * i / spans].map(n => n.toFixed(1)).join()
+    if (posts.has(post)) continue
+    posts.add(post)
     box(stone, pale, [x, 0, 0], [0.56, RAIL.tall + 0.06, 0.56])
     box(stone, pale, [x, RAIL.tall + 0.06, 0], [0.64, 0.1, 0.64])
   }
@@ -92,12 +97,26 @@ export const buildPlaza = async (materials: Materials): Promise<{ whole: Group; 
   floor(HOLE.right, right, edge, back, HIGH)
   floor(HOLE.left, HOLE.right, edge, HOLE.front, HIGH)
   floor(HOLE.left, HOLE.right, HOLE.back, back, HIGH)
+  // The stairs come out of a round vault, so the floor comes down to meet it at both sides.
+  const middle = (HOLE.left + HOLE.right) / 2
+  for (const [i, [across, up]] of VAULT.slice(0, -1).entries()) {
+    const [next, nextUp] = VAULT[i + 1]!
+    const opens = (up: number) => HOLE.front + STAIRS.run - surfacesAt(up)
+    const [a, b, c, d] = [[middle + across, HIGH, HOLE.back], [middle + next, HIGH, HOLE.back], [middle + next, HIGH, opens(nextUp)], [middle + across, HIGH, opens(up)]] as const
+    // At the top of the vault, one end is a point, and a piece can't start there.
+    if (across < 0) quad(brick, red, a, b, c, d)
+    else quad(brick, red, b, c, d, a)
+  }
   for (const [from, to] of benches) {
     box(ashlar, pale, [(from + to) / 2, LOW, edge + BENCH.deep / 2], [to - from, HIGH - LOW + BENCH.tall - 0.08, BENCH.deep])
     box(stone, pale, [(from + to) / 2, HIGH + BENCH.tall - 0.08, edge + BENCH.deep / 2], [to - from, 0.08, BENCH.deep + 0.1])
   }
   const rise = (HIGH - LOW) / STEPS.count
-  for (let i = 0; i < STEPS.count; i++) box(concrete, pale, [(STEPS.from + STEPS.to) / 2, LOW, edge - (i + 0.5) * STEPS.deep], [STEPS.to - STEPS.from, HIGH - LOW - i * rise - 0.001, STEPS.deep])
+  // Each step is a wider block under the last, so that they spread out to both sides.
+  for (let i = 0; i < STEPS.count; i++) {
+    const [out, behind] = [(i + 1) * STEPS.deep, 0.02 * (i + 1)]
+    box(brick, red, [(STEPS.from + STEPS.to) / 2, LOW, edge + (behind - out) / 2], [STEPS.to - STEPS.from + out * 2, HIGH - LOW - i * rise - 0.001, out + behind])
+  }
   // The retaining wall drops to the roofs below.
   const wall = (x0: number, x1: number, z0: number, z1: number) => box(ashlar, pale, [(x0 + x1) / 2, LOW - 24, (z0 + z1) / 2], [x1 - x0, 23.9, z1 - z0])
   // It leaves room behind it for the stairs from the mall.
@@ -105,7 +124,8 @@ export const buildPlaza = async (materials: Materials): Promise<{ whole: Group; 
   wall(left - 0.4, right + 0.4, front - 0.4, room)
   wall(left - 0.4, HOLE.left - 4, room, back + 0.4)
   wall(HOLE.right + 1, right + 0.4, room, back + 0.4)
-  for (const rail of rails) buildRail(quads, stone, rail)
+  const posts = new Set<string>()
+  for (const rail of rails) buildRail(quads, stone, rail, posts)
 
   for (const [x, z, y] of pillars) box(concrete, pale, [x, y, z], [0.38, HIGH + PERGOLA.up - y, 0.38])
   const beam = HIGH + PERGOLA.up
@@ -125,10 +145,10 @@ export const buildPlaza = async (materials: Materials): Promise<{ whole: Group; 
   whole.add(
     scatter(table, tables.map(({ at }) => ({ at }))), scatter(chair, chairs),
     scatter(cup, [on(0, 0.12, 0.05), on(0, -0.14, -0.08), on(1, -0.15, 0.1), on(2, 0.1, 0.1), on(3, 0, 0.1), on(6, 0.1, 0)]), scatter(glass, [on(1, 0.16, 0.04), on(1, 0.05, -0.17), on(4, 0.1, 0), on(7, 0.1, 0.1)]), scatter(bottle, [on(1, 0.02, 0.02), on(7, -0.1, 0)]),
-    scatter(parasol, [{ at: [14.4, LOW, -2.6] }, { at: [11.5, HIGH, 6.6] }, { at: [8.5, HIGH, 9.6] }]),
-    scatter(vinePot, [{ at: [7, HIGH, 1.7] }, { at: [-3.2, HIGH, 1.8], turn: [0, 80, 0] }, { at: [14.6, LOW, -4.7], scale: 1.3 }, { at: [-5.2, LOW, -4.7], turn: [0, 140, 0] }]),
-    scatter(plant, [{ at: [11.6, HIGH, 1.7] }, { at: [4.6, LOW, 0], turn: [0, 60, 0] }, { at: [-3.4, LOW, -0.3] }, { at: [13.7, LOW, -4.8] }]),
-    scatter(cypress, [{ at: [15.8, LOW, -0.8] }, { at: [-14, HIGH, 11.6] }, { at: [15.8, HIGH, 11.6] }]),
+    scatter(parasol, [{ at: [-10.5, LOW, -0.6] }, { at: [11.5, HIGH, 6.6] }, { at: [8.5, HIGH, 9.6] }]),
+    scatter(vinePot, [{ at: [7, HIGH, 1.7] }, { at: [-3.2, HIGH, 1.8], turn: [0, 80, 0] }, { at: [16.2, LOW, -4.9], scale: 1.2 }, { at: [-5.2, LOW, -4.7], turn: [0, 140, 0] }]),
+    scatter(plant, [{ at: [11.6, HIGH, 1.7] }, { at: [2.3, LOW, 0], turn: [0, 60, 0] }, { at: [-3.4, LOW, -0.3] }, { at: [16.3, LOW, -3.4] }]),
+    scatter(cypress, [{ at: [16.2, LOW, -0.6] }, { at: [-14, HIGH, 11.6] }, { at: [15.8, HIGH, 11.6] }]),
   )
   return { whole, ...planVines() }
 }

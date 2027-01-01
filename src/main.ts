@@ -1,7 +1,8 @@
 import { KEEPS_GROUND } from './engine/afterimage.ts'
+import { Box3, Vector3 } from 'three'
 import { match } from 'ts-pattern'
 import { namesUsedBy, watchDownloads } from './engine/assets.ts'
-import type { Carried, CloseUp, Dream, DreamScene, Shot, Visit, World } from './engine/dream.ts'
+import type { Carried, CloseUp, Dream, DreamScene, From, Shot, Visit, World } from './engine/dream.ts'
 import { startPhysics } from './engine/physics.ts'
 import { Player, watchKeys, type Waking } from './engine/player.ts'
 import { lineUp, loadInTurn } from './engine/lineup.ts'
@@ -23,8 +24,8 @@ const query = new URLSearchParams(location.search)
 const stage = new Stage(canvas)
 const keys = watchKeys()
 
-const enter = (world: World, shot: Shot, waking?: Waking): { player: Player; visit: Visit } => {
-  const visit = world.begin()
+const enter = (world: World, shot: Shot, { waking, from = 'before' }: { waking?: Waking | undefined; from?: From } = {}): { player: Player; visit: Visit } => {
+  const visit = world.begin(from)
   stage.show(world)
   const player = new Player(stage.camera, canvas, world, shot, keys, waking)
   visit.update(0, player)
@@ -46,7 +47,22 @@ const takePicture = async (name: string, scene: DreamScene, { shot, picturedAt, 
   stage.render(STEP)
   stage.render(STEP)
   canvas.classList.add('awake')
+  if (import.meta.env.DEV) await letToolsLook(world)
   document.documentElement.dataset['pictured'] = name
+}
+
+/** Lets `npm run shoot` move the camera, and `npm run overlaps` search the scene. */
+const letToolsLook = async (world: World) => {
+  const { findOverlaps } = await import('./engine/overlaps.ts')
+  Object.assign(window, {
+    lookFrom(x: number, y: number, z: number, yaw: number, pitch = 0, fov = 65, at = 0) {
+      const { player, visit } = enter(world, { feet: [x, y, z], yaw, pitch, fov })
+      for (let t = 0; t < at; t += STEP) visit.update(STEP, player)
+      for (let i = 0; i < 2; i++) stage.render(STEP)
+      player.dispose()
+    },
+    overlapsNear: (x: number, y: number, z: number, metres: number) => findOverlaps(world.scene, new Box3().setFromCenterAndSize(new Vector3(x, y, z), new Vector3().setScalar(metres * 2))),
+  })
 }
 
 const wait = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds))
@@ -82,7 +98,7 @@ const pauseWhenLeftAlone = () => {
   addEventListener('blur', () => { document.exitPointerLock(); stopPlaying() })
 }
 
-type Ending = 'left' | 'skipped'
+type Ending = 'left' | 'returned' | 'skipped'
 let wantsToSkip = false
 
 /** What the dreamer was looking down at when the last dream ended. It goes once they have looked up. */
@@ -118,7 +134,7 @@ const live = (world: World, visit: Visit, player: Player) => new Promise<Ending>
       feet: player.feet.toArray().map(n => n.toFixed(2)).join(),
       triangles: stage.renderer.info.render.triangles,
     })
-    match(moment).with('staying', () => { requestAnimationFrame(frame) }).with('leaving', () => end('left')).exhaustive()
+    match(moment).with('staying', () => { requestAnimationFrame(frame) }).with('leaving', () => end('left')).with('returning', () => end('returned')).exhaustive()
   }
   frame(performance.now())
 })
@@ -183,12 +199,14 @@ const arriveAt = async (...scenes: readonly [DreamScene, ...DreamScene[]]): Prom
 /** Plays one dream from start to end, or until the player skips it. */
 const dreamThrough = async ({ scenes }: Dream, from: { scene: number; shot: Shot; waking?: Waking | undefined }): Promise<Waking | undefined> => {
   let { shot, waking } = from
-  for (const [i, scene] of [...scenes.entries()].slice(from.scene)) {
+  let came: From = 'before'
+  for (let i = from.scene; i < scenes.length;) {
+    const scene = scenes[i]!
     const { world, uses } = await arriveAt(scene)
     creditDream(uses)
     // Ignores skips made on the loading screen.
     wantsToSkip = false
-    const { player, visit } = enter(world, shot, waking)
+    const { player, visit } = enter(world, shot, { waking, from: came })
     if (waking) stage.afterimage?.lay(stage.camera, player.feet)
     waking = undefined
     stage.renderer.shadowMap.needsUpdate = true
@@ -199,7 +217,10 @@ const dreamThrough = async ({ scenes }: Dream, from: { scene: number; shot: Shot
     const living = live(world, visit, player)
     loadingScreen.hide()
     const ending = await living
-    shot = visit.handOver?.(player) ?? scenes[i + 1]?.shot ?? shot
+    const isReturning = ending === 'returned' && i > 0
+    shot = (isReturning ? visit.handBack?.(player) : visit.handOver?.(player) ?? scenes[i + 1]?.shot) ?? shot
+    came = isReturning ? 'after' : 'before'
+    i += isReturning ? -1 : 1
     listeners.abort()
     stopSound?.()
     player.dispose()

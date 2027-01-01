@@ -1,8 +1,8 @@
-import { Color, CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3, type Object3D } from 'three'
+import { Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3, type Object3D } from 'three'
 import { material, model, sky } from '../../engine/assets.ts'
 import type { World } from '../../engine/dream.ts'
 import { GROVE_TALL, photographTrees, pickPicture, standBillboards, type Billboard, type Picture } from '../../engine/billboards.ts'
-import { block, dice } from '../../engine/kit.ts'
+import { dice } from '../../engine/kit.ts'
 import { growLeaves, leafMaterial, type Tuft } from '../../engine/leaves.ts'
 import { castOnce, sharpenShadows, weather } from '../../engine/light.ts'
 import { rest } from '../../engine/pace.ts'
@@ -10,13 +10,16 @@ import { Quads } from '../../engine/quads.ts'
 import { DRAWN_ONCE, type Stage } from '../../engine/stage.ts'
 import { pourWater } from '../../engine/water.ts'
 import { buildArch } from './arch.ts'
+import { buildBoat } from './boat.ts'
 import { buildBuilding, type BuildingKit } from './buildings.ts'
 import { facadeMaterial } from './facade.ts'
 import { buildStairwell, DAYLIGHT, SUNSET } from './concrete-stairs.ts'
 import { FROM_MALL } from './plaza-plan.ts'
+import { buildMegabuilding, type MegaKit } from './megabuildings.ts'
+import { isUnderMega, planMegabuildings, type Mega } from './megabuildings-plan.ts'
 import { buildPlaza } from './plaza.ts'
 import { buildLamps, buildRoads, startTraffic } from './roads.ts'
-import { ARCH, fromPlayer, fromRiver, ground, nearestPlayer, planBuildings, PLAZA_HEIGHT, QUAY, room, SUN_SLOPE } from './valley.ts'
+import { ARCH, fromPlayer, fromRiver, ground, nearestPlayer, planBuildings, PLAZA_HEIGHT, QUAY, room, SUN_SLOPE, type Building } from './valley.ts'
 import { buildQuays, fillWaterfront, sail } from './waterfront.ts'
 
 const TO_SUN = new Vector3(ARCH.x, SUN_SLOPE * -ARCH.z, ARCH.z).normalize()
@@ -42,7 +45,7 @@ const shapeLand = async () => {
   }
   land.computeVertexNormals()
   const [normal, colours] = [land.getAttribute('normal'), [] as number[]]
-  const [rock, scrub] = [new Color('#4d4a41'), new Color('#38452a')]
+  const [rock, scrub] = [new Color('#3a3a34'), new Color('#26301c')]
   for (let i = 0; i < position.count; i++) {
     const patchy = Math.sin(position.getX(i) * 0.05) * Math.sin(position.getZ(i) * 0.043) * 0.15
     colours.push(...rock.clone().lerp(scrub, MathUtils.smoothstep(normal.getY(i) + patchy, 0.35, 0.75)).toArray())
@@ -77,9 +80,12 @@ const loadMaterials = async () => {
 
 const TINTS = ['#ffffff', '#e9f2d8', '#cfe0b4', '#f4e6b8', '#b4cba6'] as const
 /** Forest over the valley's sides, and trees between the buildings. Nobody gets near any of them, so they are flat. */
-const plantTrees = (): Billboard[] => {
+const plantTrees = (buildings: readonly Building[], megas: readonly Mega[]): Billboard[] => {
   const random = dice(404)
   const trees: Billboard[] = []
+  const cellOf = (x: number, z: number) => `${Math.floor(x / 60)},${Math.floor(z / 60)}`
+  const standing = Map.groupBy(buildings, ({ at: [x, , z] }) => cellOf(x, z))
+  const isBuilt = (x: number, z: number) => [-60, 0, 60].some(dx => [-60, 0, 60].some(dz => (standing.get(cellOf(x + dx, z + dz)) ?? []).some(({ at, wide, deep }) => Math.hypot(at[0] - x, at[2] - z) < Math.min(wide, deep) / 2 + 2))) || isUnderMega(megas, x, z, -30)
   const [BAND, SIDE] = [400, 2700]
   for (let front = 100; front > ARCH.z - 4500; front -= BAND) {
     // Trees get bigger with distance, and turn into groves, so that fewer of them still make a thick forest.
@@ -93,18 +99,20 @@ const plantTrees = (): Billboard[] => {
       const { inland } = fromRiver(x, z)
       if (inland < QUAY.width + 3 || (Math.abs(x) < 30 && z > -20 && z < 40) || Math.abs(z - ARCH.z) < ARCH.thick / 2 + 40) continue
       const { size, picture, covers } = plan(x, z)
+      if (isUnderMega(megas, x, z, covers * 3)) continue
       if (random.chance(1 - (least / covers) ** 2)) continue
       const height = ground(x, z)
       const steep = Math.hypot(ground(x + 4, z) - height, ground(x, z + 4) - height) / 4
       const isForest = height > 96 || steep > 0.6
-      if (!isForest && (picture === 'grove' || random.chance(0.88))) continue
+      // Between the buildings there are only low trees, so that they don't hide the city.
+      if (!isForest && isBuilt(x, z)) continue
       // A steep slope has more surface for the same patch of the map.
-      for (let more = isForest ? Math.hypot(1, steep) : 1; more > 0; more--) {
+      for (let more = isForest ? Math.hypot(1, steep) : size > 1.25 ? 1 : 1.5; more > 0; more--) {
         const [tx, tz] = [x + random.between(-6, 6) * covers, z + random.between(-6, 6) * covers]
         const isInFront = Math.hypot(tx, tz) < 420 && tz < 0 && tx > tz * 0.35
-        const wanted = random.between(9, 17) * (isForest ? 1.5 * size : 1) * (picture === 'grove' ? GROVE_TALL : 1)
+        const wanted = (isForest ? random.between(9, 17) * 1.5 * size : random.between(5, 11) * Math.min(size, 1.6)) * (picture === 'grove' ? GROVE_TALL : 1)
         const tall = isInFront ? Math.min(wanted, room(tx, tz)) : wanted
-        if (tall < 4) continue
+        if (tall < 1.2) continue
         const player = nearestPlayer(tx, tz)
         trees.push({
           at: new Vector3(tx, ground(tx, tz) - tall * 0.06, tz), towards: new Vector3(player.x, player.z === 0 ? PLAZA_HEIGHT : 0, player.z), tall,
@@ -122,21 +130,14 @@ const leafMesh = (tufts: readonly Tuft[], leafy: MeshStandardMaterial, seed: num
   return mesh
 }
 
-const buildOar = (wood: MeshStandardMaterial): Object3D => {
-  const varnished = Object.assign(wood.clone(), { vertexColors: false, color: new Color('#8a6540') })
-  const shaft = new Mesh(new CylinderGeometry(0.022, 0.03, 3.3, 10).translate(0, -0.65, 0), varnished)
-  const blade = new Mesh(block(0.15, 0.95, 0.025).translate(0, -2.6, 0), varnished)
-  const oar = new Group().add(shaft, blade)
-  oar.position.set(-2.7, 0.78, 0.62)
-  return oar
-}
-
 export type View = {
   /** What both dreams show. */
   world: Pick<World, 'scene' | 'air' | 'sight' | 'look'>
   gondola: Object3D
   /** It turns about the rowlock that holds it. */
   oar: Object3D
+  /** Its reflection draws much of the valley a second time, so hide it from anyone who can't see it. */
+  river: Object3D
   /** Moves the river, the boats and the traffic on. */
   pass(seconds: number): void
 }
@@ -153,11 +154,18 @@ const build = async (stage: Stage): Promise<View> => {
   land.receiveShadow = true
   const quads = new Quads(400)
   const kit: BuildingKit = { quads, plaster: m.plaster, concrete: m.concrete, tin: m.tin, sheet: m.sheet, facade: m.facade, plain: m.plain, tufts: [] }
-  for (const [i, building] of planBuildings().entries()) {
+  const megas = planMegabuildings()
+  const megaKit: MegaKit = { quads, concrete: m.arch, facade: m.facade, plain: m.plain, clumps: [], strands: [] }
+  for (const mega of megas) {
+    buildMegabuilding(megaKit, mega)
+    await rest()
+  }
+  const buildings = planBuildings().filter(({ at: [x, , z], wide }) => !isUnderMega(megas, x, z, wide / 2))
+  for (const [i, building] of buildings.entries()) {
     buildBuilding(kit, building)
     if (i % 20 === 0) await rest()
   }
-  const trees = new Mesh(standBillboards(plantTrees()), await photographTrees(stage.renderer))
+  const trees = new Mesh(standBillboards(plantTrees(buildings, megas)), await photographTrees(stage.renderer))
   trees.castShadow = trees.receiveShadow = true
   await rest()
   buildQuays(quads, m.concrete, m.earth)
@@ -168,21 +176,15 @@ const build = async (stage: Stage): Promise<View> => {
   skyline.traverse(part => { if (part instanceof Mesh) { part.material = m.arch; part.geometry.computeVertexNormals() } })
   skyline.scale.setScalar(40)
   skyline.position.set(700, 10, ARCH.z - 2600)
-  const gondola = await model('gondola')
-  // The model has no floor above the waterline.
-  const boards = new Mesh(block(6.4, 0.04, 0.78), m.wood.clone())
-  Object.assign(boards.material, { vertexColors: false, color: new Color('#6a4a30') })
-  boards.position.set(-0.4, 0.3, 0)
-  const oar = buildOar(m.wood)
-  gondola.add(boards, oar)
+  const { gondola, oar } = await buildBoat(m.wood)
   const plaza = await buildPlaza({ ...m, leafy: m.sprig, flower: m.blossom })
-  const stairs = await buildStairwell(FROM_MALL, { below: DAYLIGHT, above: SUNSET }, FILM, true)
+  const stairs = await buildStairwell(FROM_MALL, { below: DAYLIGHT, above: SUNSET }, FILM, 'below', true)
   const nearby = [plaza.whole, stairs, leafMesh(plaza.leaves, m.sprig, 1), leafMesh(plaza.flowers, m.blossom, 2)]
   for (const part of nearby) part.traverse(piece => piece.layers.set(DRAWN_ONCE))
 
   const { water, flow } = pourWater(scene, { width: MAP.side * 2, depth: MAP.front - MAP.back, sky: air, toSun: TO_SUN, sunlight: new Color(1, 0.55, 0.2).multiplyScalar(1.6), mud: new Color('#3c4230').multiplyScalar(0.5), haze: new Color('#7f86a6').multiplyScalar(0.7) })
   water.position.set(0, 0, (MAP.front + MAP.back) / 2)
-  scene.add(land, await quads.build(), leafMesh(kit.tufts, m.canopy, 4), trees, buildLamps(), traffic.vehicles, buildArch(m.arch, m), still, skyline, ...sailing.map(s => s.boat), ...nearby, gondola, water)
+  scene.add(land, await quads.build(), leafMesh(kit.tufts, m.canopy, 4), leafMesh(megaKit.clumps, m.canopy, 5), leafMesh(megaKit.strands, m.trailing, 6), trees, buildLamps(), traffic.vehicles, buildArch(m.arch, m), still, skyline, ...sailing.map(s => s.boat), ...nearby, gondola, water)
 
   const shine = (at: Vector3, half: number, pixels: number, far: number, bias: number) => {
     const sun = new DirectionalLight(new Color(1, 0.55, 0.24), 5)
@@ -208,7 +210,7 @@ const build = async (stage: Stage): Promise<View> => {
   for (const sun of suns) await castOnce(stage, scene, sun)
 
   return {
-    gondola, oar, pass,
+    gondola, oar, river: water, pass,
     world: {
       scene,
       sight: { near: 0.25, far: 16000 },
@@ -219,5 +221,5 @@ const build = async (stage: Stage): Promise<View> => {
 }
 
 let built: Promise<View> | undefined
-/** Both dreams share one view, so each has to set `gondola.visible` when it begins. */
+/** Both dreams share one view, so each has to show or hide the gondola and the river when it begins. */
 export const loadView = (stage: Stage): Promise<View> => built ??= build(stage)

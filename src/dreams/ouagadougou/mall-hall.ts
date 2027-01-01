@@ -1,25 +1,27 @@
-import { Color, BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three'
+import { Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three'
+import { match } from 'ts-pattern'
 import { material, model } from '../../engine/assets.ts'
 import { dice, scatter, type Placement } from '../../engine/kit.ts'
 import { growLeaves, leafMaterial, type Tuft } from '../../engine/leaves.ts'
 import { weather } from '../../engine/light.ts'
 import { Quads } from '../../engine/quads.ts'
-import { benches, COLUMN, columns, doorways, ESCALATOR, grille, MALL, planters, RAIL, SHOP, shops, TALL, UPSTAIRS } from './mall-plan.ts'
+import { benches, COLUMN, columns, doorways, ESCALATOR, MALL, planters, RAIL, SHOP, shops, TALL, UPSTAIRS } from './mall-plan.ts'
+import { buildEscalator } from './escalator.ts'
 import { buildShops } from './mall-shops.ts'
-import { STAIRS } from './stairwell.ts'
+import { frameArch, spandrels, STAIRS } from './stairwell.ts'
 
 const { left, right, edge, front, back, bay, ceiling, beam } = MALL
-const [GREY, WHITE] = [new Color('#d4d8da'), new Color('#ffffff')]
+const [GREY, WHITE, PALE] = [new Color('#d4d8da'), new Color('#ffffff'), new Color('#f2f0ea')]
 
 const loadMaterials = async () => {
-  const [rough, marble, black, plaster] = await Promise.all([material('concrete', { vertexColors: true, roughness: 0.95 }), material('marble', { vertexColors: true, roughness: 0.5 }), material('blackMarble', { vertexColors: true, roughness: 0.4 }), material('plaster', { vertexColors: true, roughness: 0.95 })])
+  const [rough, marble, black, plaster, soil] = await Promise.all([material('concrete', { vertexColors: true, roughness: 0.95 }), material('marble', { vertexColors: true, roughness: 0.5 }), material('blackMarble', { vertexColors: true, roughness: 0.4 }), material('plaster', { vertexColors: true, roughness: 0.95 }), material('rootySoil', { vertexColors: true, roughness: 1 })])
   return {
-    concrete: weather(rough, 1.1), marble, black, plaster,
+    concrete: weather(rough, 1.1), marble, black, plaster, soil, piers: black.clone(),
     brass: new MeshStandardMaterial({ vertexColors: true, color: '#80694a', metalness: 0.9, roughness: 0.42 }),
     plain: new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide }),
     lit: new MeshStandardMaterial({ vertexColors: true, color: 'black', emissive: new Color(1, 0.86, 0.68), emissiveIntensity: 5 }),
-    glass: new MeshStandardMaterial({ color: '#b8ccc8', transparent: true, opacity: 0.1, roughness: 0.05, depthWrite: false }),
-    ivy: leafMaterial({ growth: 'clump', leaves: 110, long: 46, seed: 21 }), strands: leafMaterial({ growth: 'strands', leaves: 330, long: 26, seed: 22 }), litter: leafMaterial({ growth: 'clump', leaves: 16, long: 34, seed: 23 }),
+    glass: new MeshStandardMaterial({ color: '#0c1614', transparent: true, opacity: 0.1, roughness: 0.3, depthWrite: false }), window: new MeshStandardMaterial({ color: '#1a2422', transparent: true, roughness: 1, depthWrite: false }),
+    ivy: leafMaterial({ growth: 'clump', leaves: 110, long: 46, seed: 21 }), strands: leafMaterial({ growth: 'strands', leaves: 330, long: 26, seed: 22 }),
   }
 }
 type Materials = Awaited<ReturnType<typeof loadMaterials>>
@@ -49,9 +51,9 @@ const buildShell = (quads: Quads, { concrete }: Materials) => {
     const spot = quads.at({ at: [x, 0, 0] })
     const { box } = spot
     // A deep beam along the open side, the roof over it, and the edge of the floor.
-    box(concrete, GREY, [bay / 2, beam, 0.2], [bay, ceiling + 1.5 - beam, 1.4])
+    box(concrete, GREY, [bay / 2, beam, 0.2], [bay, ceiling + 1.4 - beam, 1.4])
     under(spot, [0, bay], beam, [-0.5, 0.9])
-    box(concrete, GREY, [bay / 2, ceiling + 0.7, back / 2], [bay, 0.8, back + 1])
+    box(concrete, GREY, [bay / 2, ceiling + 0.7, back / 2 + 0.05], [bay, 0.8, back + 0.9])
     under(spot, [0, bay], ceiling + 0.7, [edge - 0.5, back + 0.5])
     box(concrete, GREY, [bay / 2, -1.4, 0], [bay, 1.38, 0.9])
     box(concrete, GREY, [bay / 2, 0, back + 0.25], [bay, ceiling + 1, 0.5])
@@ -65,11 +67,19 @@ const buildShell = (quads: Quads, { concrete }: Materials) => {
   under(spot, [0, long], UPSTAIRS.y - UPSTAIRS.thick, [UPSTAIRS.wide.edge, UPSTAIRS.edge])
   doorways.forEach(({ x, z }, i) => {
     const { box } = quads.at({ at: [x + (i === 0 ? -0.25 : 0.25), 0, 0] })
-    const [z0, z1] = [z - STAIRS.wide / 2, z + STAIRS.wide / 2]
+    // The stairwell brings its own walls, so these stop just short of it, behind the frame.
+    const clear = STAIRS.wide / 2 + 0.06
+    const [z0, z1] = [z - clear, z + clear]
     box(concrete, GREY, [0, -1.4, (z0 - 1) / 2], [0.5, ceiling + 3, z0 + 1])
     box(concrete, GREY, [0, 0, (z1 + back) / 2], [0.5, ceiling + 1, back - z1])
-    box(concrete, GREY, [0, STAIRS.head, z], [0.5, ceiling - STAIRS.head + 1, STAIRS.wide])
-    spot.quad(concrete, GREY, [x - UPSTAIRS.wide.from - 0.25, STAIRS.head, z0], [x - UPSTAIRS.wide.from + 0.25, STAIRS.head, z0], [x - UPSTAIRS.wide.from + 0.25, STAIRS.head, z1], [x - UPSTAIRS.wide.from - 0.25, STAIRS.head, z1])
+    box(concrete, GREY, [0, STAIRS.head + 0.06, z], [0.5, ceiling - STAIRS.head + 1, clear * 2])
+    const inwards = i === 0 ? 1 : -1
+    // Along the wall from left to right, as seen from the hall.
+    const { quad } = quads.at({ at: [x, 0, z], turn: [0, inwards * 90, 0] })
+    // The frame is an arch, so this fills in the corners above it.
+    for (const side of [-1, 1]) { const [l, r] = [side * STAIRS.wide / 2, side * (clear + 0.01)].toSorted((a, b) => a - b) as [number, number]; quad(concrete, GREY, [l, 1, 0.002], [r, 1, 0.002], [r, STAIRS.head + 0.07, 0.002], [l, STAIRS.head + 0.07, 0.002]) }
+    for (const [a, b, c, d] of spandrels) quad(concrete, GREY, [a[0], a[1], 0.002], [b[0], b[1], 0.002], [c[0], c[1] + 0.07, 0.002], [d[0], d[1] + 0.07, 0.002])
+    frameArch({ broad: 0.32, out: 0.06, put: (across, up, out) => [across, up, out], draw: ([a, b, c, d], facing) => match(facing).with('out', () => quad(concrete, PALE, d, a, b, c)).with('in', () => quad(concrete, PALE, a, b, c, d)).with('away', () => quad(concrete, PALE, a, d, c, b)).exhaustive() })
   })
 }
 
@@ -95,26 +105,29 @@ const buildFloor = async ({ marble, black }: Materials): Promise<Object3D> => {
   const flat = (surface: Material, colour: Color, x0: number, x1: number, z0: number, z1: number, y = 0) => quad(surface, colour, [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0])
   const random = dice(90)
   const SLAB = 1.5
-  for (let x = left; x < right - 0.1; x += SLAB) for (let z = edge - 0.45; z < front; z += SLAB) {
+  for (let x = left; x < right - 0.1; x += SLAB) for (let z = edge - 0.45; z < front - 0.06; z += SLAB) {
     const shade = random.between(0.84, 1)
-    flat(marble, new Color(shade, shade * 0.985, shade * 0.96), x + 0.004, x + SLAB - 0.004, z + 0.004, z + SLAB - 0.004)
+    flat(marble, new Color(shade, shade * 0.985, shade * 0.96), x + 0.004, x + SLAB - 0.004, z + 0.004, Math.min(z + SLAB, front) - 0.004)
   }
   flat(black, new Color('#555'), left, right, edge - 0.45, front, -0.004)
-  for (const x of columns) flat(black, WHITE, x - 0.35, x + 0.35, edge - 0.45, front, 0.002)
-  for (const z of [2.55, 7.35]) flat(black, WHITE, left, right, z - 0.18, z + 0.18, 0.0025)
+  for (const x of columns) flat(black, WHITE, x - 0.35, x + 0.35, edge - 0.45, front, 0.003)
+  for (const z of [2.55, 7.35]) flat(black, WHITE, left, right, z - 0.18, z + 0.18, 0.006)
   return quads.build()
 }
 
 /** Brass posts with glass between them, and two rails. */
-const buildRail = (quads: Quads, { brass, glass }: Materials, panes: Group, from: readonly [x: number, z: number], to: readonly [x: number, z: number], y: number, missing: (i: number) => boolean) => {
+const buildRail = (quads: Quads, { brass, glass }: Materials, panes: Group, posts: Set<string>, from: readonly [x: number, z: number], to: readonly [x: number, z: number], y: number, missing: (i: number) => boolean) => {
   const long = Math.hypot(to[0] - from[0], to[1] - from[1])
   const turn = Math.atan2(from[1] - to[1], to[0] - from[0]) * 180 / Math.PI
   const { box } = quads.at({ at: [from[0], y, from[1]], turn: [0, turn, 0] })
-  const spans = Math.round(long / 1.5)
+  const spans = Math.max(1, Math.round(long / 1.5))
   const pane = pool(`${(long / spans).toFixed(3)}`, () => new Mesh(boxShape(long / spans - 0.14, RAIL.tall - 0.3, 0.014), glass))
   for (let i = 0; i <= spans; i++) {
     const x = i / spans * long
-    box(brass, WHITE, [x, 0, 0], [0.05, RAIL.tall, 0.05])
+    // Two rails that meet share the post at the corner.
+    const post = [from[0] + (to[0] - from[0]) * i / spans, y, from[1] + (to[1] - from[1]) * i / spans].map(n => n.toFixed(2)).join()
+    if (!posts.has(post)) box(brass, WHITE, [x, 0, 0], [0.05, RAIL.tall, 0.05])
+    posts.add(post)
     if (i === spans || missing(i)) continue
     const copy = pane.clone()
     copy.position.set(from[0], y, from[1])
@@ -133,16 +146,15 @@ const pool = (key: string, make: () => Mesh) => {
 }
 const boxShape = (w: number, h: number, d: number) => new CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).scale(w, h, d)
 
-const dress = async (): Promise<Group> => {
-  const [lamp, paradise, monstera, palm, fern, escalator] = await Promise.all([model('ringLamp'), model('birdOfParadise'), model('monstera'), model('youngPalm'), model('fern'), model('escalator')])
+const dress = async (): Promise<{ props: Group; roll(seconds: number): void }> => {
+  const [lamp, paradise, monstera, palm, fern, { escalator, roll }] = await Promise.all([model('ringLamp'), model('birdOfParadise'), model('monstera'), model('youngPalm'), model('fern'), buildEscalator()])
   const random = dice(5)
   const ferns: Placement[] = planters.flatMap(({ at: [x, z], size: [w, d] }) => Array.from({ length: 5 }, (_, i): Placement => ({ at: [x + (i / 4 - 0.5) * (w - 0.9), TALL.planter - 0.08, z + random.between(-0.15, 0.15) * d], turn: [0, random.between(0, 360), 0], scale: random.between(0.75, 1.15) })))
   const lamps: Placement[] = [-22.5, -13.5, -4.5, 4.5, 13.5, 22.5].map((x, i) => ({ at: [x, ceiling - 1.62, 5.2], turn: [0, i * 40, 0] }))
   // The same lamps as in the station.
   lamp.traverse(part => { if (part instanceof Mesh && part.material instanceof MeshStandardMaterial) part.material = part.material.name === 'Material_47' ? new MeshStandardMaterial({ color: 'black', emissive: new Color(1, 0.9, 0.74), emissiveIntensity: 2.2 }) : new MeshStandardMaterial({ color: '#8f6c38', metalness: 0.9, roughness: 0.4 }) })
-  escalator.scale.setScalar(1.36)
-  escalator.rotation.y = -Math.PI / 2
-  escalator.position.set((ESCALATOR.from + ESCALATOR.to) / 2, -1, ESCALATOR.z)
+  // The palm's leaves are blended, so they show whatever was drawn before them. Cutting them out instead fixes that.
+  palm.traverse(part => { if (part instanceof Mesh && part.material instanceof MeshStandardMaterial && part.material.transparent) Object.assign(part.material, { transparent: false, depthWrite: true, alphaTest: 0.35, side: DoubleSide }) })
   const group = new Group().add(
     scatter(lamp, lamps),
     scatter(paradise, [{ at: [-24.6, 0, 9.9], turn: [0, 40, 0], scale: 1.25 }, { at: [-8.6, 0, 9.9], turn: [0, 160, 0], scale: 1.3 }, { at: [-19.2, 0, 2.3], turn: [0, 250, 0], scale: 1.15 }, { at: [8.3, 0, 2.2], turn: [0, 90, 0], scale: 1.2 }, { at: [25.2, 0, 9.6], turn: [0, 90, 0], scale: 1.3 }]),
@@ -151,14 +163,14 @@ const dress = async (): Promise<Group> => {
     scatter(fern, ferns), escalator,
   )
   group.traverse(part => { part.castShadow = part.receiveShadow = true })
-  return group
+  return { props: group, roll }
 }
 
 const LEAVES = ['#54842c', '#659438', '#467528', '#7aa342', '#8db04e'] as const
-/** Ivy has got in over the edge of the roof. It hangs from the beam, climbs down the columns, and crawls over the floor. */
+/** Ivy has got in over the edge of the roof. It hangs from the beam, climbs down the columns, and spills over the planters. */
 const planIvy = () => {
   const random = dice(61)
-  const [clumps, hanging, litter]: [Tuft[], Tuft[], Tuft[]] = [[], [], []]
+  const [clumps, hanging]: [Tuft[], Tuft[]] = [[], []]
   const green = () => new Color(random.pick(LEAVES)).multiplyScalar(random.between(0.7, 1.05))
   const thick = (x: number) => Math.max(0, Math.min(1, 0.5 + 0.55 * Math.sin(x * 0.83 + 0.6) + 0.35 * Math.sin(x * 2.3)))
   for (let x = left; x < right; x += 0.1) {
@@ -176,72 +188,45 @@ const planIvy = () => {
       clumps.push({ at: new Vector3(x, beam - y, COLUMN.z).addScaledVector(out, COLUMN.wide / 2 + 0.05), out, size: random.between(0.24, 0.5), colour: green() })
     }
   }
-  // Over the planters and out across the floor.
   for (const { at: [x, z], size: [w, d] } of planters) for (let i = 0; i < 90; i++) {
     const [dx, dz] = [random.between(-w / 2, w / 2), random.pick([-1, 1]) * d / 2]
     const down = random.roll() ** 1.6
     clumps.push({ at: new Vector3(x + dx, TALL.planter + 0.05 - down * 0.5, z + dz * 1.04), out: new Vector3(0, 0.5, Math.sign(dz)).normalize(), size: random.between(0.2, 0.4), colour: green() })
   }
-  // Runners start at a column and wander across the floor.
-  for (const column of [1, 1, 1, 3, 3, 3, 3, 4, 5, 5, 5] as const) {
-    let [x, z, way] = [columns[column]!, COLUMN.z + 0.3, random.between(-2.6, 0.5)]
-    const long = random.between(2, 5.5)
-    for (let along = 0; along < long; along += 0.035) {
-      way += random.between(-0.16, 0.16)
-      x += Math.cos(way) * 0.035
-      z = Math.max(RAIL.z + 0.15, z - Math.sin(way) * 0.035)
-      const spread = 0.34 * (1 - along / long) + 0.05
-      const isOnColumn = Math.hypot(x - columns[column]!, z - COLUMN.z) < COLUMN.wide / 2
-      if (!isOnColumn) clumps.push({ at: new Vector3(x + random.between(-spread, spread), random.between(0.03, 0.05 + spread * 0.5), z + random.between(-spread, spread)), out: new Vector3(random.between(-0.5, 0.5), 1, random.between(-0.5, 0.5)).normalize(), size: random.between(0.14, 0.3), colour: green() })
-    }
-  }
-  // Dead leaves blow in from the open side.
-  for (let i = 0; i < 260; i++) {
-    const z = RAIL.z + random.roll() ** 2 * 6
-    litter.push({ at: new Vector3(random.between(left, right), random.between(0.008, 0.02), z), out: new Vector3(0, 1, 0), size: random.between(0.3, 0.75), colour: new Color(random.pick(['#a8813f', '#8f5f2e', '#b89a52', '#7a4a28', '#94913f'])).multiplyScalar(random.between(0.6, 1)) })
-  }
-  return { clumps, hanging, litter }
+  return { clumps, hanging }
 }
 
-/** Bars across the stairs down to the station. They are unlit, like the stairs. */
-export const buildGrille = (): Object3D => {
-  const { centre: [x, y, z], size: [, , wide] } = grille()
-  const dark = new MeshBasicMaterial({ color: '#15171a' })
-  const group = new Group()
-  const bar = (size: readonly [number, number, number], at: readonly [number, number, number]) => {
-    const part = new Mesh(new BoxGeometry(...size), dark)
-    part.position.set(...at)
-    group.add(part)
-  }
-  for (let along = -wide / 2; along <= wide / 2 + 0.01; along += wide / 22) bar([0.022, 4, 0.022], [x, y, z + along])
-  for (const up of [-0.5, 0.6, 1.7]) bar([0.03, 0.05, wide], [x, y + up, z])
-  return group
-}
-
-/** The whole mall. `floor` is a separate part, for `polish`. `details` are too small to matter when the light is baked. */
-export const buildHall = async (): Promise<{ hall: Group; floor: [Mesh, ...Mesh[]]; props: Group; details: Object3D[] }> => {
+/** Where the glass in the shop fronts is, along z. */
+export const WINDOWS = front - 0.08
+/** The whole mall. `floor` and `mirrors` are separate parts, for `polish` and `mirrorWall`. `roll` moves the escalator. `details` are too small to matter when the light is baked. */
+export const buildHall = async (): Promise<{ hall: Group; floor: [Mesh, ...Mesh[]]; mirrors: [Mesh, ...Mesh[]]; windows: Group; props: Group; goods: Group; panes: Group; roll(seconds: number): void; details: Object3D[] }> => {
   const m = await loadMaterials()
   const quads = new Quads(18)
   const panes = new Group()
   buildShell(quads, m)
   const gone = new Set([3, 21, 22])
-  buildRail(quads, m, panes, [left, RAIL.z], [right, RAIL.z], 0, i => gone.has(i))
+  const posts = new Set<string>()
+  buildRail(quads, m, panes, posts, [left, RAIL.z], [right, RAIL.z], 0, i => gone.has(i))
   const { y, edge: lip, wide } = UPSTAIRS
-  for (const [from, to] of [[[left, lip], [wide.from, lip]], [[wide.to, lip], [right, lip]], [[wide.from, wide.edge], [wide.to, wide.edge]], [[wide.to, wide.edge], [wide.to, lip]]] as const) buildRail(quads, m, panes, from, to, y, () => false)
+  for (const [from, to] of [[[left, lip], [wide.from, lip]], [[wide.to, lip], [right, lip]], [[wide.from, wide.edge], [wide.to, wide.edge]], [[wide.to, wide.edge], [wide.to, lip]], [[wide.from, wide.edge], [wide.from, ESCALATOR.z - ESCALATOR.wide / 2]], [[wide.from, ESCALATOR.z + ESCALATOR.wide / 2], [wide.from, lip]]] as const) buildRail(quads, m, panes, posts, from, to, y, () => false)
   const goods = await buildShops(quads, m)
+  const fronts = new Quads(1000)
   for (const { x, y } of shops) {
+    const { quad } = fronts.at({ at: [x, y, WINDOWS], turn: [0, 180, 0] })
     // Downstairs the doors stand open.
     const wide = y === 0 ? SHOP.wide / 2 - SHOP.door : SHOP.wide / 2
     for (const side of [-1, 1]) {
-      const pane = pool(`shop ${wide}`, () => new Mesh(boxShape(wide, SHOP.tall, 0.012), m.glass)).clone()
-      pane.position.set(x + side * (SHOP.wide - wide) / 2, y + SHOP.tall / 2, front - 0.08)
-      panes.add(pane)
+      const [l, r] = [side * (SHOP.wide - wide) / 2 - wide / 2, side * (SHOP.wide - wide) / 2 + wide / 2]
+      quad(m.window, WHITE, [l, 0, 0], [r, 0, 0], [r, SHOP.tall, 0], [l, SHOP.tall, 0])
     }
+    const top = y === 0 ? UPSTAIRS.y - UPSTAIRS.thick : ceiling - UPSTAIRS.y
+    // Black marble piers, polished like the windows.
+    for (const side of [-1, 1]) fronts.at({ at: [x, y, front], turn: [0, 180, 0] }).box(m.piers, WHITE, [side * (SHOP.wide / 2 + bay / 2) / 2, 0, 0], [bay / 2 - SHOP.wide / 2, top, 0.5])
   }
   for (const { at: [x, z], size: [w, d] } of planters) {
     const { box } = quads.at({ at: [x, 0, z] })
-    for (const side of [-1, 1]) { box(m.marble, WHITE, [0, 0, side * (d / 2 - 0.06)], [w, TALL.planter, 0.12]); box(m.marble, WHITE, [side * (w / 2 - 0.06), 0, 0], [0.12, TALL.planter, d]) }
-    box(m.plain, new Color('#3b2f24'), [0, 0, 0], [w - 0.2, TALL.planter - 0.08, d - 0.2])
+    for (const side of [-1, 1]) { box(m.marble, WHITE, [0, 0, side * (d / 2 - 0.06)], [w, TALL.planter, 0.12]); box(m.marble, WHITE, [side * (w / 2 - 0.06), 0, 0], [0.12, TALL.planter, d - 0.24]) }
+    box(m.soil, new Color('#7d6a58'), [0, 0, 0], [w - 0.2, TALL.planter - 0.08, d - 0.2])
   }
   for (const { at: [x, z], size: [w, d] } of benches) {
     const { box } = quads.at({ at: [x, 0, z] })
@@ -249,14 +234,17 @@ export const buildHall = async (): Promise<{ hall: Group; floor: [Mesh, ...Mesh[
     box(m.marble, WHITE, [0, TALL.bench - 0.1, 0], [w, 0.1, d])
   }
   const ivy = planIvy()
-  const leaves = ([['clumps', m.ivy], ['hanging', m.strands], ['litter', m.litter]] as const).map(([kind, leafy], i) => {
+  const leaves = ([['clumps', m.ivy], ['hanging', m.strands]] as const).map(([kind, leafy], i) => {
     const mesh = new Mesh(growLeaves(ivy[kind], i), leafy)
     mesh.castShadow = mesh.receiveShadow = true
     return mesh
   })
-  const [walls, floor, props] = await Promise.all([quads.build(), buildFloor(m), dress()])
+  const [walls, floor, { props, roll }, windows] = await Promise.all([quads.build(), buildFloor(m), dress(), fronts.build()])
+  const mirrors = windows.children as Mesh[]
+  // Solid things are drawn first, so a pier has to be the one that draws the mirror's picture.
+  mirrors.sort((a, b) => Number((a.material as Material).transparent) - Number((b.material as Material).transparent))
   const floors: Mesh[] = []
   floor.traverse(part => { if (part instanceof Mesh) floors.push(part) })
   panes.traverse(part => { part.renderOrder = 1 })
-  return { hall: new Group().add(walls, floor, props, goods, buildColumns(m.concrete), panes, ...leaves), floor: floors as [Mesh, ...Mesh[]], props, details: [props, goods, panes, ...leaves] }
+  return { hall: new Group().add(walls, floor, props, goods, buildColumns(m.concrete), panes, windows, ...leaves), floor: floors as [Mesh, ...Mesh[]], mirrors: [...mirrors] as [Mesh, ...Mesh[]], windows, props, goods, panes, roll, details: [props, goods, panes, windows, ...leaves] }
 }

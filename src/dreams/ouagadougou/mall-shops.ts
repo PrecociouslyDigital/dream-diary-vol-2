@@ -22,14 +22,13 @@ const buildShop = (quads: Quads, { marble, black, brass, plain, plaster, lit }: 
   const top = (y === 0 ? UPSTAIRS.y - UPSTAIRS.thick : MALL.ceiling - UPSTAIRS.y)
   const [wall, carpet] = PAINT[sells].map(hex => new Color(hex)) as [Color, Color]
   const isOpen = y === 0
-  // Black marble piers and a blank sign above.
-  for (const side of [-1, 1]) box(black, WHITE, [side * (half + MALL.bay / 2) / 2, 0, 0], [MALL.bay / 2 - half, top, 0.5])
+  // A blank sign above.
   box(marble, new Color('#dedad2'), [0, tall, 0.02], [SHOP.wide, top - tall, 0.44])
   box(brass, WHITE, [0, tall - 0.05, 0.22], [SHOP.wide, 0.05, 0.06])
   // The room.
   quad(plaster, wall, [-half, 0, -deep], [half, 0, -deep], [half, tall, -deep], [-half, tall, -deep])
-  quad(plaster, wall, [-half, 0, 0], [-half, 0, -deep], [-half, tall, -deep], [-half, tall, 0])
-  quad(plaster, wall, [half, 0, -deep], [half, 0, 0], [half, tall, 0], [half, tall, -deep])
+  quad(plaster, wall, [-half, 0, -0.25], [-half, 0, -deep], [-half, tall, -deep], [-half, tall, -0.25])
+  quad(plaster, wall, [half, 0, -deep], [half, 0, -0.25], [half, tall, -0.25], [half, tall, -deep])
   quad(plaster, WHITE, [-half, tall, -deep], [half, tall, -deep], [half, tall, 0], [-half, tall, 0])
   quad(plain, carpet, [-half, 0.01, 0], [half, 0.01, 0], [half, 0.01, -deep], [-half, 0.01, -deep])
   for (const z of [-0.9, -2.5, -4.1]) quad(lit, WHITE, [-half + 0.5, tall - 0.01, z - 0.08], [half - 0.5, tall - 0.01, z - 0.08], [half - 0.5, tall - 0.01, z + 0.08], [-half + 0.5, tall - 0.01, z + 0.08])
@@ -47,7 +46,7 @@ const buildShop = (quads: Quads, { marble, black, brass, plain, plaster, lit }: 
     box(marble, WHITE, [0, level - 0.03, back], [shelf.wide, 0.03, shelf.deep])
     quad(lit, WHITE, [-shelf.wide / 2, level - 0.032, back - shelf.deep / 2 + 0.03], [shelf.wide / 2, level - 0.032, back - shelf.deep / 2 + 0.03], [shelf.wide / 2, level - 0.032, back - shelf.deep / 2 + 0.07], [-shelf.wide / 2, level - 0.032, back - shelf.deep / 2 + 0.07])
   }
-  for (let i = 0; i <= 5; i++) box(brass, WHITE, [(i / 5 - 0.5) * shelf.wide, 0, back + (hangs ? 0.1 : shelf.deep / 2 - 0.02)], [0.04, hangs ? 2.1 : 2.85, 0.04])
+  for (let i = 0; i <= 5; i++) box(brass, WHITE, [(i / 5 - 0.5) * shelf.wide, 0, back + (hangs ? 0.1 : shelf.deep / 2 - 0.01)], [0.04, hangs ? 2.1 : 2.85, 0.04])
   box(marble, WHITE, [table.at[0], table.tall - 0.06, -table.at[1]], [table.size[0], 0.06, table.size[1]])
   for (const side of [-1, 1]) box(black, WHITE, [side * (table.size[0] / 2 - 0.25), 0, -table.at[1]], [0.24, table.tall - 0.06, table.size[1] - 0.2])
   // A low stage in each window.
@@ -98,7 +97,7 @@ const stock = (sells: Front, random: ReturnType<typeof dice>): Goods[] => {
       break
     case 'shirts':
       for (const y of [0.24, 1.34]) along(0.115, (x, i) => put('shirtFar', [x, y, back + 0.1], 88 + random.between(-7, 7), 1, DYES.shirt[Math.floor(i / 8) % DYES.shirt.length]))
-      mannequins((x, i) => { put('shopDummy', [x, 0.14, -window.z], (x > 0 ? -15 : 15) + 180); put(i % 2 ? 'shirt' : 'suitJacket', [x, 0.9, -window.z], x > 0 ? -15 : 15, 0.95) })
+      mannequins((x, i) => { put('shopDummy', [x, 0.152, -window.z], (x > 0 ? -15 : 15) + 180); put(i % 2 ? 'shirt' : 'suitJacket', [x, 0.9, -window.z], x > 0 ? -15 : 15, 0.95) })
       put('suitcaseRed', [-0.4, top, -table.at[1]], -10); put('shirt', [0.5, top - 0.3, -table.at[1]], 0, 0.9)
       break
   }

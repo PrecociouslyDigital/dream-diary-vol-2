@@ -177,7 +177,6 @@ export const manifest = define({
     blueVase: { source: polyhaven('antique_ceramic_vase_01'), triangles: 1500, textureSize: 256 },
     whiteVase: { source: polyhaven('ceramic_vase_01'), triangles: 900, textureSize: 256 },
     metroCar: { source: objaverse('abc21eee368448a4884376ef1fc444fa'), height: 2.7, textureSize: 1024 },
-    ticketGates: { source: objaverse('150c6cd064db4d61aebf50e0e17c562e'), height: 1.15 },
     vinePot: { source: polyhaven('potted_plant_01'), triangles: 9000, textureSize: 512 },
   },
   materials: {
@@ -234,6 +233,7 @@ export const manifest = define({
     cardinal: { source: freesound(737543), above: 900 },
     blueJay: { source: freesound(848096), above: 700 },
     leaves: { source: freesound(683958), from: 0.4, seconds: 0.55, above: 300 },
+    trainRide: { source: freesound(416866), from: 20, seconds: 25, above: 35, isLoop: true },
     // A train slows down, stops and opens its doors. `metro-plan.ts` is timed to match.
     trainArrives: { source: freesound(141592), from: 51.8, seconds: 19 },
     river: { source: freesound(689647), from: 20, seconds: 40, above: 120, isLoop: true },

@@ -47,6 +47,25 @@ export const ringBell = (volume = 0.16) => {
   }
 }
 
+/** Three soft notes, like the ones before an announcement. */
+export const chime = (volume = 0.07) => {
+  const context = audio()
+  for (const [i, frequency] of [659, 523, 392].entries()) {
+    const start = context.currentTime + i * 0.42
+    const fade = new GainNode(context, { gain: 0 })
+    fade.gain.setValueAtTime(0, start)
+    fade.gain.linearRampToValueAtTime(volume, start + 0.02)
+    fade.gain.exponentialRampToValueAtTime(0.0001, start + 1.5)
+    fade.connect(speakers('sfx'))
+    for (const [ratio, share] of [[1, 1], [2, 0.25], [3, 0.08]] as const) {
+      const tone = new OscillatorNode(context, { frequency: frequency * ratio })
+      tone.connect(new GainNode(context, { gain: share })).connect(fade)
+      tone.start(start)
+      tone.stop(start + 1.5)
+    }
+  }
+}
+
 /** The buzz of fluorescent tubes, silent until you call `setNearness`. */
 export const hum = (volume = 0.02) => {
   const context = audio()

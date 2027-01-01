@@ -1,9 +1,10 @@
 import { Vector3 } from 'three'
 import type { DreamScene } from '../../engine/dream.ts'
 import { cityNoise, DOCKS, footstep, listenFrom } from '../../engine/sound.ts'
-import { FROM_MALL, HIGH, LOW, planPlaza } from './plaza-plan.ts'
-import { BEGINNING, isSettled, look } from './settle.ts'
-import { STAIRS } from './stairwell.ts'
+import { TO_PLAZA } from './mall-plan.ts'
+import { FROM_MALL, HIGH, HOLE, LOW, planPlaza } from './plaza-plan.ts'
+import { BEGINNING, isSettled, look, PATIENCE } from './settle.ts'
+import { carryOver, STAIRS, watchLanding } from './stairwell.ts'
 import { ARCH } from './valley.ts'
 import { loadView } from './view.ts'
 
@@ -12,7 +13,7 @@ const TO_ARCH = new Vector3(ARCH.x, 0, ARCH.z).normalize()
 /** How far down the stairs someone goes before they have turned their back on the plaza. */
 const GONE = HIGH - STAIRS.rise * 0.45
 
-/** The view from the café. It ends once someone has stood and taken it in, or if they go back down towards the mall. */
+/** The view from the café. It ends once someone has taken it in, leaves the courtyard by the stairs, or has stayed too long. Before they step into the courtyard, they can turn back to the mall. */
 export const plaza: DreamScene = {
   name: 'plaza',
   shot: { feet: [0, HIGH, 1.5], yaw: -6, pitch: -2, fov: 60 },
@@ -25,17 +26,19 @@ export const plaza: DreamScene = {
     above: { shot: { feet: [0, 420, 260], yaw: 0, pitch: -32, fov: 60 }, picturedAt: 0 },
   },
   async load(stage) {
-    const { world, gondola, pass } = await loadView(stage)
+    const { world, gondola, river, pass } = await loadView(stage)
     return {
       ...world,
       solids: planPlaza(),
       begin() {
         gondola.visible = false
+        const goesDown = watchLanding(FROM_MALL, 'upper')
         let docks: ReturnType<typeof cityNoise> | undefined
         let gaze = BEGINNING
         let stepped = 0
         let walked = 0
         let hasArrived = false
+        let stayed = 0
         return {
           update(seconds, player) {
             pass(seconds)
@@ -48,7 +51,11 @@ export const plaza: DreamScene = {
             const speed = seconds > 0 ? (player.metresWalked - walked) / seconds : 0
             walked = player.metresWalked
             const { y } = player.feet
-            hasArrived ||= y > HIGH - 0.2
+            hasArrived ||= y > HIGH - 0.1 && player.feet.z < HOLE.front - 0.5
+            river.visible = y > HIGH - 1.7
+            if (!hasArrived && goesDown(player.feet)) return 'returning'
+            if (hasArrived) stayed += seconds
+            if (stayed > PATIENCE) return 'leaving'
             if (hasArrived && y < GONE && y < LOW - 0.5) return 'leaving'
             if (y < LOW - 0.5) return 'staying'
             gaze = look(gaze, { seconds, speed, facing: player.looking.setY(0).normalize().dot(TO_ARCH) })
@@ -58,6 +65,7 @@ export const plaza: DreamScene = {
             docks = cityNoise(DOCKS)
             return docks.stop
           },
+          handBack: player => carryOver(player.pose, FROM_MALL, TO_PLAZA),
         }
       },
     }

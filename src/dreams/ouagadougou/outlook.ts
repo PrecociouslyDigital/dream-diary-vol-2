@@ -1,7 +1,11 @@
-import { Color, Float32BufferAttribute, MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three'
+import { CanvasTexture, Color, DoubleSide, Float32BufferAttribute, InstancedMesh, MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Matrix4 } from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { material } from '../../engine/assets.ts'
+import { dice, matrix } from '../../engine/kit.ts'
+import { lightAsLeaves } from '../../engine/leaves.ts'
 import { patchOne } from '../../engine/light.ts'
 import { rest } from '../../engine/pace.ts'
+import { DRAWN_ONCE } from '../../engine/stage.ts'
 
 /** What the mall looks out on, measured from the mall: a river, and a green hill behind it that slopes down to the right, with more hills beyond. The water's edges are at `near` and `far`. */
 export const WATER = { y: -17, near: -95, far: -300 } as const
@@ -80,6 +84,8 @@ const growGrass = async (): Promise<{ grass: MeshStandardMaterial; wind: { value
 		vec2 slope = vec2( height( at.xz + vec2( reach, 0.0 ), fade ) - here, height( at.xz + vec2( 0.0, reach ), fade ) - here ) / reach;
 		normal = normalize( normal - ( viewMatrix * vec4( slope.x, 0.0, slope.y, 0.0 ) ).xyz * 0.55 * ( 0.35 + 0.65 * fade ) );
 		float blades = luminance( diffuseColor.rgb ) * 5.0;
+		float close = 1.0 - smoothstep( 40.0, 130.0, away );
+		blades = mix( blades, 0.1 + 0.5 * tufts( at.xz * 2.6 ) * tufts( at.xz * 9.0 ), close );
 		float fine = mix( 0.5, tufts( at.xz / 5.0 ) * 0.6 + tufts( at.xz / 1.9 ) * 0.4, fade );
 		float lush = clamp( here / 8.6 * 0.5 + ( fine - 0.5 ) * 1.3 + 0.25, 0.0, 1.0 );
 		float gust = smoothstep( 0.55, 0.95, tufts( vec2( at.x / 46.0 - wind * 0.33, at.z / 95.0 + wind * 0.07 ) ) ) * fade;
@@ -91,10 +97,74 @@ const growGrass = async (): Promise<{ grass: MeshStandardMaterial; wind: { value
   return { grass, wind }
 }
 
-/** The land outside, without its river. `rough` is a simple version, for baking light. `blow` moves the wind on. */
-export const buildOutlook = async (): Promise<{ outlook: Mesh; rough: Mesh; blow(seconds: number): void }> => {
+/** Blades of grass on a see-through card. */
+const drawTuft = (): CanvasTexture => {
+  const [WIDE, TALL] = [512, 256]
+  const canvas = Object.assign(document.createElement('canvas'), { width: WIDE, height: TALL })
+  const pen = canvas.getContext('2d')!
+  const random = dice(77)
+  for (let i = 0; i < 95; i++) {
+    const [x, tall, lean] = [random.between(70, WIDE - 70), TALL * random.between(0.45, 0.98), random.between(-62, 62)]
+    const [thick, shade] = [random.between(3, 6.5), Math.round(random.between(105, 200) + i * 0.5)]
+    const fade = pen.createLinearGradient(0, TALL, 0, TALL - tall)
+    fade.addColorStop(0, `rgb(${shade * 0.35},${shade * 0.35},${shade * 0.35})`)
+    fade.addColorStop(1, `rgb(${shade},${shade},${shade})`)
+    pen.fillStyle = fade
+    pen.beginPath()
+    pen.moveTo(x - thick, TALL)
+    pen.quadraticCurveTo(x - thick + lean * 0.2, TALL - tall * 0.6, x + lean, TALL - tall)
+    pen.quadraticCurveTo(x + thick + lean * 0.2, TALL - tall * 0.55, x + thick, TALL)
+    pen.fill()
+  }
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+/** Standing grass on the bank below the mall, which is the only land that is close. It sways with the same wind. */
+const plantBlades = async (wind: { value: number }): Promise<InstancedMesh> => {
+  const random = dice(140)
+  // Three cards that lean outwards, so that they don't look flat from above.
+  const cards = [0, 60, 120].map(turn => new PlaneGeometry(1.5, 0.75, 1, 2).translate(0, 0.375, 0).rotateX(MathUtils.degToRad(24)).rotateY(MathUtils.degToRad(turn)))
+  const shape = mergeGeometries(cards)
+  const normal = shape.getAttribute('normal')
+  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0)
+  const grass = new MeshStandardMaterial({ map: drawTuft(), alphaTest: 0.35, side: DoubleSide, roughness: 1 })
+  lightAsLeaves(grass, 512, 256)
+  patchOne(grass, 'swaying', shader => {
+    Object.assign(shader.uniforms, { wind })
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform float wind;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
+	{
+		vec2 root = instanceMatrix[ 3 ].xz;
+		float gust = sin( wind * 1.9 - root.x * 0.13 + root.y * 0.05 ) * 0.6 + sin( wind * 4.3 + root.x * 0.9 + root.y * 1.3 ) * 0.25;
+		transformed.xz += vec2( 0.16, 0.05 ) * gust * position.y;
+	}`)
+  })
+  const spots: { place: Matrix4; colour: Color }[] = []
+  for (let i = 0; i < 46000; i++) {
+    const [x, z] = [(random.roll() - random.roll()) * 190, random.between(-4, WATER.near - 22)]
+    const y = landAt(x, z)
+    if (y < WATER.y + 0.12) continue
+    // Shorter by the water.
+    const size = random.between(0.75, 1.45) * MathUtils.clamp((y - WATER.y) / 1.8, 0.45, 1)
+    const lush = 0.5 + 0.5 * Math.sin(x * 0.21 + 1.7 * Math.sin(z * 0.13)) * Math.sin(z * 0.17 + 0.6)
+    const colour = new Color(0.01, 0.13, 0.028).lerp(new Color(0.05, 0.3, 0.06), lush * 0.7 + random.between(0, 0.3))
+    spots.push({ place: matrix({ at: [x, y - 0.06, z], turn: [0, random.between(0, 360), 0], scale: size }), colour })
+    if (i % 400 === 0) await rest()
+  }
+  const blades = new InstancedMesh(shape, grass, spots.length)
+  spots.forEach(({ place, colour }, i) => { blades.setMatrixAt(i, place); blades.setColorAt(i, colour) })
+  blades.layers.set(DRAWN_ONCE)
+  return blades
+}
+
+/** The land outside, without its river. `blades` is the grass close by, which reflections can leave out. `rough` is a simple version, for baking light. `blow` moves the wind on. */
+export const buildOutlook = async (): Promise<{ outlook: Mesh; blades: InstancedMesh; rough: Mesh; blow(seconds: number): void }> => {
   const { grass, wind } = await growGrass()
   const outlook = new Mesh(await shapeLand(240, 300), grass)
   outlook.receiveShadow = true
-  return { outlook, rough: new Mesh(await shapeLand(24, 30), grass), blow(seconds) { wind.value += seconds } }
+  const blades = await plantBlades(wind)
+  outlook.add(blades)
+  return { outlook, blades, rough: new Mesh(await shapeLand(24, 30), grass), blow(seconds) { wind.value += seconds } }
 }

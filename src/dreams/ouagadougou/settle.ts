@@ -8,6 +8,9 @@ const STILL = 0.15
 /** How far someone can turn from the arch and still be looking at the view, as a cosine. */
 const IN_VIEW = Math.cos(50 * Math.PI / 180)
 
+/** The longest the plaza lasts, in seconds. */
+export const PATIENCE = 180
+
 /** `facing` is the cosine of the angle between the way someone looks and the way to the arch. */
 export type Moment = { seconds: number; speed: number; facing: number }
 

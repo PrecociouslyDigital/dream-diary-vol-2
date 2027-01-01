@@ -1,11 +1,12 @@
-import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three'
+import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three'
 import { material } from '../../engine/assets.ts'
 import type { Metres } from '../../engine/dream.ts'
-import { Painted } from '../../engine/painted.ts'
+import { wrapped } from '../../engine/light.ts'
+import { Painted, type Curve } from '../../engine/painted.ts'
 import type { Balance } from '../../engine/stage.ts'
-import { LOWER, STAIRS, UPPER, type Stairwell } from './stairwell.ts'
+import { LOWER, STAIRS, surfacesAt, UPPER, VAULT, type Stairwell } from './stairwell.ts'
 
-const { wide, wall, run, rise, steps, deep, head } = STAIRS
+const { wide, wall, run, rise, steps, head } = STAIRS
 const SIDE = wall / 2 + wide
 
 type Film = { exposure: number; balance?: Balance }
@@ -15,7 +16,7 @@ export type StairLight = { below: Color; above: Color }
 export const DAYLIGHT = new Color(0.9, 1, 1.12).multiplyScalar(5)
 export const SUNSET = new Color(1.2, 0.98, 0.9).multiplyScalar(4.4)
 export const UNDERGROUND = new Color(1, 0.97, 0.94).multiplyScalar(3.4)
-const LAMP = { at: new Vector3(0, 2.25, -deep + 0.12), colour: new Color(1, 0.93, 0.82).multiplyScalar(3.4) } as const
+const LAMP = { at: new Vector3(0, 2.2, -SIDE + 0.32), colour: new Color(1, 0.96, 0.9).multiplyScalar(5.5) } as const
 
 type Glow = { at: Vector3; facing?: Vector3; colour: Color }
 const portal = (x: number, y: number, colour: Color): Glow[] => [-1, 0, 1].flatMap(i => [0.17, 0.5, 0.83].map(t => ({
@@ -39,47 +40,72 @@ const lightAt = (glows: readonly Glow[], at: Vector3, out: Vector3): Color => {
   return sum
 }
 
-/** Concrete with its light painted on, so that it looks the same in both scenes that share it. `film` is what the scene multiplies its colours by. Set `isOpen` if the upper flight comes out through a hole in a floor. */
-export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: StairLight, film: Film, isOpen = false): Promise<Group> => {
+/** Concrete with its light painted on, so that it looks the same in both scenes that share it. `film` is what the scene multiplies its colours by. Set `isOpen` if the upper flight comes out through a hole in a floor. `beyond` is the end that leads into the other scene, which is closed off with a glow. */
+export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: StairLight, film: Film, beyond: 'below' | 'above', isOpen = false): Promise<Group> => {
   const rough = await material('concrete')
-  const concrete = new MeshBasicMaterial({ map: rough.map, vertexColors: true, side: DoubleSide })
+  const concrete = wrapped(new MeshBasicMaterial({ map: rough.map, vertexColors: true, side: DoubleSide }))
   const plain = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
   const undo = new Color(...(film.balance ?? [1, 1, 1]).map(n => 1 / n / film.exposure) as [number, number, number])
   const glows: Glow[] = [...portal(LOWER, -rise, below), ...portal(UPPER, rise, above), { at: LAMP.at, colour: LAMP.colour }]
   // Stands in for bounced light.
-  const murk = (z: number, x: number) => LAMP.colour.clone().multiplyScalar(0.035).add((x > 0 ? below : above).clone().multiplyScalar(0.07 * Math.max(0.15, z / run)))
+  const murk = (z: number, x: number) => LAMP.colour.clone().multiplyScalar(0.045).add((x > 0 ? below : above).clone().multiplyScalar(0.07 * Math.max(0.15, z / run)))
   const painted = new Painted((at, out) => lightAt(glows, at, out).add(murk(at.z, at.x)).multiply(undo))
   type Corner = readonly [number, number, number]
   const sheet = (surface: MeshBasicMaterial, tint: Color, a: Corner, b: Corner, c: Corner, d: Corner, facing: Corner, every = 0.45) => painted.sheet(surface, tint, [a, b, c, d], facing, every)
-  const [grey, steel] = [new Color('#b3c3d6'), new Color('#3c4044')]
-  // Where the sloping ceiling would reach the floor above.
-  const mouth = isOpen ? (rise - head) / rise * run : run
-  const wallAlong = (x: number, facing: 1 | -1, sink: number) => {
+  const [grey, steel] = [new Color('#b4c8e6'), new Color('#3c4044')]
+  const springing = VAULT[0]![1]
+  /** How far along a flight its ceiling goes at `up` metres over the steps. */
+  const roofedTo = (sink: 1 | -1, up: number) => sink > 0 && isOpen ? surfacesAt(up) : run
+  const wallAlong = (x: number, facing: 1 | -1, sink: 1 | -1) => {
     const level = (z: number) => sink * z / run * rise
-    const roofed = sink > 0 ? mouth : run
-    sheet(concrete, grey, [x, level(0) - 0.3, 0], [x, level(roofed) - 0.3, roofed], [x, level(roofed) + head, roofed], [x, level(0) + head, 0], [facing, 0, 0])
+    const roofed = roofedTo(sink, springing)
+    sheet(concrete, grey, [x, level(0) - 0.3, 0], [x, level(roofed) - 0.3, roofed], [x, level(roofed) + springing, roofed], [x, level(0) + springing, 0], [facing, 0, 0])
     if (roofed < run) sheet(concrete, grey, [x, level(roofed) - 0.3, roofed], [x, level(run) - 0.3, run], [x, rise, run], [x, rise, roofed], [facing, 0, 0])
   }
   wallAlong(SIDE, -1, -1)
   wallAlong(wall / 2, 1, -1)
   wallAlong(-wall / 2, -1, 1)
   wallAlong(-SIDE, 1, 1)
-  sheet(concrete, grey, [-SIDE, 0, -deep], [SIDE, 0, -deep], [SIDE, head, -deep], [-SIDE, head, -deep], [0, 0, 1])
-  sheet(concrete, grey, [-wall / 2, 0, 0], [wall / 2, 0, 0], [wall / 2, head, 0], [-wall / 2, head, 0], [0, 0, -1])
-  for (const x of [-SIDE, SIDE]) sheet(concrete, grey, [x, 0, -deep], [x, 0, 0], [x, head, 0], [x, head, -deep], [-x, 0, 0])
-  sheet(concrete, grey, [-SIDE, 0, -deep], [SIDE, 0, -deep], [SIDE, 0, 0], [-SIDE, 0, 0], [0, 1, 0])
-  sheet(concrete, grey, [-SIDE, head, -deep], [SIDE, head, -deep], [SIDE, head, 0], [-SIDE, head, 0], [0, -1, 0])
+  // The landing. The same outline as the flights, swept around half a circle.
+  const outline = [[-wide / 2, 0], ...VAULT, [wide / 2, 0]] as const
+  const TURNS = 44
+  const swept = ([across, up]: readonly [number, number], i: number): Corner => {
+    const [angle, out] = [Math.PI * i / TURNS, LOWER + across]
+    return [Math.cos(angle) * out, up, -Math.sin(angle) * out]
+  }
+  /** Which way the wall faces at a corner of the outline. */
+  const inwards = ([across, up]: readonly [number, number]) => { const rise = Math.max(0, up - springing); const long = Math.hypot(across, rise); return [-across / long, -rise / long] as const }
+  for (const [i, from] of outline.slice(0, -1).entries()) {
+    const to = outline[i + 1]!
+    for (let turn = 0; turn < TURNS; turn++) {
+      const [a, b, c, d] = [swept(from, turn), swept(from, turn + 1), swept(to, turn + 1), swept(to, turn)]
+      const bent = (spot: readonly [number, number], turn: number): Corner => {
+        const [[across, up], angle] = [inwards(spot), Math.PI * turn / TURNS]
+        return [Math.cos(angle) * across, up, -Math.sin(angle) * across]
+      }
+      const middle = swept([0, 1.2], turn + 0.5)
+      painted.sheet(concrete, grey, [a, b, c, d], [middle[0] - (a[0] + c[0]) / 2, 1.2 - (a[1] + c[1]) / 2, middle[2] - (a[2] + c[2]) / 2], 0.45, [bent(from, turn), bent(from, turn + 1), bent(to, turn + 1), bent(to, turn)])
+    }
+  }
+  for (let turn = 0; turn < TURNS; turn++) {
+    const corners = [swept([-wide / 2, 0], turn), swept([wide / 2, 0], turn), swept([wide / 2, 0], turn + 1), swept([-wide / 2, 0], turn + 1)] as const
+    sheet(concrete, grey, ...corners, [0, 1, 0])
+  }
   for (const [x, sink] of [[LOWER, -1], [UPPER, 1]] as const) {
     const [l, r] = [x - wide / 2, x + wide / 2]
-    const roofed = sink > 0 ? mouth : run
-    const top = head + sink * roofed / run * rise
-    sheet(concrete, grey, [l, head, 0], [r, head, 0], [r, top, roofed], [l, top, roofed], [0, -1, 0])
+    for (const [i, [across, up]] of VAULT.slice(0, -1).entries()) {
+      const [nextAcross, nextUp] = VAULT[i + 1]!
+      const [end, nextEnd] = [roofedTo(sink, up), roofedTo(sink, nextUp)]
+      const at = (across: number, up: number, z: number): Corner => [x + across, up + sink * z / run * rise, z]
+      painted.sheet(concrete, grey, [at(across, up, 0), at(across, up, end), at(nextAcross, nextUp, nextEnd), at(nextAcross, nextUp, 0)], [-across - nextAcross, -1, 0], 0.45, [[across, up], [across, up], [nextAcross, nextUp], [nextAcross, nextUp]].map(spot => [...inwards(spot as [number, number]), 0]) as unknown as Curve)
+    }
     for (let i = 0; i < steps; i++) {
       const [z0, z1] = [i / steps * run, (i + 1) / steps * run]
       const [y, before] = sink > 0 ? [(i + 1) / steps * rise, i / steps * rise] : [-(i + 1) / steps * rise, -i / steps * rise]
-      sheet(concrete, grey, [l, y, z0], [r, y, z0], [r, y, z1], [l, y, z1], [0, 1, 0], 1)
       const lip = sink > 0 ? z0 : z1
-      sheet(plain, new Color('#9a9c9a'), [l, y + 0.002, lip], [r, y + 0.002, lip], [r, y + 0.002, lip + sink * 0.05], [l, y + 0.002, lip + sink * 0.05], [0, 1, 0], 1)
+      const [pale, rest] = [lip + sink * 0.05, sink > 0 ? z1 : z0]
+      sheet(plain, new Color('#9a9c9a'), [l, y, lip], [r, y, lip], [r, y, pale], [l, y, pale], [0, 1, 0], 1)
+      sheet(concrete, grey, [l, y, pale], [r, y, pale], [r, y, rest], [l, y, rest], [0, 1, 0], 1)
       sheet(concrete, grey, [l, before, z0], [r, before, z0], [r, y, z0], [l, y, z0], [0, 0, sink > 0 ? -1 : 1], 1)
     }
     for (const side of [l + 0.09, r - 0.09]) for (const [dy, dx, facing] of [[0.03, 0, [0, 1, 0]], [-0.03, 0, [0, -1, 0]], [0, 0.03, [1, 0, 0]], [0, -0.03, [-1, 0, 0]]] as const) {
@@ -89,7 +115,11 @@ export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: 
     }
   }
 
+  const [farX, farY, glow] = beyond === 'above' ? [UPPER, rise, above] as const : [LOWER, -rise, below] as const
+  const cap = new Mesh(new PlaneGeometry(wide + 0.1, head + 0.1), new MeshBasicMaterial({ color: glow.clone().multiplyScalar(0.3).multiply(undo), side: DoubleSide }))
+  cap.position.set(farX, farY + head / 2, run - 0.01)
   const group = painted.build()
+  group.add(cap)
   group.add(buildLamp(undo))
   group.position.set(...at as Metres)
   group.rotation.y = turn * Math.PI / 180
@@ -108,9 +138,9 @@ const buildLamp = (undo: Color): Group => {
     mesh.position.set(...at)
     lamp.add(mesh)
   }
-  box([0.62, 0.16, 0.08], [0, LAMP.at.y, -deep + 0.1], new Color(3, 2.5, 1.8))
-  for (const x of [-0.33, -0.11, 0.11, 0.33]) box([0.02, 0.2, 0.13], [x, LAMP.at.y, -deep + 0.1], new Color('#17181a'))
-  box([0.72, 0.05, 0.14], [0, LAMP.at.y + 0.11, -deep + 0.09], new Color('#1d1f22'))
-  box([0.72, 0.03, 0.14], [0, LAMP.at.y - 0.1, -deep + 0.09], new Color('#1d1f22'))
+  box([0.62, 0.16, 0.08], [0, LAMP.at.y, LAMP.at.z - 0.02], new Color(3, 2.5, 1.8))
+  for (const x of [-0.33, -0.11, 0.11, 0.33]) box([0.02, 0.2, 0.13], [x, LAMP.at.y, LAMP.at.z - 0.02], new Color('#17181a'))
+  box([0.72, 0.05, 0.14], [0, LAMP.at.y + 0.11, LAMP.at.z - 0.03], new Color('#1d1f22'))
+  box([0.72, 0.03, 0.14], [0, LAMP.at.y - 0.1, LAMP.at.z - 0.03], new Color('#1d1f22'))
   return lamp
 }

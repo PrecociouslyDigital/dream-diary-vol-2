@@ -3,12 +3,45 @@ import type { Metres, Shot } from '../../engine/dream.ts'
 import { matrix } from '../../engine/kit.ts'
 import type { Solid } from '../../engine/physics.ts'
 
-/** Two flights of stairs side by side, with a landing between them where you turn around. Measured from the middle of the landing's near edge, with both flights running along +z. The lower one is at +x. */
-export const STAIRS = { wide: 3, wall: 0.3, run: 6.6, rise: 3.6, steps: 22, deep: 2.6, head: 2.9 } as const
+/** Two flights of stairs side by side. Between them, the landing bends around in half a circle. Measured from the middle of that circle, with both flights running along +z. The lower one is at +x. */
+export const STAIRS = { wide: 3, wall: 0.3, run: 6.6, rise: 3.6, steps: 22, head: 2.9 } as const
 /** The middle of each flight along x. */
 export const LOWER = (STAIRS.wall + STAIRS.wide) / 2
 export const UPPER = -LOWER
 const SIDE = STAIRS.wall / 2 + STAIRS.wide
+
+const VAULT_PIECES = 30
+const SPRINGING = STAIRS.head - STAIRS.wide / 2
+/** The ceiling over each flight is a round vault, like a tunnel on the London Underground. This is its outline, from one side to the other: metres from the middle, and metres up from the step below. */
+export const VAULT: readonly (readonly [across: number, up: number])[] = Array.from({ length: VAULT_PIECES + 1 }, (_, i) => {
+  const angle = Math.PI * (1 - i / VAULT_PIECES)
+  return [Math.cos(angle) * STAIRS.wide / 2, SPRINGING + Math.sin(angle) * STAIRS.wide / 2]
+})
+/** How far along a flight, from the landing, its ceiling has risen to the floor above. */
+export const surfacesAt = (up: number) => (STAIRS.rise - up) / STAIRS.rise * STAIRS.run
+
+type Corner = Metres
+/** A raised frame around one of the arched openings. It starts `gap` metres out from the edge and is `broad` metres wide. `put` turns metres across from the middle, metres up, and metres out from the wall into a place. `draw` gets each piece, with the way it faces. */
+export const frameArch = ({ gap = 0, broad, out, put, draw }: { gap?: number; broad: number; out: number; put(across: number, up: number, out: number): Corner; draw(corners: readonly [Corner, Corner, Corner, Corner], facing: 'out' | 'in' | 'away'): void }) => {
+  const outline = (grow: number): (readonly [number, number])[] => {
+    const scale = 1 + grow / (STAIRS.wide / 2)
+    const arc = VAULT.map(([across, up]) => [across * scale, SPRINGING + (up - SPRINGING) * scale] as const)
+    return [[arc[0]![0], 0], ...arc, [arc.at(-1)![0], 0]]
+  }
+  const [inner, outer] = [outline(gap), outline(gap + broad)]
+  for (let i = 0; i + 1 < inner.length; i++) {
+    const [a, b, c, d] = [inner[i]!, inner[i + 1]!, outer[i + 1]!, outer[i]!]
+    draw([put(...a, out), put(...b, out), put(...c, out), put(...d, out)], 'out')
+    draw([put(...a, 0), put(...b, 0), put(...b, out), put(...a, out)], 'in')
+    draw([put(...d, 0), put(...c, 0), put(...c, out), put(...d, out)], 'away')
+  }
+}
+/** The two corners left over when an arched opening is cut from a square one. */
+export const spandrels: readonly (readonly [Pair, Pair, Pair, Pair])[] = VAULT.slice(0, -1).map((a, i) => {
+  const b = VAULT[i + 1]!
+  return [a, b, [b[0], STAIRS.head], [a[0], STAIRS.head]] as const
+})
+type Pair = readonly [across: number, up: number]
 
 /** Where a stairwell stands. Two scenes that share one each have it in their own place. `turn` is in degrees. */
 export type Stairwell = { at: Metres; turn: number }
@@ -31,22 +64,41 @@ export const carryOver = (shot: Shot, from: Stairwell, to: Stairwell): Shot => {
   return { ...shot, feet: inStairwell(from, { x, y, z }).applyMatrix4(frame(to)).toArray(), yaw: shot.yaw + to.turn - from.turn }
 }
 
+/** Notices when someone crosses the landing into the next scene. Both scenes have the whole stairwell, and each one owns a flight. The scenes change as someone steps onto the landing, and change back if they then take the same flight again. */
+export const watchLanding = (stairwell: Stairwell, owns: 'lower' | 'upper'): ((feet: Vector3) => boolean) => {
+  const way = owns === 'lower' ? 1 : -1
+  let hasBeenHome = false
+  return feet => {
+    const { x, y, z } = inStairwell(stairwell, feet)
+    const side = x * way
+    if (z > STAIRS.run || (z > 0.2 && side > 0)) hasBeenHome = true
+    if (Math.hypot(x, z) > SIDE + 1 || Math.abs(y) > 1.2) return false
+    return hasBeenHome ? z < -0.25 : z > 0.1 && side < 0
+  }
+}
+
 const placeSolid = (at: Matrix4, { centre, size, turn = [0, 0, 0] }: Solid): Solid => {
   const turned = new Quaternion().setFromRotationMatrix(at).multiply(new Quaternion().setFromEuler(new Euler(...turn.map(MathUtils.degToRad) as [number, number, number])))
   const { x, y, z } = new Euler().setFromQuaternion(turned)
   return { centre: new Vector3(...centre).applyMatrix4(at).toArray(), size, turn: [x, y, z].map(MathUtils.radToDeg) as [number, number, number] }
 }
 
+/** How many flat walls stand in for the curved one around the landing. */
+const BENDS = 10
 /** Everything in a stairwell that you can bump into. The sides end at the top of the upper flight. */
 export const planStairwell = (stairwell: Stairwell): Solid[] => {
-  const { wide, wall, run, rise, deep } = STAIRS
+  const { wide, wall, run, rise } = STAIRS
   const slope = Math.atan(rise / run)
   const thick = 0.4
   const ramp = (x: number, down: 1 | -1): Solid => ({ centre: [x, -down * rise / 2 - thick / 2 / Math.cos(slope), run / 2], size: [wide, thick, Math.hypot(run, rise)], turn: [down * MathUtils.radToDeg(slope), 0, 0] })
   const upright = (x: number, z0: number, z1: number, thick: number): Solid => ({ centre: [x, 0, (z0 + z1) / 2], size: [thick, rise * 2, z1 - z0] })
   const solids: Solid[] = [
-    { centre: [0, -0.5, -deep / 2], size: [SIDE * 2, 1, deep] }, ramp(LOWER, 1), ramp(UPPER, -1),
-    upright(SIDE + 0.25, -deep, run, 0.5), upright(-SIDE - 0.25, -deep, run, 0.5), upright(0, 0, run, wall), { centre: [0, 0, -deep - 0.25], size: [SIDE * 2 + 1, rise * 2, 0.5] },
+    { centre: [0, -0.5, -SIDE / 2], size: [SIDE * 2, 1, SIDE] }, ramp(LOWER, 1), ramp(UPPER, -1),
+    upright(SIDE + 0.25, 0, run, 0.5), upright(-SIDE - 0.25, 0, run, 0.5), upright(0, 0, run, wall),
+    ...Array.from({ length: BENDS }, (_, i): Solid => {
+      const angle = Math.PI * (i + 0.5) / BENDS
+      return { centre: [Math.cos(angle) * (SIDE + 0.25), 0, -Math.sin(angle) * (SIDE + 0.25)], size: [0.5, rise * 2, 2 * (SIDE + 0.5) * Math.tan(Math.PI / 2 / BENDS)], turn: [0, MathUtils.radToDeg(angle), 0] }
+    }),
   ]
   return solids.map(solid => placeSolid(frame(stairwell), solid))
 }

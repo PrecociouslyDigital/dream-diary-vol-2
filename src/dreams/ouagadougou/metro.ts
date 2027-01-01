@@ -1,17 +1,15 @@
-import { Color, Group, HemisphereLight, MathUtils, Mesh, MeshStandardMaterial, PointLight, Scene } from 'three'
-import { model } from '../../engine/assets.ts'
+import { Color, Group, HemisphereLight, MathUtils, PointLight, Scene } from 'three'
 import type { DreamScene } from '../../engine/dream.ts'
-import { scatter } from '../../engine/kit.ts'
 import { captureReflections } from '../../engine/light.ts'
 import { polish } from '../../engine/polish.ts'
-import { footstep, listenFrom, playExactly } from '../../engine/sound.ts'
+import { chime, footstep, listenFrom, loopSound, playExactly } from '../../engine/sound.ts'
 import { buildStairwell, DAYLIGHT, UNDERGROUND } from './concrete-stairs.ts'
 import { FROM_STATION } from './mall-plan.ts'
-import { doorsAt, GATES, leftToGo, planDoors, planStation, speedAt, STATION, TO_MALL } from './metro-plan.ts'
+import { cars, doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, TO_MALL } from './metro-plan.ts'
 import { buildTrain } from './metro-train.ts'
 import { buildStation } from './metro-station.ts'
 import { buildReminder } from './reminder.ts'
-import { carryOver, inStairwell } from './stairwell.ts'
+import { carryOver, watchLanding } from './stairwell.ts'
 
 const FILM = { exposure: 1.3, balance: [0.94, 0.98, 1.1] } as const
 const DARK = new Color('#050506')
@@ -19,21 +17,21 @@ const DARK = new Color('#050506')
 /** You come round on a train as it pulls into the station, with a meeting to get to. */
 export const metro: DreamScene = {
   name: 'metro',
-  shot: { feet: [1.6, 0, STATION.track - 0.45], yaw: 205, pitch: -1, fov: 68 },
+  shot: { feet: [1.6, 0, STATION.track - 0.45], yaw: 214, pitch: 3, fov: 68 },
   picturedAt: 3.4,
   closeUps: {
+    door: { shot: { feet: [2.745, 0, STATION.track - 0.5], yaw: 180, pitch: 14, fov: 74 }, picturedAt: 2 },
     car: { shot: { feet: [-6, 0, STATION.track], yaw: -90, pitch: -2, fov: 70 }, picturedAt: 1 },
     arrived: { shot: { feet: [1.6, 0, STATION.track - 0.45], yaw: 205, pitch: -1, fov: 68 }, picturedAt: 17.5 },
     platform: { shot: { feet: [-10, 0, 3.4], yaw: -84, pitch: 6, fov: 70 }, picturedAt: 18 },
-    gates: { shot: { feet: [14, 0, 4.4], yaw: -90, pitch: 2, fov: 66 }, picturedAt: 18 },
+    tunnel: { shot: { feet: [16, 0, 2.6], yaw: -50, pitch: 2, fov: 70 }, picturedAt: 18 },
   },
   async load(stage) {
     const scene = new Scene()
     scene.background = DARK
-    const [{ station, floor }, stairs, { train, slide }, gates, reminder] = await Promise.all([buildStation(), buildStairwell(TO_MALL, { below: UNDERGROUND, above: DAYLIGHT }, FILM), buildTrain(), model('ticketGates'), buildReminder()])
-    gates.traverse(part => { if (part instanceof Mesh && part.material instanceof MeshStandardMaterial) Object.assign(part.material, { metalness: 0.2, roughness: 0.4 }) })
-    const sliding = new Group().add(station, stairs, scatter(gates, [{ at: [GATES.x, 0, (GATES.z[0] + GATES.z[1]) / 2], turn: [0, 90, 0] }]))
-    const lights = [-8, -2.7, 2.7, 8].map(x => {
+    const [{ station, floor }, stairs, { train, slide, arrive }, reminder] = await Promise.all([buildStation(), buildStairwell(TO_MALL, { below: UNDERGROUND, above: DAYLIGHT }, FILM, 'above'), buildTrain(), buildReminder()])
+    const sliding = new Group().add(station, stairs)
+    const lights = cars.flatMap(middle => middle === 0 ? [-8, -2.7, 2.7, 8] : [middle - 7, middle, middle + 7]).map(x => {
       const light = new PointLight(new Color(1, 0.94, 0.84), 4.2, 9, 1.6)
       light.position.set(x, 2.15, STATION.track)
       return light
@@ -52,14 +50,25 @@ export const metro: DreamScene = {
     return {
       scene, solids: planStation(), gates: [doors],
       look: { film: 'video', ...FILM, bloom: 0.16, grain: 0.05, vignette: 0.34, saturation: 0.1, contrast: 0.1, fringe: 0.0006 },
-      begin() {
-        let [clock, stepped] = [0, 0]
-        reminder.reset()
-        doors.isOpen = false
-        slide(0)
+      begin(from) {
+        // Someone who comes back from the mall finds the train already stopped.
+        const hasArrived = from === 'after'
+        let [clock, stepped] = [hasArrived ? 60 : 0, 0]
+        const hasCrossed = watchLanding(TO_MALL, 'lower')
+        let ride: ReturnType<typeof loopSound> | undefined
+        reminder.reset(hasArrived)
+        doors.isOpen = hasArrived
+        slide(hasArrived ? 1 : 0)
+        arrive(hasArrived)
         return {
           update(seconds, player) {
+            if (clock < STOPS_AT && clock + seconds >= STOPS_AT) {
+              arrive(true)
+              chime()
+            }
             clock += seconds
+            const isAboard = player.feet.z < STATION.edge
+            ride?.setVolume(0.06 + 0.85 * (speedAt(clock) / 15) ** 0.7 * (isAboard ? 1 : 0))
             sliding.position.x = leftToGo(clock)
             const rock = speedAt(clock) / 15
             player.eye.position.y += Math.sin(clock * 9.1) * Math.sin(clock * 2.3) * 0.006 * rock
@@ -71,11 +80,15 @@ export const metro: DreamScene = {
             listenFrom(player.eye)
             if (player.steps !== stepped) {
               stepped = player.steps
-              footstep(player.feet.z < STATION.edge ? 'metal' : 'stone')
+              footstep(isAboard ? 'metal' : 'stone')
             }
-            return player.feet.x > STATION.right && inStairwell(TO_MALL, player.feet).z < -0.25 ? 'leaving' : 'staying'
+            return hasCrossed(player.feet) ? 'leaving' : 'staying'
           },
-          startSound: () => playExactly('trainArrives', 0.5),
+          startSound() {
+            ride = loopSound('trainRide')
+            const stopArriving = hasArrived ? undefined : playExactly('trainArrives', 0.5)
+            return () => { ride?.stop(); stopArriving?.() }
+          },
           handOver: player => carryOver(player.pose, TO_MALL, FROM_STATION),
         }
       },

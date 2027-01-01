@@ -78,7 +78,7 @@ export const material = async (id: MaterialId, tweaks: MeshStandardMaterialParam
   const available = maps[id] as MaterialMap[]
   const slots = await Promise.all(available.map(async map => [SLOTS[map], await loadMap(id, map)] as const))
   const metalness = available.includes('metalness') ? 1 : 0
-  return new MeshStandardMaterial({ ...Object.fromEntries(slots), metalness, ...tweaks })
+  return new MeshStandardMaterial({ name: id, ...Object.fromEntries(slots), metalness, ...tweaks })
 }
 
 export const sky = once(async (id: SkyId): Promise<DataTexture> => {

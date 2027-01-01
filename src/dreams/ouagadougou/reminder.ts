@@ -1,8 +1,6 @@
-import font from '@fontsource/share-tech-mono/files/share-tech-mono-latin-400-normal.woff2?url'
 import { CanvasTexture, Color, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type PerspectiveCamera } from 'three'
-import { use } from '../../engine/assets.ts'
+import { FONT, loadLettering } from './line-map.ts'
 
-const FONT = 'Share Tech Mono'
 const [BRIGHT, LINE, FAINT] = ['#eafcff', '#7fe9f7', '#58b4c2']
 /** In pixels of the picture. */
 const SIZE = { wide: 1500, tall: 800 } as const
@@ -69,14 +67,14 @@ const [TALL, MARGIN] = [0.3, 0.06]
 
 /** A reminder about the meeting, flat in the top left corner of the screen. */
 export const buildReminder = async () => {
-  use('shareTechMono')
-  document.fonts.add(await new FontFace(FONT, `url(${font})`).load())
+  await loadLettering()
   const panel = new Mesh(new PlaneGeometry(SIZE.wide / SIZE.tall, 1), new MeshBasicMaterial({ map: draw(), transparent: true, depthTest: false, depthWrite: false, color: new Color(1.7, 1.7, 1.7) }))
   panel.renderOrder = 20
   let clock = 0
   return {
     panel,
-    reset() { clock = 0 },
+    /** Starts it over. If `isOver`, it doesn't show again. */
+    reset(isOver: boolean) { clock = isOver ? TIMES.to + 1 : 0 },
     /** Call it once the eye is where it will be drawn from. */
     update(seconds: number, eye: PerspectiveCamera) {
       clock += seconds

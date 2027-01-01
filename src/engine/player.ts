@@ -1,7 +1,7 @@
 import { MathUtils, Matrix4, Vector3, type PerspectiveCamera } from 'three'
 import type { Shot } from './dream.ts'
 import { settings } from './settings.ts'
-import { Body, type Gate, type Leap, type Loose, type Solid } from './physics.ts'
+import { Body, type Gate, type Leap, type Loose, type Mound, type Solid } from './physics.ts'
 
 const EYES = 1.62
 /** Metres per step. */
@@ -53,7 +53,7 @@ export class Player {
   readonly #listeners = new AbortController()
   readonly #velocity = new Vector3()
   readonly #gait: Gait
-  readonly #fov: number
+  #fov: number
   readonly #glanceFov: number
   readonly #clicks: Click[] = []
   readonly #pressed = new Set<Click>()
@@ -76,7 +76,7 @@ export class Player {
   /** Steps taken, including a fraction of the current one. */
   #paces = 0
 
-  constructor(camera: PerspectiveCamera, canvas: HTMLElement, place: { solids: readonly Solid[]; gates?: readonly Gate[]; loose?: readonly Loose[]; gait?: Gait }, shot: Shot, keys: ReadonlySet<string>, waking?: Waking) {
+  constructor(camera: PerspectiveCamera, canvas: HTMLElement, place: { solids: readonly (Solid | Mound)[]; gates?: readonly Gate[]; loose?: readonly Loose[]; gait?: Gait }, shot: Shot, keys: ReadonlySet<string>, waking?: Waking) {
     this.#camera = camera
     this.#keys = keys
     this.#gait = place.gait ?? STROLL
@@ -224,6 +224,9 @@ export class Player {
     }
     this.#look()
   }
+
+  /** Eases the field of view towards `fov`, for a scene that the player walks into without a cut. */
+  settleView(fov: number, seconds: number) { this.#fov += (fov - this.#fov) * (1 - Math.exp(-seconds / 1.2)) }
 
   /** Moves the player without changing their velocity. */
   shift(by: Vector3) {

@@ -5,21 +5,24 @@ import type { Air } from './air.ts'
 import type { Beams } from './sunbeams.ts'
 import type { Look, Repeats, Sight, Stage } from './stage.ts'
 import type { Gait, Player } from './player.ts'
-import type { Gate, Loose, Solid } from './physics.ts'
+import type { Gate, Loose, Mound, Solid } from './physics.ts'
 
 export type Metres = readonly [x: number, y: number, z: number]
 
 /** Where a scene starts you and which way you look. Angles are in degrees. */
 export type Shot = { feet: Metres; yaw: number; pitch: number; fov: number }
 
-export type Moment = 'staying' | 'leaving'
+/** Leaving goes on to the next scene, and returning goes back to the one before. */
+export type Moment = 'staying' | 'leaving' | 'returning'
+/** Which scene the player comes from: one earlier in the dream, or a later one they turned back from. */
+export type From = 'before' | 'after'
 
 /** Something the dreamer looks down at, which can still be there when the dream changes. `glance` runs from 0 when they look ahead to 1 when they look right at it. */
 export type Carried = { scene: Scene; update(seconds: number, glance: number): void }
 
 export type World = {
   scene: Scene
-  solids: readonly Solid[]
+  solids: readonly (Solid | Mound)[]
   gates?: readonly Gate[]
   loose?: readonly Loose[]
   gait?: Gait
@@ -34,7 +37,7 @@ export type World = {
   held?: Scene
   carried?: Carried
   /** Resets the scene each time the player enters. Scenes that share objects take them back here. */
-  begin(): Visit
+  begin(from: From): Visit
 }
 
 /** One time through a scene. */
@@ -44,6 +47,8 @@ export type Visit = {
   startSound?(): () => void
   /** Where the player comes out in the next scene, if they should walk into it without a cut. */
   handOver?(player: Player): Shot
+  /** The same, for the scene before. Every scene that lets the player return needs it. */
+  handBack?(player: Player): Shot
 }
 
 /** `taps` are keys pressed on the way to the picture, with the second each one is pressed at. */
