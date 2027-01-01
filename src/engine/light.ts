@@ -176,7 +176,7 @@ export const patch = (scene: Object3D, name: string, change: (shader: Shader) =>
     }
   })
 }
-const patchOne = (material: Material, name: string, change: (shader: Shader) => void) => {
+export const patchOne = (material: Material, name: string, change: (shader: Shader) => void) => {
   const [before, key] = [material.onBeforeCompile, `${material.customProgramCacheKey()} ${name}`]
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)

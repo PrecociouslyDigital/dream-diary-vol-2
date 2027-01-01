@@ -3,7 +3,7 @@ import { model } from '../../engine/assets.ts'
 import { dice, scatter, type Placement } from '../../engine/kit.ts'
 import type { Tuft } from '../../engine/leaves.ts'
 import { Quads } from '../../engine/quads.ts'
-import { BENCH, benches, HIGH, LOW, PERGOLA, pillars, RAIL, rails, STEPS, tables, TERRACE, type Run } from './plaza-plan.ts'
+import { BENCH, benches, HIGH, HOLE, LOW, PERGOLA, pillars, RAIL, rails, STEPS, tables, TERRACE, type Run } from './plaza-plan.ts'
 
 type Materials = { brick: Material; ashlar: Material; stone: Material; concrete: Material; plain: Material; leafy: Material; flower: Material }
 
@@ -83,7 +83,10 @@ export const buildPlaza = async (materials: Materials): Promise<{ whole: Group; 
   const { left, right, front, edge, back } = TERRACE
   const floor = (x0: number, x1: number, z0: number, z1: number, y: number) => quad(brick, red, [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0])
   floor(left, right, front, edge, LOW)
-  floor(left, right, edge, back, HIGH)
+  floor(left, HOLE.left, edge, back, HIGH)
+  floor(HOLE.right, right, edge, back, HIGH)
+  floor(HOLE.left, HOLE.right, edge, HOLE.front, HIGH)
+  floor(HOLE.left, HOLE.right, HOLE.back, back, HIGH)
   for (const [from, to] of benches) {
     box(ashlar, pale, [(from + to) / 2, LOW, edge + BENCH.deep / 2], [to - from, HIGH - LOW + BENCH.tall - 0.08, BENCH.deep])
     box(stone, pale, [(from + to) / 2, HIGH + BENCH.tall - 0.08, edge + BENCH.deep / 2], [to - from, 0.08, BENCH.deep + 0.1])
@@ -91,7 +94,12 @@ export const buildPlaza = async (materials: Materials): Promise<{ whole: Group; 
   const rise = (HIGH - LOW) / STEPS.count
   for (let i = 0; i < STEPS.count; i++) box(concrete, pale, [(STEPS.from + STEPS.to) / 2, LOW, edge - (i + 0.5) * STEPS.deep], [STEPS.to - STEPS.from, HIGH - LOW - i * rise - 0.001, STEPS.deep])
   // The retaining wall drops to the roofs below.
-  box(ashlar, pale, [(left + right) / 2, LOW - 24, (front + back) / 2], [right - left + 0.8, 23.9, back - front + 0.8])
+  const wall = (x0: number, x1: number, z0: number, z1: number) => box(ashlar, pale, [(x0 + x1) / 2, LOW - 24, (z0 + z1) / 2], [x1 - x0, 23.9, z1 - z0])
+  // It leaves room behind it for the stairs from the mall.
+  const room = HOLE.front - 0.8
+  wall(left - 0.4, right + 0.4, front - 0.4, room)
+  wall(left - 0.4, HOLE.left - 4, room, back + 0.4)
+  wall(HOLE.right + 1, right + 0.4, room, back + 0.4)
   for (const rail of rails) buildRail(quads, stone, rail)
 
   for (const [x, z, y] of pillars) box(concrete, pale, [x, y, z], [0.38, HIGH + PERGOLA.up - y, 0.38])

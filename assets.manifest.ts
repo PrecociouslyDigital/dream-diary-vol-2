@@ -162,7 +162,7 @@ export const manifest = define({
     monstera: { source: objaverse('1ab9bf841df04c07b1819be596327629'), height: 1.5 },
     youngPalm: { source: objaverse('2517eb623aea48c4b4cc5e96e1e3f971'), height: 3 },
     fern: { source: polyhaven('fern_02') },
-    metroCar: { source: objaverse('abc21eee368448a4884376ef1fc444fa'), height: 2.3, textureSize: 1024 },
+    metroCar: { source: objaverse('abc21eee368448a4884376ef1fc444fa'), height: 2.7, textureSize: 1024 },
     ticketGates: { source: objaverse('150c6cd064db4d61aebf50e0e17c562e'), height: 1.15 },
     vinePot: { source: polyhaven('potted_plant_01'), triangles: 9000, textureSize: 512 },
   },
@@ -192,7 +192,7 @@ export const manifest = define({
     marble: { source: ambientcg('Marble012'), metres: 2.4 },
     blackMarble: { source: ambientcg('Marble016'), metres: 1.8 },
     turf: { source: ambientcg('Grass004'), metres: 5 },
-    terrazzo: { source: ambientcg('Terrazzo018'), metres: 1.6 },
+    terrazzo: { source: ambientcg('Terrazzo018'), metres: 0.7 },
     tinSheet: { source: polyhaven('rusty_corrugated_iron'), metres: 2, textureSize: 512 },
   },
   skies: {

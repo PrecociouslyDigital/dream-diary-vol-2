@@ -1,5 +1,6 @@
 import type { Metres } from '../../engine/dream.ts'
 import type { Solid } from '../../engine/physics.ts'
+import { planStairwell, stairwellBelow, STAIRS } from './stairwell.ts'
 import { PLAZA_HEIGHT } from './valley.ts'
 
 /** The café's lower terrace is at the front, by the balustrade. Steps at the right lead down to it from the upper one, which ends in a low stone bench. */
@@ -11,12 +12,18 @@ export const BENCH = { tall: 0.45, deep: 0.5 } as const
 export const RAIL = { tall: 1, thick: 0.42 } as const
 export const PERGOLA = { left: -13.8, right: -3.9, front: -5, back: 7, up: 2.9 } as const
 
+/** The stairs from the mall come up through a hole in the upper terrace, towards the view. */
+const ARRIVAL = { x: 2, z: 5.5 } as const
+export const FROM_MALL = stairwellBelow([ARRIVAL.x, HIGH, ARRIVAL.z], 180)
+export const HOLE = { left: ARRIVAL.x - STAIRS.wide / 2, right: ARRIVAL.x + STAIRS.wide / 2, front: ARRIVAL.z, back: ARRIVAL.z + STAIRS.run * STAIRS.head / STAIRS.rise } as const
+
 export type Run = { from: readonly [x: number, z: number]; to: readonly [x: number, z: number]; y: number }
 /** Stretches of balustrade. All of them run along x or z. */
 export const rails: readonly Run[] = [
   { from: [TERRACE.left, TERRACE.front], to: [TERRACE.right, TERRACE.front], y: LOW },
   { from: [TERRACE.left, TERRACE.front], to: [TERRACE.left, TERRACE.edge], y: LOW }, { from: [TERRACE.right, TERRACE.front], to: [TERRACE.right, TERRACE.edge], y: LOW },
   { from: [TERRACE.left, TERRACE.edge], to: [TERRACE.left, TERRACE.back], y: HIGH }, { from: [TERRACE.right, TERRACE.edge], to: [TERRACE.right, TERRACE.back], y: HIGH },
+  { from: [HOLE.left - 0.24, HOLE.front + 0.3], to: [HOLE.left - 0.24, HOLE.back + 0.24], y: HIGH }, { from: [HOLE.right + 0.24, HOLE.front + 0.3], to: [HOLE.right + 0.24, HOLE.back + 0.24], y: HIGH }, { from: [HOLE.left - 0.24, HOLE.back + 0.24], to: [HOLE.right + 0.24, HOLE.back + 0.24], y: HIGH },
 ]
 export const benches = [[TERRACE.left, STEPS.from], [STEPS.to, TERRACE.right]] as const
 export const pillars = [PERGOLA.left, (PERGOLA.left + PERGOLA.right) / 2, PERGOLA.right].flatMap(x => [[x, PERGOLA.front, LOW], [x, PERGOLA.back, HIGH]] as const)
@@ -36,7 +43,9 @@ export const planPlaza = (): Solid[] => {
   const slope = Math.atan(rise / run)
   const thick = 0.3
   return [
-    between([left - 1, right + 1], [LOW - 1, LOW], [front - 1, edge]), between([left - 1, right + 1], [LOW - 1, HIGH], [edge, back + 1]),
+    between([left - 1, right + 1], [LOW - 1, LOW], [front - 1, edge]), 
+    ...([[[left - 1, HOLE.left], [edge, back + 1]], [[HOLE.right, right + 1], [edge, back + 1]], [[HOLE.left, HOLE.right], [edge, HOLE.front]], [[HOLE.left, HOLE.right], [HOLE.back, back + 1]]] as const).map(([x, z]) => between(x, [HIGH - 0.4, HIGH], z)),
+    ...planStairwell(FROM_MALL),
     { centre: [(STEPS.from + STEPS.to) / 2, LOW + rise / 2 - thick / 2 / Math.cos(slope), edge - run / 2], size: [STEPS.to - STEPS.from, thick, Math.hypot(run, rise)], turn: [-slope * 180 / Math.PI, 0, 0] },
     ...rails.map(({ from, to, y }) => between([from[0] - 0.2, to[0] + 0.2], [y, y + RAIL.tall + 1.5], [from[1] - 0.2, to[1] + 0.2])),
     ...benches.map(([from, to]) => between([from, to], [LOW, HIGH + BENCH.tall], [edge, edge + BENCH.deep])),

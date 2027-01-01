@@ -10,7 +10,8 @@ import { buildStairwell } from './concrete-stairs.ts'
 import { buildHall } from './mall-hall.ts'
 import { FROM_STATION, MALL, planMall, TO_PLAZA } from './mall-plan.ts'
 import { buildOutlook, WATER } from './outlook.ts'
-import { inStairwell } from './stairwell.ts'
+import { FROM_MALL } from './plaza-plan.ts'
+import { carryOver, inStairwell } from './stairwell.ts'
 
 /** The sun's compass angle in the sky photo, in radians. */
 const SUN_IN_PHOTO = 0.629
@@ -27,10 +28,11 @@ const withoutSun = (photo: DataTexture): DataTexture => {
   return photo
 }
 
+const FILM = { exposure: 2.25, balance: [1.05, 1, 0.93] } as const
 /** What the light in the stairwells looks like from the landing. */
-export const DAYLIGHT = new Color(0.9, 1, 1.15).multiplyScalar(1.5)
-export const SUNSET = new Color(1.25, 0.95, 0.8).multiplyScalar(1.4)
-export const UNDERGROUND = new Color(0.75, 0.95, 0.9).multiplyScalar(0.7)
+export const DAYLIGHT = new Color(0.9, 1, 1.12).multiplyScalar(5)
+export const SUNSET = new Color(1.3, 0.95, 0.72).multiplyScalar(4)
+export const UNDERGROUND = new Color(1, 0.97, 0.94).multiplyScalar(3.4)
 
 /** An abandoned mall between the station and the plaza, with one side open to the river. */
 export const mall: DreamScene = {
@@ -50,7 +52,7 @@ export const mall: DreamScene = {
     scene.background = noon
     scene.backgroundRotation.set(0, turn, 0)
 
-    const [{ hall, floor, props, details }, { outlook, rough }, arrival, exit] = await Promise.all([buildHall(), buildOutlook(stage.renderer), buildStairwell(FROM_STATION, { below: UNDERGROUND, above: DAYLIGHT }), buildStairwell(TO_PLAZA, { below: DAYLIGHT, above: SUNSET })])
+    const [{ hall, floor, props, details }, { outlook, rough }, arrival, exit] = await Promise.all([buildHall(), buildOutlook(stage.renderer), buildStairwell(FROM_STATION, { below: UNDERGROUND, above: DAYLIGHT }, FILM), buildStairwell(TO_PLAZA, { below: DAYLIGHT, above: SUNSET }, FILM)])
     openToSky(outlook, noon, turn, 1)
     const { water, flow } = pourWater(scene, { width: 7000, depth: 260, sky: noon, toSun: TO_SUN, sunlight: new Color(1, 0.95, 0.85).multiplyScalar(0.5), mud: new Color('#1d4a5c').multiplyScalar(0.55), haze: new Color('#a8c4e0').multiplyScalar(0.8) })
     water.position.set(0, WATER.y, (WATER.near + WATER.far) / 2)
@@ -73,13 +75,13 @@ export const mall: DreamScene = {
     hall.traverse(part => part.layers.set(DRAWN_ONCE))
     for (const part of hall.children) reflectOnly(part, surroundings, part === props ? 0.25 : 0.8)
     liftBaked(hall, new Color(4, 3.5, 3))
-    polish(scene, floor, { eye: stage.camera, sky: noon, unseen: [water], wet: 0.36 })
+    polish(scene, floor, { eye: stage.camera, sky: noon, unseen: [water], wet: 0.36, dusty: 1 })
 
     return {
       scene, solids: planMall(),
       sight: { near: 0.1, far: 6000 },
       air: { toSun: TO_SUN, bright: new Color('#c4d8ec').multiplyScalar(0.8), dim: new Color('#9dbde0').multiplyScalar(0.75), skyBright: new Color(0.6, 0.85, 1.15), skyDim: new Color(0.52, 0.8, 1.2), disc: { colour: new Color(8, 8, 7), wide: 0.5 }, density: 0.00013, thinsBy: 300 },
-      look: { film: 'video', exposure: 2.25, bloom: 0.08, grain: 0.035, vignette: 0.3, saturation: 0.3, contrast: 0.08, fringe: 0.0004, balance: [1.05, 1, 0.93] },
+      look: { film: 'video', ...FILM, bloom: 0.08, grain: 0.035, vignette: 0.3, saturation: 0.3, contrast: 0.08, fringe: 0.0004 },
       begin() {
         let stepped = 0
         return {
@@ -92,6 +94,7 @@ export const mall: DreamScene = {
             }
             return inStairwell(TO_PLAZA, player.feet).z < -0.25 && player.feet.x > MALL.right ? 'leaving' : 'staying'
           },
+          handOver: player => carryOver(player.pose, TO_PLAZA, FROM_MALL),
         }
       },
     }

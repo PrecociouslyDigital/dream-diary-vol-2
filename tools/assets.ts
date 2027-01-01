@@ -90,6 +90,7 @@ type Kind = 'models' | 'materials' | 'skies' | 'sounds' | 'libraries'
 const credits: (Omit<Credit, 'license'> & { license: Credit['license'] | 'MIT' | 'OFL' | 'Apache'; kind: Kind; name: string })[] = [
   { kind: 'libraries', name: 'ezTree', title: 'EZ-Tree', author: 'Daniel Greenheck', license: 'MIT', url: 'https://github.com/dgreenheck/ez-tree' },
   { kind: 'libraries', name: 'googleSansFlex', title: 'Google Sans Flex', author: 'Google', license: 'OFL', url: 'https://fonts.google.com/specimen/Google+Sans+Flex' },
+  { kind: 'libraries', name: 'shareTechMono', title: 'Share Tech Mono', author: 'Carrois Type Design', license: 'OFL', url: 'https://fonts.google.com/specimen/Share+Tech+Mono' },
   { kind: 'libraries', name: 'materialDesignIcons', title: 'Material Design Icons', author: 'Pictogrammers', license: 'Apache', url: 'https://pictogrammers.com/library/mdi/' },
 ]
 const failures: string[] = []

@@ -1,14 +1,18 @@
 import { Vector3 } from 'three'
 import type { DreamScene } from '../../engine/dream.ts'
 import { footstep, listenFrom } from '../../engine/sound.ts'
-import { HIGH, planPlaza } from './plaza-plan.ts'
+import { FROM_MALL, HIGH, LOW, planPlaza } from './plaza-plan.ts'
 import { BEGINNING, isSettled, look } from './settle.ts'
+import { STAIRS } from './stairwell.ts'
 import { ARCH } from './valley.ts'
 import { loadView } from './view.ts'
 
 const TO_ARCH = new Vector3(ARCH.x, 0, ARCH.z).normalize()
 
-/** The view from the café. It ends once someone has stood and taken it in. */
+/** How far down the stairs someone goes before they have turned their back on the plaza. */
+const GONE = HIGH - STAIRS.rise * 0.45
+
+/** The view from the café. It ends once someone has stood and taken it in, or if they go back down towards the mall. */
 export const plaza: DreamScene = {
   name: 'plaza',
   shot: { feet: [0, HIGH, 1.5], yaw: -6, pitch: -2, fov: 60 },
@@ -17,6 +21,7 @@ export const plaza: DreamScene = {
     arch: { shot: { feet: [0, HIGH, 1.5], yaw: -1, pitch: 9, fov: 30 }, picturedAt: 0 },
     city: { shot: { feet: [0, HIGH, 1.5], yaw: -14, pitch: -5, fov: 24 }, picturedAt: 0 },
     back: { shot: { feet: [0, HIGH, 2], yaw: 165, pitch: 2, fov: 70 }, picturedAt: 0 },
+    stairs: { shot: { feet: [2, HIGH - 2.6, 10.3], yaw: 0, pitch: 12, fov: 66 }, picturedAt: 0 },
     above: { shot: { feet: [0, 420, 260], yaw: 0, pitch: -32, fov: 60 }, picturedAt: 0 },
   },
   async load(stage) {
@@ -29,6 +34,7 @@ export const plaza: DreamScene = {
         let gaze = BEGINNING
         let stepped = 0
         let walked = 0
+        let hasArrived = false
         return {
           update(seconds, player) {
             pass(seconds)
@@ -39,6 +45,10 @@ export const plaza: DreamScene = {
             }
             const speed = seconds > 0 ? (player.metresWalked - walked) / seconds : 0
             walked = player.metresWalked
+            const { y } = player.feet
+            hasArrived ||= y > HIGH - 0.2
+            if (hasArrived && y < GONE && y < LOW - 0.5) return 'leaving'
+            if (y < LOW - 0.5) return 'staying'
             gaze = look(gaze, { seconds, speed, facing: player.looking.setY(0).normalize().dot(TO_ARCH) })
             return isSettled(gaze) ? 'leaving' : 'staying'
           },

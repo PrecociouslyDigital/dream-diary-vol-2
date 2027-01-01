@@ -5,15 +5,18 @@ import { patch } from './light.ts'
 type Polish = {
   /** The camera that sees the reflection. */
   eye: Camera
-  sky: Texture
+  /** The scene's background. */
+  sky: Texture | Color
   /** Things the floor can't reflect, such as water far below it. They aren't drawn twice. */
   unseen: readonly Object3D[]
   /** How much of the floor is under puddles, from 0 to 1. */
   wet: number
+  /** How dusty it is, from 0 to 1. */
+  dusty: number
 }
 
 /** Makes a flat floor mirror the room, more so at a low angle. Dust dulls it in patches, and puddles lie on it. Call it after any baking, because it draws the scene a second time. The floor can be in several parts, at about the same height. */
-export const polish = (scene: Scene, parts: readonly [Mesh, ...Mesh[]], { eye, sky, unseen, wet }: Polish) => {
+export const polish = (scene: Scene, parts: readonly [Mesh, ...Mesh[]], { eye, sky, unseen, wet, dusty }: Polish) => {
   const mirror = new Reflector(new PlaneGeometry(1, 1), { textureWidth: 1024, textureHeight: 576, clipBias: 0.001, multisample: 0 })
   mirror.rotation.x = -Math.PI / 2
   const [floor] = parts
@@ -37,7 +40,7 @@ export const polish = (scene: Scene, parts: readonly [Mesh, ...Mesh[]], { eye, s
     for (const part of hidden) part.visible = true
     toMirror.multiplyMatrices(textureMatrix.value, flat)
   }
-  for (const part of parts) patch(part, `polished ${wet}`, shader => {
+  for (const part of parts) patch(part, `polished ${wet} ${dusty}`, shader => {
     Object.assign(shader.uniforms, { mirrored: tDiffuse, toMirror: { value: toMirror } })
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
 	uniform sampler2D mirrored;
@@ -50,7 +53,7 @@ export const polish = (scene: Scene, parts: readonly [Mesh, ...Mesh[]], { eye, s
 	}
 	void main() {
 		vec3 floorAt = ( ( vec4( - vViewPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
-		float dust = smoothstep( 0.25, 0.8, patchy( floorAt.xz * 0.55 ) * 0.5 + patchy( floorAt.xz * 2.1 ) * 0.3 + patchy( floorAt.xz * 9.0 ) * 0.2 );
+		float dust = ${dusty.toFixed(2)} * smoothstep( 0.25, 0.8, patchy( floorAt.xz * 0.55 ) * 0.5 + patchy( floorAt.xz * 2.1 ) * 0.3 + patchy( floorAt.xz * 9.0 ) * 0.2 );
 		float pool = patchy( floorAt.xz * 0.31 + 7.0 ) * 0.7 + patchy( floorAt.xz * 1.3 ) * 0.25 + patchy( floorAt.xz * 5.0 ) * 0.05;
 		float puddle = smoothstep( ${(1 - wet).toFixed(3)}, ${(1 - wet + 0.025).toFixed(3)}, pool );`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tdiffuseColor.rgb = mix( mix( diffuseColor.rgb, vec3( 0.34, 0.32, 0.28 ), dust * 0.4 ), diffuseColor.rgb * 0.5, puddle );')
@@ -68,5 +71,5 @@ export const polish = (scene: Scene, parts: readonly [Mesh, ...Mesh[]], { eye, s
 	}
 	#include <opaque_fragment>`)
   })
-  for (const material of parts.flatMap(part => part.material)) if (material instanceof MeshStandardMaterial) Object.assign(material, { envMapIntensity: 0, roughness: 1, emissive: new Color(0) })
+  for (const material of parts.flatMap(part => part.material)) if (material instanceof MeshStandardMaterial) Object.assign(material, { envMapIntensity: 0, roughness: 1 })
 }

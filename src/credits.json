@@ -976,6 +976,14 @@
     "url": "https://polyhaven.com/a/security_camera_01"
   },
   {
+    "kind": "libraries",
+    "name": "shareTechMono",
+    "title": "Share Tech Mono",
+    "author": "Carrois Type Design",
+    "license": "OFL",
+    "url": "https://fonts.google.com/specimen/Share+Tech+Mono"
+  },
+  {
     "kind": "models",
     "name": "cafeBoard",
     "title": "shop_sign1",
