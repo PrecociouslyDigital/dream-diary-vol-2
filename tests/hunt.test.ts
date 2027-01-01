@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Vector3 } from 'three'
 import { isClear, isTimeForHim, nextHunt, type Hunt } from '../src/dreams/boardwalk/hunt.ts'
-import { DECK, doors, fencePosts, findPath, isFence, isFloor, isShopWall, planSolids, randomFloor, shops } from '../src/dreams/boardwalk/village.ts'
+import { DECK, doors, fencePosts, findPath, isFence, isFloor, isShopWall, planSolids, randomFloor, SHOPFRONT, shops } from '../src/dreams/boardwalk/village.ts'
 import { dice } from '../src/engine/kit.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
 import { walk } from './walk.ts'
@@ -159,5 +159,29 @@ test('a shut door stops you and an open one lets you through', () => {
     walk(body, [[-6, door.z + 0.5]])
     assert.equal(body.feet.x < -5, isOpen)
     body.dispose()
+  }
+})
+
+test('you bump your head on an awning, and can still walk and jump everywhere else', () => {
+  const LEAP = { speed: 8.4, gravity: -28 }
+  const TALL = 1.7
+  const jump = (x: number, z: number) => {
+    const body = new Body(planSolids(), [x, DECK.y, z], doors)
+    let [highest, airborne] = [0, 0]
+    for (let time = 0; time < 1.2; time += 1 / 60) {
+      body.walk(new Vector3(), 1 / 60, highest < 0.1 ? LEAP : undefined)
+      highest = Math.max(highest, body.feet.y - DECK.y)
+      if (body.feet.y - DECK.y > 0.05) airborne += 1 / 60
+    }
+    body.dispose()
+    return { highest, airborne }
+  }
+  const free = jump(0.5, 0.5)
+  assert.ok(free.highest > 1.1)
+  for (const { from, width } of shops) for (const [out, underside] of [[1.5, 3], [2.3, 2.5]] as const) for (const z of [from + 0.6, from + width / 2]) {
+    const { highest, airborne } = jump(SHOPFRONT + out, z)
+    assert.ok(highest + TALL < underside + 0.02, `went ${(highest + TALL - underside).toFixed(2)} into the awning at ${z}`)
+    // A full jump only just fits under the higher step.
+    if (underside < 3) assert.ok(airborne < free.airborne * 0.85, 'hung in the air under the awning')
   }
 })

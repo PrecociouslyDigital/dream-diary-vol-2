@@ -1,3 +1,4 @@
+import type { Metres } from '../../engine/dream.ts'
 import { dice } from '../../engine/kit.ts'
 import type { Blocks, Skin } from './blocks.ts'
 
@@ -50,6 +51,12 @@ export const furniture = ({ from, width }: Pick<Shop, 'from' | 'width'>, front: 
 
 const STOREY = 4
 
+/** Measured in blocks, out from the shop's front and up from its floor. */
+const AWNING = [{ out: [1, 2], up: [3, 3.5] }, { out: [2, 2.5], up: [2.5, 3] }] as const
+/** The steps of a shop's awning, each as wide as the shop. */
+export const awningSteps = ({ from, width }: Pick<Shop, 'from' | 'width'>, front: number, floor: number): { from: Metres; to: Metres }[] =>
+  AWNING.map(({ out, up }) => ({ from: [front + out[0], floor + up[0], from], to: [front + out[1], floor + up[1], from + width] }))
+
 /** Builds a shop with its front on the x = `front` side and its floor level with the deck. */
 export const buildShop = (blocks: Blocks, { from, width, storeys, wall, frame, awning, roof }: Shop, front: number, floor: number) => {
   const back = front - DEPTH
@@ -76,10 +83,8 @@ export const buildShop = (blocks: Blocks, { from, width, storeys, wall, frame, a
   }
   blocks.set(front - 3, floor + 2, middle, 'lamp')
 
-  for (let z = from; z < from + width; z++) {
-    const cloth = awning[(z - from) % 2]!
-    blocks.piece(cloth, [front + 1, floor + 3, z], [front + 2, floor + 3.5, z + 1])
-    blocks.piece(cloth, [front + 2, floor + 2.5, z], [front + 2.5, floor + 3, z + 1])
+  for (const { from: [x0, y0], to: [x1, y1] } of awningSteps({ from, width }, front, floor)) {
+    for (let z = from; z < from + width; z++) blocks.piece(awning[(z - from) % 2]!, [x0, y0, z], [x1, y1, z + 1])
   }
   if (roof === 'gable') {
     for (let step = 0; step <= Math.floor(width / 2); step++) for (let x = back; x <= front; x++) {

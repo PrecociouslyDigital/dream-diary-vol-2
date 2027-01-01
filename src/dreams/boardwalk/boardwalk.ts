@@ -12,7 +12,7 @@ import { explored, isTimeForHim, nextHunt, type Hunt } from './hunt.ts'
 import { pigman } from './pigman.ts'
 import { buildShop, DEPTH } from './shops.ts'
 import { play } from './sounds.ts'
-import { DECK, doors, fencePosts, isFence, isShopWall, planSolids, RAILING, SHOPFRONT, shops, type Door } from './village.ts'
+import { awningAt, DECK, doors, fencePosts, isFence, isShopWall, planSolids, RAILING, SHOPFRONT, shops, type Door } from './village.ts'
 
 const [LEFT, RIGHT] = [-90, 130]
 const WATER = 0.875
@@ -193,6 +193,7 @@ export const boardwalk: DreamScene = {
     water: { shot: { feet: [1.6, FLOOR, 8], yaw: -75, pitch: -30, fov: 72 }, picturedAt: 1 },
     gap: { shot: { feet: [0.6, FLOOR, -7.6], yaw: 88, pitch: -6, fov: 72 }, picturedAt: 1 },
     end: { shot: { feet: [0.2, FLOOR, 99], yaw: 176, pitch: -4, fov: 72 }, picturedAt: 1 },
+    awning: { shot: { feet: [-1, FLOOR, 2], yaw: 60, pitch: 20, fov: 72 }, picturedAt: 1 },
     door: { shot: { feet: [-1.3, FLOOR, 5], yaw: 75, pitch: -14, fov: 72 }, picturedAt: 1 },
   },
   async load() {
@@ -216,6 +217,8 @@ export const boardwalk: DreamScene = {
       const door = doorAt(x, y, z)
       if (door) return doorBox(door)
       if (blocks.has(x, y, z)) return { from: [x, y, z], to: [x + 1, y + 1, z + 1] }
+      const awning = awningAt(x, y, z)
+      if (awning) return awning
       return y === FLOOR && isFence({ x, z }) ? { from: [x + 0.375, y, z + 0.375], to: [x + 0.625, y + 1, z + 0.625] } : undefined
     }
 

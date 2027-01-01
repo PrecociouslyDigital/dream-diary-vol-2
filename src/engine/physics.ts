@@ -111,6 +111,8 @@ export class Body {
       x: velocity.x * seconds, y: (climb === 0 ? this.#falling : climb) * seconds, z: velocity.z * seconds,
     }, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC)
     const step = this.#controller.computedMovement()
+    // A bump on the head ends a leap.
+    if (this.#falling > 0 && step.y < this.#falling * seconds / 2) this.#falling = 0
     this.feet.add(step)
     this.#self.setNextKinematicTranslation({ x: this.feet.x, y: this.feet.y + FEET_TO_CENTRE, z: this.feet.z })
     this.#tick(seconds, velocity)

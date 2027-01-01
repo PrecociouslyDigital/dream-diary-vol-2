@@ -63,7 +63,7 @@ test('his arms rest on the table without going through it', async () => {
     const heights = Array.from({ length: after.count }, (_, i) => i).filter(i => isArm(i) && Math.sign(before.getX(i)) === side && after.getZ(i) > edge).map(i => after.getY(i) - top)
     const lowest = Math.min(...heights)
     assert.ok(lowest > -0.002, `one arm is ${(-lowest * 100).toFixed(1)} cm into the table`)
-    // The cheek rests on the other hand, so only the left one lies down.
+    // Only the left hand lies on the table. The right one holds his cheek.
     if (side > 0) assert.ok(lowest < 0.01, 'his hand floats above the table')
   }
 })

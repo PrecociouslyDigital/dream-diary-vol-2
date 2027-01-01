@@ -1,6 +1,6 @@
 import pathfinding from 'pathfinding'
 import type { Gate, Solid } from '../../engine/physics.ts'
-import { DEPTH, furniture, planShops, type Shop } from './shops.ts'
+import { awningSteps, DEPTH, furniture, planShops, type Shop } from './shops.ts'
 
 /** The deck runs along z, from `far` to `near`. */
 export const DECK = { y: 2, far: -150, near: 110, left: -3, right: 2 }
@@ -40,6 +40,13 @@ const fenced = new Set(fencePosts.map(key))
 export const isFence = (cell: Cell): boolean => fenced.has(key(cell))
 export const isShopWall = ({ x, z }: Cell): boolean => x >= BACK && x <= SHOPFRONT && shops.some(s => z >= s.from && z < s.from + s.width)
 
+const awnings = shops.flatMap(shop => awningSteps(shop, SHOPFRONT, DECK.y))
+/** The bit of awning inside one block, if there is any. */
+export const awningAt = (x: number, y: number, z: number) => {
+  const step = awnings.find(({ from, to }) => x === from[0] && y === Math.floor(from[1]) && z >= from[2] && z < to[2])
+  return step && { from: [x, step.from[1], z] as const, to: [step.to[0], step.to[1], z + 1] as const }
+}
+
 const furnitureIn = (shop: Shop) => furniture(shop, SHOPFRONT)
 
 /** The height of a fence collider. It is taller than the drawn fence, which you could jump over. */
@@ -55,6 +62,9 @@ export const planSolids = (): Solid[] => [
   ...fences.map(({ from, to }) => from.x === to.x
     ? box(from.x + 0.375, from.x + 0.625, from.z, to.z + 1, FENCE)
     : box(from.x, to.x + 1, from.z + 0.375, from.z + 0.625, FENCE)),
+  ...awnings.map(({ from, to }): Solid => ({
+    centre: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2], size: [to[0] - from[0], to[1] - from[1], to[2] - from[2]],
+  })),
   ...shops.flatMap((shop, i): Solid[] => {
     const { from, width } = shop
     const end = from + width
