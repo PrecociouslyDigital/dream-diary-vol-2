@@ -1,6 +1,8 @@
 import { mdiAirplaneLanding, mdiCalendarBlank, mdiChevronDown, mdiMapMarkerOutline } from '@mdi/js'
 import { CanvasTexture, Color, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type PerspectiveCamera } from 'three'
 import { icon, loadPen, pill, write, type Pen } from '../../engine/pen.ts'
+import { notify } from '../../engine/sound.ts'
+import { REMINDER } from './metro-plan.ts'
 
 const INK = { card: '#1d2430', quiet: '#2b3443', text: '#eef1f6', soft: '#aab4c4', flight: '#3f7c86', onFlight: '#e9fbfd', meeting: '#ffb98a', onMeeting: '#3a1c08', now: '#ff8a5c' } as const
 /** In pixels of the picture. */
@@ -47,8 +49,8 @@ const plan = (today: Date): Row[] => {
   ]
 }
 
-/** When it comes and goes, in seconds. Each row follows the one above it by `stagger`. */
-const TIMES = { from: 1, to: 12, opens: 0.55, closes: 0.28, stagger: 0.06, row: 0.3 } as const
+/** In seconds. Each row follows the one above it by `stagger`. */
+const TIMES = { ...REMINDER, opens: 0.55, closes: 0.28, stagger: 0.06, row: 0.3 } as const
 /** Starts fast and lands softly, like Material's animations for things coming on screen. */
 const settle = (t: number) => 1 - (1 - MathUtils.clamp(t, 0, 1)) ** 4
 const rush = (t: number) => MathUtils.clamp(t, 0, 1) ** 3
@@ -99,6 +101,7 @@ export const buildReminder = async () => {
     reset(isOver: boolean) { clock = isOver ? TIMES.to + 1 : 0 },
     /** Call it once the eye is where it will be drawn from. */
     update(seconds: number, eye: PerspectiveCamera) {
+      if (clock < TIMES.from - 0.12 && clock + seconds >= TIMES.from - 0.12) notify()
       clock += seconds
       const since = clock - TIMES.from
       panel.visible = since > 0 && clock < TIMES.to + TIMES.closes

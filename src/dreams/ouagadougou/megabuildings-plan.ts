@@ -8,8 +8,8 @@ export type Mega = { at: Metres; turn: number; wide: number; deep: number; tall:
 /** It stands in front of the arch, on the left as seen from the café. */
 const PYRAMID = { x: -625, z: -2480, wide: 430, tall: 400 } as const
 
-/** How high the towers behind the arch look from the plaza, as slopes: beside the sun, and at the sides of the opening. */
-const SKYLINE = { middle: 0.055, sides: 0.165 } as const
+/** How high the towers behind the arch look from the plaza, as slopes. Most are in a low, ragged band. A few odd ones stand out of it. */
+const SKYLINE = { band: [0.022, 0.058], odd: [0.07, 0.1] } as const
 
 /** The city on the horizon, past the bend in the river. It is lowest under the sun. */
 const planHorizon = (random: ReturnType<typeof dice>): Mega[] => {
@@ -20,7 +20,7 @@ const planHorizon = (random: ReturnType<typeof dice>): Mega[] => {
     if (inland < 70 || Math.abs(atX) > ARCH.across * atZ / ARCH.z || random.chance(0.45)) continue
     const aside = Math.min(1, Math.abs(atX - ARCH.x * atZ / ARCH.z) / 900)
     const isTall = random.chance(0.16)
-    const slope = isTall ? random.between(0.022, 0.034) + 0.045 * aside : random.between(0.008, 0.016) + 0.012 * aside
+    const slope = isTall ? random.between(0.022, 0.036) + 0.03 * aside : random.between(0.007, 0.021) + 0.01 * aside
     const wide = random.between(55, 105)
     city.push({ at: [atX, ground(atX, atZ), atZ], turn: random.between(-30, 30), wide, deep: wide * random.between(0.6, 0.9), tall: -atZ * slope, kind: 'block', seed: Math.floor(random.roll() * 1e6) })
   }
@@ -64,9 +64,10 @@ export const planMegabuildings = (): Mega[] => {
     const shows = ARCH.across * z / ARCH.z
     if (Math.abs(x - ARCH.x) - half > shows || ground(x, z) > 60) continue
     if (built.some(other => Math.hypot(other.at[0] - x, other.at[2] - z) < half + Math.hypot(other.wide, other.deep) / 2 + 20)) continue
-    // Lower towards the middle, so that the two sides frame the sun.
-    const aside = Math.min(1, Math.max(0, (Math.abs(x - ARCH.x) / shows - 0.5) * 2.2))
-    const tall = Math.hypot(x, z) * (SKYLINE.middle + (SKYLINE.sides - SKYLINE.middle) * aside) * random.between(0.66, 1)
+    const aside = Math.abs(x - ARCH.x) / shows
+    const isOdd = aside > 0.62 && random.chance(0.2)
+    const [least, most] = SKYLINE[isOdd ? 'odd' : 'band']
+    const tall = Math.hypot(x, z) * random.between(least, most)
     built.push({ at: [x, ground(x, z), z], turn: onRiver(along, 0).turn + 90 + random.between(-20, 20), wide, deep, tall, kind, seed: Math.floor(random.roll() * 1e6) })
   }
   const free = planHorizon(random).filter(({ at, wide }) => !isUnderMega(built, at[0], at[2], wide / 2))

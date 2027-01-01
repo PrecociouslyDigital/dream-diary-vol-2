@@ -21,7 +21,7 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 - The ivy hangs longest down the sides of the opening. It never hangs into empty air.
 - The dreamer did not like trees made of balls of leaves. The forest is flat pictures of whole trees.
 - It is a working bridge. Cars drive over it, and the road carries on as a freeway.
-- There are arcologies and tall towers in the same concrete and ivy, which the dreamer called "kind of cyberpunky". The towers stand behind the arch. They are tallest at the sides of its opening and step down towards the sun. The river bends away past the arch, so a far-off city closes the horizon. In front of the arch there is one stepped pyramid on the left bank. Three blocks of fancy apartments stick out of the cliff on the right, halfway up, to balance it.
+- There are arcologies and tall towers in the same concrete and ivy, which the dreamer called "kind of cyberpunky". The towers stand behind the arch. Together with a far-off city they make a low, uneven skyline, with a few odd towers away from the sun. The river bends away past the arch, so the city closes the horizon. In front of the arch there is one stepped pyramid on the left bank. Three blocks of fancy apartments stick out of the cliff on the right, halfway up, to balance it.
 - The ground between the buildings is covered with low trees. Bare gaps were distracting.
 - The city below lies along the valley floor and is industrial: concrete blocks, sheds, viaducts and haze. The dreamer first described terraced roofs like southern France, and then dropped them.
 - It is sunset, but the colours are cool. The concrete is a grey just on the blue side of neutral, with no joints or tiles in it.
@@ -35,13 +35,13 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 
 ### The train and the station
 
-- The dream opens on a subway train that is about to pull in. A calendar drops down in the corner. It shows a flight to Ouagadougou that landed this morning, and "Mtg. with President" in an hour.
+- The dream opens on a subway train. After about a second, a notification sounds and a calendar drops down in the corner. Once it has gone, there are about 25 seconds to look around before the train pulls in. It shows a flight to Ouagadougou that landed this morning, and "Mtg. with President" in an hour.
 - The calendar is flat and looks like a phone's, with the day running from top to bottom. The dreamer went through a cyberpunk wireframe and a plain HUD before choosing this.
 - The train and the station are clean and grand, as a showpiece of the utopia. A worn old subway car was wrong.
 - The mosaics and the vault are our own idea. One mosaic shows the arch, before the player has seen it. The dreamer didn't like a clock over the stairs.
 - Three cars fill the platform, so nobody can get onto the track. The doors slide along the outside of the car.
 - There are no ticket gates.
-- A screen over each door says "Next stop: Nemnin" and shows the line. The city has no metro. The stops are real neighbourhoods, in the order you would reach them from the south.
+- A screen over each door says "Next stop: Nemnin". Some windows have a map of the line on them, in fine glowing lines, like a see-through LCD. The rest of the glass is almost invisible. The city has no metro. The stops are real neighbourhoods, in the order you would reach them from the south.
 
 ### The mall
 

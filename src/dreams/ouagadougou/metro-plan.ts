@@ -8,9 +8,11 @@ export const CAR = { length: 22.6, inside: 1.42, doors: [-8.315, -2.785, 2.745, 
 export const cars = [0, -CAR.apart, CAR.apart] as const
 export const TO_MALL = stairwellAbove([STATION.right, 0, 4.4], -90)
 
-/** The train comes out of the tunnel at full speed and brakes to a stop. In metres and seconds. */
+/** When the reminder comes and goes, in seconds. */
+export const REMINDER = { from: 1, to: 8 } as const
+/** The train runs through the tunnel at full speed for a while after the reminder has gone, and then brakes to a stop. In metres and seconds. */
 const [SPEED, BRAKING] = [15, 1.5]
-const CRUISES = 3.2
+export const CRUISES = REMINDER.to + 25
 export const STOPS_AT = CRUISES + SPEED / BRAKING
 export const DOORS = { open: STOPS_AT + 1.1, take: 1.3 } as const
 /** How far the train still has to go. */

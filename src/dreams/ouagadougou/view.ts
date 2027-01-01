@@ -19,6 +19,7 @@ import { buildMegabuilding, type MegaKit } from './megabuildings.ts'
 import { isUnderMega, planMegabuildings, type Mega } from './megabuildings-plan.ts'
 import { buildPlaza } from './plaza.ts'
 import { buildLamps, buildRoads, startTraffic } from './roads.ts'
+import { wornSurface } from './surfaces.ts'
 import { ARCH, fromPlayer, fromRiver, ground, nearestPlayer, planBuildings, PLAZA_HEIGHT, QUAY, room, SUN_SLOPE, type Building } from './valley.ts'
 import { buildQuays, fillWaterfront, sail } from './waterfront.ts'
 
@@ -85,7 +86,13 @@ const plantTrees = (buildings: readonly Building[], megas: readonly Mega[]): Bil
   const trees: Billboard[] = []
   const cellOf = (x: number, z: number) => `${Math.floor(x / 60)},${Math.floor(z / 60)}`
   const standing = Map.groupBy(buildings, ({ at: [x, , z] }) => cellOf(x, z))
-  const isBuilt = (x: number, z: number) => [-60, 0, 60].some(dx => [-60, 0, 60].some(dz => (standing.get(cellOf(x + dx, z + dz)) ?? []).some(({ at, wide, deep }) => Math.hypot(at[0] - x, at[2] - z) < Math.min(wide, deep) / 2 + 2))) || isUnderMega(megas, x, z, -30)
+  /** Whether a building is within `reach` metres of a spot. */
+  const isBuilt = (x: number, z: number, reach: number) => [-60, 0, 60].some(dx => [-60, 0, 60].some(dz => (standing.get(cellOf(x + dx, z + dz)) ?? []).some(({ at, turn, wide, deep }) => {
+    const angle = MathUtils.degToRad(turn)
+    const [east, south] = [x - at[0], z - at[2]]
+    const [across, out] = [east * Math.cos(angle) - south * Math.sin(angle), east * Math.sin(angle) + south * Math.cos(angle)]
+    return Math.hypot(Math.max(0, Math.abs(across) - wide / 2), Math.max(0, Math.abs(out) - deep / 2)) < reach
+  })))
   const [BAND, SIDE] = [400, 2700]
   for (let front = 100; front > ARCH.z - 4500; front -= BAND) {
     // Trees get bigger with distance, and turn into groves, so that fewer of them still make a thick forest.
@@ -104,15 +111,16 @@ const plantTrees = (buildings: readonly Building[], megas: readonly Mega[]): Bil
       const height = ground(x, z)
       const steep = Math.hypot(ground(x + 4, z) - height, ground(x, z + 4) - height) / 4
       const isForest = height > 96 || steep > 0.6
-      // Between the buildings there are only low trees, so that they don't hide the city.
-      if (!isForest && isBuilt(x, z)) continue
+      // Groves are too wide to stand among buildings.
+      if (picture === 'grove' && !isForest && isBuilt(x, z, 1)) continue
       // A steep slope has more surface for the same patch of the map.
       for (let more = isForest ? Math.hypot(1, steep) : size > 1.25 ? 1 : 1.5; more > 0; more--) {
         const [tx, tz] = [x + random.between(-6, 6) * covers, z + random.between(-6, 6) * covers]
         const isInFront = Math.hypot(tx, tz) < 420 && tz < 0 && tx > tz * 0.35
         const wanted = (isForest ? random.between(9, 17) * 1.5 * size : random.between(5, 11) * Math.min(size, 1.6)) * (picture === 'grove' ? GROVE_TALL : 1)
         const tall = isInFront ? Math.min(wanted, room(tx, tz)) : wanted
-        if (tall < 1.2) continue
+        // The crown has to clear the walls, and any balcony or stairs on them.
+        if (tall < 1.2 || (picture === 'tree' && isBuilt(tx, tz, tall * 0.42 + 1.4))) continue
         const player = nearestPlayer(tx, tz)
         trees.push({
           at: new Vector3(tx, ground(tx, tz) - tall * 0.06, tz), towards: new Vector3(player.x, player.z === 0 ? PLAZA_HEIGHT : 0, player.z), tall,
@@ -153,7 +161,9 @@ const build = async (stage: Stage): Promise<View> => {
   const land = new Mesh(await shapeLand(), m.land)
   land.receiveShadow = true
   const quads = new Quads(400)
-  const kit: BuildingKit = { quads, plaster: m.plaster, concrete: m.concrete, tin: m.tin, sheet: m.sheet, facade: m.facade, plain: m.plain, tufts: [] }
+  const [plasterWall, concreteWall, roof] = await Promise.all([wornSurface(m.plaster, 'wall', 3), wornSurface(m.concrete, 'wall', 4), wornSurface(m.concrete, 'roof', 5)])
+  const walls = { plaster: plasterWall, concrete: concreteWall }
+  const kit: BuildingKit = { quads, plaster: m.plaster, concrete: m.concrete, tin: m.tin, sheet: m.sheet, facade: m.facade, plain: m.plain, walls, roof, tufts: [] }
   const megas = planMegabuildings()
   const megaKit: MegaKit = { quads, concrete: m.arch, facade: m.facade, plain: m.plain, clumps: [], strands: [] }
   for (const mega of megas) {

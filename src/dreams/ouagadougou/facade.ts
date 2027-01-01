@@ -1,5 +1,6 @@
 import { CanvasTexture, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three'
 import { dice } from '../../engine/kit.ts'
+import { normalsFrom } from './surfaces.ts'
 
 /** One window's share of a wall, in metres. */
 export const BAY = { wide: 3, tall: 3.2 } as const
@@ -34,6 +35,19 @@ export const facadeMaterial = (): MeshStandardMaterial => {
     if (isRecessed) fill('#8b8b8b', x + 2, y + 44, 60, 14)
     else if (random.chance(0.45)) fill('#c6c8c8', x + random.between(16, 34), y + 50, 15, 10)
   }
+  // Windows are set back into the wall, and their sills stick out.
+  const height = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }).getContext('2d')!
+  height.fillStyle = '#b0b0b0'
+  height.fillRect(0, 0, canvas.width, canvas.height)
+  for (let row = 0; row < BAYS; row++) for (let column = 0; column < BAYS; column++) {
+    const [x, y] = [column * PIXELS, row * PIXELS]
+    const [left, top, wide, tall] = column % 4 === 3 ? [6, 10, 52, 34] : [12, 14, 40, 30]
+    height.fillStyle = '#202020'
+    height.fillRect(x + left, y + top, wide, tall)
+    height.fillStyle = '#ffffff'
+    height.fillRect(x + left - 3, y + top + tall, wide + 6, 4)
+    height.fillRect(x, y, PIXELS, 3)
+  }
   const [map, emissiveMap] = [canvas, lit].map(picture => {
     const texture = new CanvasTexture(picture)
     texture.wrapS = texture.wrapT = RepeatWrapping
@@ -42,5 +56,9 @@ export const facadeMaterial = (): MeshStandardMaterial => {
     texture.repeat.set(1 / (BAY.wide * BAYS), 1 / (BAY.tall * BAYS))
     return texture
   }) as [CanvasTexture, CanvasTexture]
-  return new MeshStandardMaterial({ map, emissiveMap, emissive: '#ffffff', emissiveIntensity: 1.1, vertexColors: true, roughness: 0.85 })
+  const normalMap = new CanvasTexture(normalsFrom(height, 2))
+  normalMap.wrapS = normalMap.wrapT = RepeatWrapping
+  normalMap.repeat.copy(map.repeat)
+  normalMap.anisotropy = 8
+  return new MeshStandardMaterial({ map, normalMap, emissiveMap, emissive: '#ffffff', emissiveIntensity: 1.1, vertexColors: true, roughness: 0.85 })
 }

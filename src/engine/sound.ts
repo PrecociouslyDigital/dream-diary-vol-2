@@ -47,6 +47,22 @@ export const ringBell = (volume = 0.16) => {
   }
 }
 
+/** Two quick wooden notes, like a message arriving on a phone. */
+export const notify = (volume = 0.16) => {
+  const context = audio()
+  for (const [delay, frequency] of [[0, 1175], [0.13, 1760]] as const) for (const [ratio, share, seconds] of [[1, 1, 0.5], [3.9, 0.22, 0.09]] as const) {
+    const start = context.currentTime + delay
+    const tone = new OscillatorNode(context, { frequency: frequency * ratio })
+    const fade = new GainNode(context, { gain: 0 })
+    fade.gain.setValueAtTime(0, start)
+    fade.gain.linearRampToValueAtTime(volume * share, start + 0.004)
+    fade.gain.exponentialRampToValueAtTime(0.0001, start + seconds)
+    tone.connect(fade).connect(speakers('sfx'))
+    tone.start(start)
+    tone.stop(start + seconds)
+  }
+}
+
 /** Three soft notes, like the ones before an announcement. */
 export const chime = (volume = 0.07) => {
   const context = audio()
@@ -193,11 +209,12 @@ export const playSound = async (id: SoundId, volume = 1, out: AudioNode = speake
   source.start()
 }
 
-/** Plays a recording once, exactly as it was made, for something that is timed to match it. Returns a way to stop it. */
-export const playExactly = (id: SoundId, volume: number): () => void => {
+/** Plays a recording once, exactly as it was made, for something that is timed to match it. It fades in over `fade` seconds. Returns a way to stop it. */
+export const playExactly = (id: SoundId, volume: number, fade = 0): () => void => {
   const context = audio()
   const began = context.currentTime
-  const out = new GainNode(context, { gain: volume })
+  const out = new GainNode(context, { gain: fade > 0 ? 0 : volume })
+  if (fade > 0) out.gain.linearRampToValueAtTime(volume, began + fade)
   out.connect(speakers('sfx'))
   let isOver = false
   void recording(id).then(buffer => {

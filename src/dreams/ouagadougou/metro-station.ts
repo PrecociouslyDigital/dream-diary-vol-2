@@ -1,4 +1,4 @@
-import { Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type Object3D, type Texture } from 'three'
+import { Color, DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type Object3D, type Texture } from 'three'
 import { material, model } from '../../engine/assets.ts'
 import { scatter, type Placement } from '../../engine/kit.ts'
 import { patchOne } from '../../engine/light.ts'
@@ -75,8 +75,10 @@ const buildEnd = (painted: Painted, surface: MeshBasicMaterial, tint: Color, x: 
   }
 }
 
-/** The train comes out of one tunnel, which is long enough to hide the start, and stops with its nose in the next. */
-const TUNNEL = { near: 0.75, far: -4.75, roof: 3.3, springing: 1, behind: 150, ahead: 72, every: 12 } as const
+/** The train runs through one tunnel and stops with its nose in the next. */
+const TUNNEL = { near: 0.75, far: -4.75, roof: 3.3, springing: 1, ahead: 72, every: 12 } as const
+/** How far from the train the tunnel is drawn, in metres. */
+const IN_SIGHT = 84
 /** Its outline, from the far side over the top to the near side. */
 const BORE: readonly (readonly [z: number, y: number])[] = Array.from({ length: 17 }, (_, i) => {
   const [angle, { near, far, roof, springing }] = [Math.PI * (1 - i / 16), TUNNEL]
@@ -85,11 +87,11 @@ const BORE: readonly (readonly [z: number, y: number])[] = Array.from({ length: 
   return [(near + far) / 2 + squared(Math.cos(angle)) * (near - far) / 2, springing + squared(Math.sin(angle)) * (roof - springing)]
 })
 const tunnelLight = (at: Vector3, out: Vector3): Color => {
-  const colour = new Color(0.03, 0.035, 0.045)
+  const colour = new Color(0.065, 0.074, 0.09)
   for (const z of [TUNNEL.near - 0.12, TUNNEL.far + 0.12]) for (const x of [-12, 0, 12]) {
     const way = new Vector3(x + 6, 2.3, z).sub(at)
     const away = way.length()
-    colour.add(new Color(1, 0.85, 0.62).multiplyScalar(1.1 * Math.max(0, way.dot(out) / away * 0.7 + 0.3) / (away ** 2 + 0.25)))
+    colour.add(new Color(1, 0.85, 0.62).multiplyScalar(2.6 * Math.max(0, way.dot(out) / away * 0.7 + 0.3) / (away ** 2 + 0.25)))
   }
   return colour
 }
@@ -130,8 +132,8 @@ const selfLit = (map: Texture | null): MeshStandardMaterial => {
   return material
 }
 
-/** The station and its tunnel, with the light painted on, so that they can slide past the train. `floor` is the marble, for `polish`. */
-export const buildStation = async (): Promise<{ station: Object3D; floor: [Mesh, ...Mesh[]] }> => {
+/** The station and its tunnel, with the light painted on, so that they can slide past the train. `floor` is the marble, for `polish`. `tunnel` stays around the train, and `passBy` moves it for how far the train still has to go. */
+export const buildStation = async (): Promise<{ station: Object3D; tunnel: Object3D; passBy(toGo: number): void; floor: [Mesh, ...Mesh[]] }> => {
   const [rough, pale, dark, rings] = await Promise.all([material('concrete'), material('marble'), material('blackMarble'), model('ringLamp')])
   const unlit = (map: Texture | null) => new MeshBasicMaterial({ map, vertexColors: true, side: DoubleSide })
   const [concrete, marble, black, plain] = [unlit(rough.map), unlit(pale.map), unlit(dark.map), unlit(null)]
@@ -225,7 +227,7 @@ export const buildStation = async (): Promise<{ station: Object3D; floor: [Mesh,
   })
   frame(plain, red, 0, 0.45, 0.06)
   frame(plain, brass, 0.45, 0.04, 0.07)
-  for (const copies of [Array.from({ length: Math.ceil(TUNNEL.behind / TUNNEL.every) }, (_, i) => left - (i + 1) * TUNNEL.every), Array.from({ length: Math.ceil(TUNNEL.ahead / TUNNEL.every) }, (_, i) => right + i * TUNNEL.every)]) for (const x of copies) {
+  for (let x: number = right; x < right + TUNNEL.ahead; x += TUNNEL.every) {
     const copy = tunnel.clone()
     copy.position.x = x
     scene.add(copy)
@@ -255,9 +257,22 @@ export const buildStation = async (): Promise<{ station: Object3D; floor: [Mesh,
     copy.rotation.y = facing > 0 ? 0 : Math.PI
     scene.add(copy)
   }
+  // The same few lengths of tunnel go by over and over, as far as the station's wall.
+  const lengths = Array.from({ length: Math.ceil(IN_SIGHT * 2 / TUNNEL.every) }, () => tunnel.clone())
+  const passing = new Group().add(...lengths)
+  const passBy = (toGo: number) => {
+    const wall = toGo + left
+    const first = MathUtils.euclideanModulo(wall, TUNNEL.every) - IN_SIGHT
+    for (const [i, piece] of lengths.entries()) {
+      piece.position.x = first + i * TUNNEL.every
+      piece.visible = piece.position.x + TUNNEL.every < wall + 0.01
+    }
+    scene.visible = toGo < IN_SIGHT * 2
+  }
+  passBy(0)
   const floor: Mesh[] = []
   const slabs = laid.build()
   slabs.traverse(part => { if (part instanceof Mesh) floor.push(part) })
   scene.add(painted.build(), slabs, hung)
-  return { station: scene, floor: floor as [Mesh, ...Mesh[]] }
+  return { station: scene, tunnel: passing, passBy, floor: floor as [Mesh, ...Mesh[]] }
 }

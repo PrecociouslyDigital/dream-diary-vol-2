@@ -5,16 +5,18 @@ import { polish } from '../../engine/polish.ts'
 import { chime, footstep, listenFrom, loopSound, playExactly } from '../../engine/sound.ts'
 import { buildStairwell, DAYLIGHT, UNDERGROUND } from './concrete-stairs.ts'
 import { FROM_STATION } from './mall-plan.ts'
-import { cars, doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, TO_MALL } from './metro-plan.ts'
+import { cars, CRUISES, doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, TO_MALL } from './metro-plan.ts'
 import { buildTrain } from './metro-train.ts'
 import { buildStation } from './metro-station.ts'
 import { buildReminder } from './reminder.ts'
 import { carryOver, watchLanding } from './stairwell.ts'
 
 const FILM = { exposure: 1.3, balance: [0.94, 0.98, 1.1] } as const
+/** The recording starts a little before the train brakes. */
+const ARRIVAL = { from: CRUISES - 3.2, fade: 1.5 } as const
 const DARK = new Color('#050506')
 
-/** You come round on a train as it pulls into the station, with a meeting to get to. */
+/** You come round on a train, with a meeting to get to. */
 export const metro: DreamScene = {
   name: 'metro',
   shot: { feet: [1.6, 0, STATION.track - 0.45], yaw: 214, pitch: 3, fov: 68 },
@@ -22,14 +24,14 @@ export const metro: DreamScene = {
   closeUps: {
     door: { shot: { feet: [2.745, 0, STATION.track - 0.5], yaw: 180, pitch: 14, fov: 74 }, picturedAt: 2 },
     car: { shot: { feet: [-6, 0, STATION.track], yaw: -90, pitch: -2, fov: 70 }, picturedAt: 1 },
-    arrived: { shot: { feet: [1.6, 0, STATION.track - 0.45], yaw: 205, pitch: -1, fov: 68 }, picturedAt: 17.5 },
-    platform: { shot: { feet: [-10, 0, 3.4], yaw: -84, pitch: 6, fov: 70 }, picturedAt: 18 },
-    tunnel: { shot: { feet: [16, 0, 2.6], yaw: -50, pitch: 2, fov: 70 }, picturedAt: 18 },
+    arrived: { shot: { feet: [1.6, 0, STATION.track - 0.45], yaw: 205, pitch: -1, fov: 68 }, picturedAt: STOPS_AT + 4.5 },
+    platform: { shot: { feet: [-10, 0, 3.4], yaw: -84, pitch: 6, fov: 70 }, picturedAt: STOPS_AT + 4.5 },
+    tunnel: { shot: { feet: [16, 0, 2.6], yaw: -50, pitch: 2, fov: 70 }, picturedAt: STOPS_AT + 4.5 },
   },
   async load(stage) {
     const scene = new Scene()
     scene.background = DARK
-    const [{ station, floor }, stairs, { train, slide, arrive }, reminder] = await Promise.all([buildStation(), buildStairwell(TO_MALL, { below: UNDERGROUND, above: DAYLIGHT }, FILM, 'above'), buildTrain(), buildReminder()])
+    const [{ station, tunnel, passBy, floor }, stairs, { train, slide, arrive, move }, reminder] = await Promise.all([buildStation(), buildStairwell(TO_MALL, { below: UNDERGROUND, above: DAYLIGHT }, FILM, 'above'), buildTrain(), buildReminder()])
     const sliding = new Group().add(station, stairs)
     const lights = cars.flatMap(middle => middle === 0 ? [-8, -2.7, 2.7, 8] : [middle - 7, middle, middle + 7]).map(x => {
       const light = new PointLight(new Color(1, 0.94, 0.84), 4.2, 9, 1.6)
@@ -43,7 +45,7 @@ export const metro: DreamScene = {
     })
     sliding.add(...onPlatform)
     const murk = new HemisphereLight('#dfe8ea', '#8a7f74', 0.5)
-    scene.add(sliding, train, ...lights, murk, reminder.panel)
+    scene.add(sliding, tunnel, train, ...lights, murk, reminder.panel)
     await captureReflections(stage, scene, [0, 1.5, STATION.track], 0.55)
     polish(scene, floor, { eye: stage.camera, sky: DARK, unseen: [], wet: 0, dusty: 0.15 })
     const doors = { solid: planDoors(), isOpen: false }
@@ -55,10 +57,12 @@ export const metro: DreamScene = {
         const hasArrived = from === 'after'
         let [clock, stepped] = [hasArrived ? 60 : 0, 0]
         const hasCrossed = watchLanding(TO_MALL, 'lower')
+        let stopArriving: (() => void) | undefined
         let ride: ReturnType<typeof loopSound> | undefined
         reminder.reset(hasArrived)
         doors.isOpen = hasArrived
         slide(hasArrived ? 1 : 0)
+        move(hasArrived ? 0 : 1)
         arrive(hasArrived)
         return {
           update(seconds, player) {
@@ -66,10 +70,13 @@ export const metro: DreamScene = {
               arrive(true)
               chime()
             }
+            if (!hasArrived && clock < ARRIVAL.from && clock + seconds >= ARRIVAL.from) stopArriving = playExactly('trainArrives', 0.5, ARRIVAL.fade)
             clock += seconds
             const isAboard = player.feet.z < STATION.edge
             ride?.setVolume(0.06 + 0.85 * (speedAt(clock) / 15) ** 0.7 * (isAboard ? 1 : 0))
             sliding.position.x = leftToGo(clock)
+            passBy(leftToGo(clock))
+            move(leftToGo(clock) / leftToGo(0))
             const rock = speedAt(clock) / 15
             player.eye.position.y += Math.sin(clock * 9.1) * Math.sin(clock * 2.3) * 0.006 * rock
             player.eye.rotateZ(MathUtils.degToRad(Math.sin(clock * 3.7) * Math.sin(clock * 1.3) * 0.35 * rock))
@@ -86,7 +93,6 @@ export const metro: DreamScene = {
           },
           startSound() {
             ride = loopSound('trainRide')
-            const stopArriving = hasArrived ? undefined : playExactly('trainArrives', 0.5)
             return () => { ride?.stop(); stopArriving?.() }
           },
           handOver: player => carryOver(player.pose, TO_MALL, FROM_STATION),

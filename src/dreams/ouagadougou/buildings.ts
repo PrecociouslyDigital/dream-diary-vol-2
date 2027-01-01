@@ -5,8 +5,8 @@ import type { Quads, Spot } from '../../engine/quads.ts'
 import { BAY } from './facade.ts'
 import type { Building, Kind } from './valley.ts'
 
-/** `tufts` collects the leaves of roof plants, for the caller to grow. */
-export type BuildingKit = { quads: Quads; plaster: Material; concrete: Material; tin: Material; plain: Material; sheet: Material; facade: Material; tufts: Tuft[] }
+/** `walls` and `roof` are for the big surfaces. `tufts` collects the leaves of roof plants, for the caller to grow. */
+export type BuildingKit = { quads: Quads; plaster: Material; concrete: Material; tin: Material; plain: Material; sheet: Material; facade: Material; walls: { plaster: Material; concrete: Material }; roof: Material; tufts: Tuft[] }
 type Dice = ReturnType<typeof dice>
 type Parts = { kit: BuildingKit; spot: Spot; building: Building; random: Dice; wall: Color }
 
@@ -20,12 +20,13 @@ const FLOOR = BAY.tall
 /** Walls reach this far into the slope. */
 const FOOT = FLOOR * 4
 /** Past these distances, buildings lose their small parts, and their windows are only painted on. */
-const FAR = { details: 420, clutter: 650, edges: 1300 } as const
+const FAR = { sills: 260, details: 420, clutter: 650, edges: 1300 } as const
 
 const GLASS = new Color('#252c32')
 /** Brighter than white, so that it glows. */
 const LAMPLIGHT = new Color('#ffb765').multiplyScalar(5)
 const PALE = new Color('#d9d4c8')
+const SILL = new Color('#b9b2a6')
 
 /** The front, back and two ends. `put` turns metres across, metres up and metres out from a wall into a place on the building. */
 const facesOf = ({ wide, deep }: Building) => ([[wide, deep / 2, 0, 1], [wide, deep / 2, 0, -1], [deep, wide / 2, 1, 1], [deep, wide / 2, 1, -1]] as const).map(([long, out, isEnd, way]) => ({
@@ -33,7 +34,7 @@ const facesOf = ({ wide, deep }: Building) => ([[wide, deep / 2, 0, 1], [wide, d
   put: (across: number, up: number, by: number) => isEnd ? [way * (out + by), up, -way * across] as const : [way * across, up, way * (out + by)] as const,
 }))
 
-const windowsInRows = ({ kit: { plain }, spot: { quad, box }, building, random }: Parts) => {
+const windowsInRows = ({ kit: { plain, concrete }, spot: { quad, box }, building, random }: Parts) => {
   if (building.away > FAR.details) return
   for (const { long, isEnd, put } of facesOf(building)) {
     if (isEnd && random.chance(0.45)) continue
@@ -44,6 +45,12 @@ const windowsInRows = ({ kit: { plain }, spot: { quad, box }, building, random }
       const [across, up] = [(column - (columns - 1) / 2) * gap, floor * FLOOR + 0.95]
       pane(across, gap * 0.34, up - 0.08, up + 1.58, 0.05, PALE)
       pane(across, gap * 0.3, up, up + 1.5, 0.1, random.chance(0.14) ? LAMPLIGHT : GLASS)
+      if (building.away < FAR.sills) {
+        const size = (across: number, tall: number, out: number): readonly [number, number, number] => isEnd ? [out, tall, across] : [across, tall, out]
+        box(concrete, SILL, put(across, up - 0.16, 0.16), size(gap * 0.74, 0.12, 0.34))
+        box(concrete, SILL, put(across, up + 1.55, 0.14), size(gap * 0.74, 0.16, 0.28))
+        quad(plain, PALE, put(across - 0.04, up, 0.12), put(across + 0.04, up, 0.12), put(across + 0.04, up + 1.5, 0.12), put(across - 0.04, up + 1.5, 0.12))
+      }
       if (random.chance(0.3)) {
         // Air conditioners hang under the windows.
         box(plain, PALE, put(across + gap * 0.2, up - 0.75, 0.3), [0.7, 0.55, 0.7])
@@ -107,15 +114,19 @@ const outsideStairs = ({ kit: { plain, concrete }, spot: { box, quad }, building
   }
 }
 
-const flatRoof = ({ kit: { concrete, plain, sheet, tufts }, spot, building, random }: Parts, wall: Color) => {
+const flatRoof = ({ kit: { concrete, plain, sheet, roof, tufts }, spot, building, random }: Parts, wall: Color) => {
   const { wide, deep, tall, away } = building
   const { box, quad } = spot
   const [x, z] = [wide / 2, deep / 2]
-  quad(concrete, new Color(random.pick(ROOFS)), [-x, tall, z], [x, tall, z], [x, tall, -z], [-x, tall, -z])
+  quad(roof, new Color(random.pick(ROOFS)), [-x, tall, z], [x, tall, z], [x, tall, -z], [-x, tall, -z])
   if (away > FAR.edges) return
   for (const end of [-1, 1]) {
     box(concrete, wall, [0, tall, end * (z - 0.12)], [wide, 1, 0.24])
-    box(concrete, wall, [end * (x - 0.12), tall, 0], [0.24, 1, deep])
+    box(concrete, wall, [end * (x - 0.12), tall, 0], [0.24, 1, deep - 0.48])
+    if (away > FAR.details) continue
+    // A coping of stone on the parapet.
+    box(concrete, SILL, [0, tall + 1, end * (z - 0.12)], [wide + 0.2, 0.1, 0.44])
+    box(concrete, SILL, [end * (x - 0.12), tall + 1, 0], [0.44, 0.1, deep - 0.68])
   }
   if (away > FAR.clutter) return
   const spare = () => [random.between(-0.36, 0.36) * wide, random.between(-0.3, 0.3) * deep] as const
@@ -186,7 +197,7 @@ export const buildBuilding = (kit: BuildingKit, building: Building) => {
   const spot = kit.quads.at({ at, turn: [0, turn, 0] })
   const wall = new Color(random.pick(kind === 'flats' || kind === 'tower' ? FLATS : CONCRETE)).multiplyScalar(random.between(0.88, 1.05))
   const isPainted = kind === 'tower' || (kind !== 'works' && building.away > FAR.details)
-  const skin = isPainted ? kit.facade : kind === 'flats' ? kit.plaster : kind === 'works' && random.chance(0.4) ? kit.tin : kit.concrete
+  const skin = isPainted ? kit.facade : kind === 'flats' ? kit.walls.plaster : kind === 'works' && random.chance(0.4) ? kit.tin : kit.walls.concrete
   spot.box(skin, wall, [0, -FOOT, 0], [wide, FOOT + tall, deep])
   KINDS[kind]({ kit, spot, building, random, wall })
 }

@@ -2,11 +2,13 @@ import { Color, Group, MathUtils, MeshStandardMaterial, Mesh } from 'three'
 import { model } from '../../engine/assets.ts'
 import { Batch, block, matrix, sift } from '../../engine/kit.ts'
 import { patchOne } from '../../engine/light.ts'
-import { buildScreens } from './line-map.ts'
+import { buildScreens, buildWindowMap } from './line-map.ts'
 import { CAR, cars, STATION } from './metro-plan.ts'
 
 /** The doors move out first, and then slide along the outside of the car. */
 const DOORS = { out: 0.108, until: 0.3 } as const
+/** The windows with a map on them: one beside each pair of doors. */
+const WINDOWS = { along: [-4.75, 0.78, 6.28], up: 1.45, wide: 1.3 } as const
 const rgb = (hex: string) => `vec3( ${new Color(hex).toArray().map(n => n.toFixed(4)).join()} )`
 
 /** Repaints part of the car by where it is, in place of its worn texture. `paint` is GLSL that sets `diffuseColor.rgb`. It can use `at`, which is metres from the middle of the floor, and `isInside`. */
@@ -33,8 +35,8 @@ const WALLS = `
 		diffuseColor.rgb = mix( diffuseColor.rgb, ${rgb('#b08a4c')}, line );`
 
 /** The train: three cars, clean and well kept, with the doors on the platform side cut free so that they can slide. */
-export const buildTrain = async (): Promise<{ train: Group; slide(open: number): void; arrive(hasArrived: boolean): void }> => {
-  const [whole, screens] = await Promise.all([model('metroCar'), buildScreens()])
+export const buildTrain = async (): Promise<{ train: Group; slide(open: number): void; arrive(hasArrived: boolean): void; move(left: number): void }> => {
+  const [whole, screens, { map, move }] = await Promise.all([model('metroCar'), buildScreens(), buildWindowMap(WINDOWS.wide)])
   whole.applyMatrix4(matrix({ at: [0, -0.1, STATION.track], turn: [0, -90, 0] }))
   whole.updateMatrixWorld(true)
   const plain = { roughnessMap: null, metalnessMap: null, normalMap: null, aoMap: null, metalness: 0, roughness: 0.4 }
@@ -43,12 +45,12 @@ export const buildTrain = async (): Promise<{ train: Group; slide(open: number):
     if (!(part instanceof Mesh) || !(part.material instanceof MeshStandardMaterial)) return
     const { material } = part
     const { name } = material
-    if (name === 'windows') Object.assign(material, { ...plain, transparent: true, opacity: 0.1, map: null, color: new Color('#9fb0ae'), roughness: 0.06, depthWrite: false })
+    if (name === 'windows') Object.assign(material, { ...plain, transparent: true, opacity: 0.035, map: null, color: new Color('#10181a'), roughness: 0.06, depthWrite: false })
     else if (name === 'rails' || name === 'guard' || name === 'material') Object.assign(material, brass)
     else if (name.endsWith('_door')) {
       Object.assign(material, { ...plain, transparent: true, alphaTest: 0.02, depthWrite: true })
       repaint(material, 'door', `${WALLS}
-		if ( texture2D( map, vMapUv, 2.5 ).a < 0.9 ) diffuseColor = vec4( ${rgb('#9fb0ae')}, 0.1 );`)
+		if ( texture2D( map, vMapUv, 2.5 ).a < 0.9 ) diffuseColor = vec4( ${rgb('#10181a')}, 0.035 );`)
     } else if (name.endsWith('_chair')) {
       Object.assign(material, { ...plain, roughness: 0.55 })
       // The texture tells the seats from their frames. Read blurred, it has no scratches.
@@ -102,9 +104,15 @@ export const buildTrain = async (): Promise<{ train: Group; slide(open: number):
     for (const edge of [-1, 1]) folds.add(rubber, block(0.11, top - 0.14, 0.14), { at: [x, top / 2, STATION.track + edge * (wide - 0.07)] })
     for (const y of [-0.07, top]) folds.add(rubber, block(0.11, 0.14, wide * 2), { at: [x, y, STATION.track] })
   }
+  for (const x of WINDOWS.along) for (const side of [-1, 1]) {
+    const copy = map.clone()
+    copy.position.set(x, WINDOWS.up, STATION.track + side * 1.47)
+    copy.rotation.y = side > 0 ? Math.PI : 0
+    car.add(copy)
+  }
   const all = cars.map(x => { const copy = car.clone(); copy.position.x = x; return copy })
   return {
-    train: new Group().add(...all, folds.build()), arrive: screens.arrive,
+    train: new Group().add(...all, folds.build()), arrive: screens.arrive, move,
     slide(open) {
       const [out, along] = [MathUtils.smoothstep(open, 0, DOORS.until) * DOORS.out, MathUtils.smoothstep(open, DOORS.until * 0.8, 1) * CAR.leaf]
       for (const copy of all) for (const { place, way } of leaves) copy.children[place]!.position.set(way * along, 0, out)

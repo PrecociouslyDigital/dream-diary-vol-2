@@ -105,7 +105,7 @@ const landing = ({ at: [x, , z], turn }: Stairwell, aside: number, back: number)
 }
 
 test('the train slows down to a smooth stop, and only then opens its doors', () => {
-  for (let clock = 0; clock < 20; clock += 0.1) {
+  for (let clock = 0; clock < STOPS_AT + 5; clock += 0.1) {
     assert.ok(leftToGo(clock) >= leftToGo(clock + 0.1))
     assert.ok(Math.abs((leftToGo(clock) - leftToGo(clock + 0.001)) / 0.001 - speedAt(clock)) < 0.05, `at ${clock}`)
   }
