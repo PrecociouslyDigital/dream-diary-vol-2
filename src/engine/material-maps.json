@@ -94,5 +94,20 @@
     "color",
     "normal",
     "roughness"
+  ],
+  "hallFloor": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "hallBeam": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "hallTable": [
+    "color",
+    "normal",
+    "roughness"
   ]
 }

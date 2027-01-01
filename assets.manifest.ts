@@ -10,6 +10,8 @@ type Model = {
   /** Flat-shades the model, so that hard edges don't stop it reaching `triangles`. */
   isFlat?: true
   textureSize?: 256 | 512 | 1024 | 2048
+  /** Materials whose shapes are left out. */
+  without?: readonly string[]
   /** Keeps the animations, and the one skeleton with this index. */
   animated?: { skin: number }
 }
@@ -129,6 +131,13 @@ export const manifest = define({
     hydrant: { source: objaverse('0a9b36d36e904aee8b51e978a7c0acfd'), height: 0.8, triangles: 3000 },
     streetBin: { source: objaverse('c5d23e21daef4fc2a62704149f5f9af6'), height: 0.95 },
     trashBag: { source: objaverse('e0e9fb929170400c87c03c49a50ce315'), height: 0.5, triangles: 500, textureSize: 256 },
+
+    oldViking: { source: objaverse('600e821c90e74cc8ae1bb078609327f0'), height: 1.78, textureSize: 2048 },
+    meadHall: { source: objaverse('4533468d63a64f8b816e95d422da078e'), triangles: 50000, textureSize: 512, without: ['Fork_Mat', 'Knife_Mat', 'Spoon_Mat', 'lambert27', 'lambert30'] },
+    lettuceBowl: { source: objaverse('8c1485f88cbe48688a2d14c793a632ca'), height: 0.15, triangles: 9000, without: ['CERAMICA'] },
+    woodenBowl: { source: objaverse('0c84252f66b44ed5a1b48f65bc11b43c'), height: 0.1, textureSize: 512 },
+    woodenFork: { source: objaverse('c181f252549e4da1a4c01fdadf4f77c7'), height: 0.011, textureSize: 256 },
+    tankard: { source: objaverse('222e119436654a498913c10250cc1328'), height: 0.19, textureSize: 512 },
   },
   materials: {
     granite: { source: ambientcg('Granite002B'), metres: 0.9 },
@@ -149,6 +158,9 @@ export const manifest = define({
     curtain: { source: polyhaven('hessian_230'), metres: 0.4, textureSize: 512 },
     castIron: { source: polyhaven('rust_coarse_01'), metres: 0.6, textureSize: 512 },
     plaster: { source: polyhaven('painted_plaster_wall'), metres: 2.5, textureSize: 512 },
+    hallFloor: { source: polyhaven('dark_wooden_planks'), metres: 2 },
+    hallBeam: { source: polyhaven('brown_planks_03'), metres: 1.8 },
+    hallTable: { source: polyhaven('weathered_brown_planks'), metres: 1.6 },
   },
   skies: {
     sunset: { source: polyhaven('belfast_sunset_puresky') },
@@ -175,6 +187,8 @@ export const manifest = define({
     blueJay: { source: freesound(848096), above: 700 },
     leaves: { source: freesound(683958), from: 0.4, seconds: 0.55, above: 300 },
     pocket: { source: freesound(476804), from: 21.75, seconds: 0.6 },
+    hearth: { source: freesound(444920), from: 8, seconds: 40, above: 90, isLoop: true },
+    farBattle: { source: freesound(192072), from: 20, seconds: 60, below: 900, above: 120, isLoop: true },
   },
 })
 

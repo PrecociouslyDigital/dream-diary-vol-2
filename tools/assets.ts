@@ -2,28 +2,18 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { getBounds, NodeIO, type Document, type JSONDocument, type Mesh } from '@gltf-transform/core'
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
+import { getBounds, type Document, type Mesh } from '@gltf-transform/core'
 import { dedup, dequantize, flatten, join, metalRough, prune, simplify, textureCompress, transformMesh, unpartition, weld } from '@gltf-transform/functions'
-import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer'
+import { MeshoptSimplifier } from 'meshoptimizer'
 import sharp from 'sharp'
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import { LOOP_MARGIN, manifest } from '../assets.manifest.ts'
+import { io, read } from './gltf.ts'
 import { fetchMaterial, fetchModel, fetchSky, fetchSound, type Credit, type SoundSource } from './sources.ts'
 
 const OUT = 'public/assets'
 /** Bump after changing how assets are built, or cached ones won't be rebuilt. */
 const BUILD = '4'
-
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
-
-const read = async (files: Map<string, Buffer>): Promise<Document> => {
-  const glb = files.get('model.glb')
-  if (glb) return io.readBinary(glb)
-  const gltf = files.get('model.gltf')
-  if (!gltf) throw new Error('no glTF in the download')
-  return io.readJSON({ json: JSON.parse(gltf.toString()), resources: Object.fromEntries(files) } as JSONDocument)
-}
 
 const countTriangles = (doc: Document) =>
   doc.getRoot().listMeshes().flatMap(m => m.listPrimitives())
@@ -112,6 +102,9 @@ for (const [name, model] of Object.entries(manifest.models)) {
     const { files, credit } = await fetchModel(model.source)
     const doc = await read(files)
     doc.setLogger({ debug() {}, info() {}, warn() {}, error: console.error })
+    for (const mesh of doc.getRoot().listMeshes()) for (const part of mesh.listPrimitives()) {
+      if (model.without?.includes(part.getMaterial()?.getName() ?? '')) mesh.removePrimitive(part)
+    }
     if (model.animated) {
       const { skin } = model.animated
       doc.getRoot().listSkins().forEach((s, i) => {

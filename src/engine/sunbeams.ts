@@ -12,9 +12,11 @@ export type Beams = {
   /** The scene repeats after this many metres along x and z. The sun's shadows only cover the copy whose low corner is at `corner` on both. */
   period: number
   corner: number
+  /** How many times each line of sight checks for the sun. Fewer is faster and grainier. */
+  steps?: number
 }
 
-const STEPS = 36
+const USUAL_STEPS = 36
 /** Metres from the eye. Past here the beams are too fine to see. */
 const REACH = 75
 
@@ -24,6 +26,7 @@ export class SunbeamsEffect extends Effect {
   readonly #eye: PerspectiveCamera
 
   constructor(eye: PerspectiveCamera, beams: Beams) {
+    const steps = beams.steps ?? USUAL_STEPS
     super('SunbeamsEffect', `
       uniform highp sampler2DShadow shade;
       uniform mat4 toShade;
@@ -39,10 +42,10 @@ export class SunbeamsEffect extends Effect {
         float reach = min(-getViewZ(depth) / dot(way, ahead), ${REACH.toFixed(1)});
         float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
         float lit = 0.0;
-        for (int i = 0; i < ${STEPS}; i++) {
+        for (int i = 0; i < ${steps}; i++) {
           // Steps are shorter close to the eye, where the beams look widest.
-          float from = float(i) / ${STEPS}.0;
-          float to = float(i + 1) / ${STEPS}.0;
+          float from = float(i) / ${steps}.0;
+          float to = float(i + 1) / ${steps}.0;
           float along = mix(from * from, to * to, jitter) * reach;
           vec3 spot = eye + way * along;
           spot.xz = mod(spot.xz - (${beams.corner.toFixed(3)}), ${beams.period.toFixed(3)}) + (${beams.corner.toFixed(3)});

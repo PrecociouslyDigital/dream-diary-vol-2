@@ -145,23 +145,40 @@ export const cable = (from: Metres, to: Metres, sag: number, radius: number): Bu
   return new TubeGeometry(new CatmullRomCurve3(points), 16, radius, 4)
 }
 
-/** The part of a model between two points along one axis, left where it was. */
-export const cut = (model: Object3D, axis: 'x' | 'y' | 'z', from: number, to: number): Group => {
+/** The triangles of a model that `isKept` picks by their middle point. They stay where they were. */
+export const sift = (model: Object3D, isKept: (middle: Vector3, material: Material) => boolean): Group => {
   const group = new Group()
   model.updateMatrixWorld(true)
   model.traverse(part => {
     if (!(part instanceof Mesh)) return
     const whole = (part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone()).applyMatrix4(part.matrixWorld) as BufferGeometry
     const position = whole.getAttribute('position')
-    const pick = { x: 'getX', y: 'getY', z: 'getZ' } as const
+    const corner = new Vector3()
     const kept: number[] = []
     for (let i = 0; i < position.count; i += 3) {
-      const middle = (position[pick[axis]](i) + position[pick[axis]](i + 1) + position[pick[axis]](i + 2)) / 3
-      if (middle >= from && middle <= to) kept.push(i, i + 1, i + 2)
+      const middle = new Vector3()
+      for (const n of [0, 1, 2]) middle.add(corner.fromBufferAttribute(position, i + n))
+      if (isKept(middle.divideScalar(3), part.material)) kept.push(i, i + 1, i + 2)
     }
-    group.add(new Mesh(whole.setIndex(kept).toNonIndexed(), part.material))
+    if (kept.length > 0) group.add(new Mesh(whole.setIndex(kept).toNonIndexed(), part.material))
   })
   return group
+}
+
+/** The part of a model between two points along one axis, left where it was. */
+export const cut = (model: Object3D, axis: 'x' | 'y' | 'z', from: number, to: number): Group => sift(model, middle => middle[axis] >= from && middle[axis] <= to)
+
+/** Maps a shape so that a tiling material shows at its real size. The texture runs along z, or along x on walls that face z. */
+export const clad = (geometry: BufferGeometry): BufferGeometry => {
+  const clad = geometry.index ? geometry.toNonIndexed() : geometry.clone()
+  const [position, normal] = [clad.getAttribute('position'), clad.getAttribute('normal')]
+  const uv = new Float32Array(position.count * 2)
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)]
+    const [nx, ny, nz] = [Math.abs(normal.getX(i)), Math.abs(normal.getY(i)), Math.abs(normal.getZ(i))]
+    uv.set(nz > Math.max(nx, ny) ? [x, y] : [z, ny > nx ? x / Math.max(ny, 0.3) : y], i * 2)
+  }
+  return clad.setAttribute('uv', new Float32BufferAttribute(uv, 2))
 }
 
 /** The same as `cut`, but stood on its own origin. */
@@ -206,6 +223,22 @@ export const glazed = (model: Object3D, isGlass: (u: number, v: number) => boole
   return model
 }
 
+/** The separate pieces of a shape, each as a list of its corners. Corners at the same spot count as joined. */
+export const piecesOf = (geometry: BufferGeometry): number[][] => {
+  const [position, index] = [geometry.getAttribute('position'), geometry.index]
+  const parent = Array.from({ length: position.count }, (_, i) => i)
+  const root = (i: number): number => parent[i] === i ? i : parent[i] = root(parent[i]!)
+  const firstAt = new Map<string, number>()
+  for (let i = 0; i < position.count; i++) {
+    const key = [position.getX(i), position.getY(i), position.getZ(i)].map(n => n.toFixed(4)).join()
+    parent[root(i)] = root(firstAt.get(key) ?? i)
+    if (!firstAt.has(key)) firstAt.set(key, i)
+  }
+  const corner = (i: number) => index ? index.getX(i) : i
+  for (let i = 0; i < (index?.count ?? position.count); i += 3) for (const next of [1, 2]) parent[root(corner(i + next))] = root(corner(i))
+  return [...Map.groupBy(parent.keys(), root).values()]
+}
+
 /**
  * Shifts separate pieces within a model's meshes.
  * `move` gets each piece's bounding box, in the mesh's own coordinates, and returns an offset for the pieces it wants to shift.
@@ -214,20 +247,9 @@ export const shiftPieces = (model: Object3D, move: (piece: Box3) => Vector3 | un
   model.traverse(part => {
     if (!(part instanceof Mesh)) return
     const geometry = part.geometry.clone() as BufferGeometry
-    const [position, index] = [geometry.getAttribute('position'), geometry.index]
-    if (!index) return
-    const parent = Array.from({ length: position.count }, (_, i) => i)
-    const root = (i: number): number => parent[i] === i ? i : parent[i] = root(parent[i]!)
+    const position = geometry.getAttribute('position')
     const point = (i: number) => new Vector3().fromBufferAttribute(position, i)
-    const firstAt = new Map<string, number>()
-    for (let i = 0; i < position.count; i++) {
-      const key = point(i).toArray().map(n => n.toFixed(4)).join()
-      parent[root(i)] = root(firstAt.get(key) ?? i)
-      if (!firstAt.has(key)) firstAt.set(key, i)
-    }
-    for (let i = 0; i < index.count; i += 3) for (const next of [1, 2]) parent[root(index.getX(i + next))] = root(index.getX(i))
-    const pieces = Map.groupBy(parent.keys(), root)
-    for (const corners of pieces.values()) {
+    for (const corners of piecesOf(geometry)) {
       const by = move(new Box3().setFromPoints(corners.map(point)))
       if (by) for (const i of corners) position.setXYZ(i, ...point(i).add(by).toArray())
     }

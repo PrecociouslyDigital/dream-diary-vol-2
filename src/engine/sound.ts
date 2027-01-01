@@ -172,7 +172,7 @@ export const playSound = async (id: SoundId, volume = 1, out: AudioNode = speake
   source.start()
 }
 
-/** Puts the ears where the eye is, for sounds from `playAt`. */
+/** Puts the ears where the eye is, for sounds that come from a spot. */
 export const listenFrom = (eye: PerspectiveCamera) => {
   const { listener, currentTime } = audio()
   const [at, ahead, up] = [eye.position, eye.getWorldDirection(new Vector3()), new Vector3(0, 1, 0).applyQuaternion(eye.quaternion)]
@@ -190,22 +190,47 @@ export const listenFrom = (eye: PerspectiveCamera) => {
   for (const [parameter, value] of settings) parameter.setTargetAtTime(value, currentTime, 0.02)
 }
 
-/** Plays a recording once from a spot in the scene. It is at full `volume` within 6 metres. */
-export const playAt = async (id: SoundId, volume: number, { x, y, z }: Vector3) => {
+/** A spot in the scene to play sounds from. They are at full volume within 6 metres of it. */
+export const soundFrom = ({ x, y, z }: Vector3): AudioNode => {
+  const spot = new PannerNode(audio(), { panningModel: 'HRTF', refDistance: 6, positionX: x, positionY: y, positionZ: z })
+  spot.connect(speakers('sfx'))
+  return spot
+}
+
+/** Plays a recording once from a spot in the scene. */
+export const playAt = async (id: SoundId, volume: number, at: Vector3) => {
   const context = audio()
   const buffer = await recording(id)
   const source = new AudioBufferSourceNode(context, { buffer, playbackRate: 0.95 + Math.random() * 0.1 })
-  source.connect(new GainNode(context, { gain: volume })).connect(new PannerNode(context, { panningModel: 'HRTF', refDistance: 6, positionX: x, positionY: y, positionZ: z })).connect(speakers('sfx'))
+  source.connect(new GainNode(context, { gain: volume })).connect(soundFrom(at))
   source.start()
 }
 
 const isBlended = (id: SoundId) => 'isLoop' in manifest.sounds[id]
 
+/** The echo of a big room, `seconds` long. It gets duller as it fades. */
+export const echo = (seconds: number, into: AudioNode): AudioNode => {
+  const context = audio()
+  const buffer = context.createBuffer(2, context.sampleRate * seconds, context.sampleRate)
+  for (const side of [0, 1]) {
+    const samples = buffer.getChannelData(side)
+    let dulled = 0
+    for (let i = 0; i < samples.length; i++) {
+      const gone = i / samples.length
+      dulled += (Math.random() * 2 - 1 - dulled) * (0.5 * (1 - gone) ** 2 + 0.04)
+      samples[i] = dulled * 10 ** (-3 * gone)
+    }
+  }
+  const room = new ConvolverNode(context, { buffer })
+  room.connect(into)
+  return room
+}
+
 /** Loops a recording, silent until you call `setVolume`. */
-export const loopSound = (id: SoundId) => {
+export const loopSound = (id: SoundId, into: AudioNode = speakers('sfx')) => {
   const context = audio()
   const out = new GainNode(context, { gain: 0 })
-  out.connect(speakers('sfx'))
+  out.connect(into)
   let source: AudioBufferSourceNode | undefined
   let isOver = false
   void recording(id).then(buffer => {

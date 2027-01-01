@@ -20,9 +20,14 @@ export type Gait = {
   /** Creeping is held on shift. */
   creep?: { speed: number; eyes: number }
   leap?: Leap
+  /** For someone who can't get up. `turns` is how far they can look to each side, in degrees. */
+  seat?: { eyes: number; turns: number }
   bob: 'gentle' | 'blocky'
 }
 export const STROLL: Gait = { walk: 2.6, run: 5, runBy: 'shift', bob: 'gentle' }
+
+/** Someone sitting down, who can only look around. */
+export const sitting = (seat: NonNullable<Gait['seat']>): Gait => ({ walk: 0, run: 0, runBy: 'shift', bob: 'gentle', seat })
 
 export type Click = 'left' | 'right'
 
@@ -61,7 +66,7 @@ export class Player {
   readonly bob = new Matrix4()
   #bobSize = 0
   #body: Body
-  #eyes = EYES
+  #eyes: number
   #isRunning = false
   #stretch = 1
   #lastTap = 0
@@ -75,6 +80,7 @@ export class Player {
     this.#camera = camera
     this.#keys = keys
     this.#gait = place.gait ?? STROLL
+    this.#eyes = this.#gait.seat?.eyes ?? EYES
     this.#fov = shot.fov
     this.#body = new Body(place.solids, shot.feet, place.gates, place.loose)
     this.#yaw = MathUtils.degToRad(shot.yaw)
@@ -117,7 +123,10 @@ export class Player {
       }
       // The ends of the slider are four times slower and faster than the middle.
       const radians = 0.0022 * 4 ** (settings.value['mouse sensitivity'] * 2 - 1)
-      this.#yaw -= e.movementX * radians
+      const turned = this.#yaw - e.movementX * radians
+      const ahead = MathUtils.degToRad(shot.yaw)
+      const reach = MathUtils.degToRad(this.#gait.seat?.turns ?? Infinity)
+      this.#yaw = MathUtils.clamp(turned, ahead - reach, ahead + reach)
       this.#pitch = MathUtils.clamp(this.#pitch - e.movementY * radians, -1.55, 1.55)
     }, { signal })
   }
@@ -190,10 +199,10 @@ export class Player {
 
   update(seconds: number) {
     if (!this.#isHeld('KeyW')) this.#isRunning = false
-    const { walk, run, creep, leap } = this.#gait
+    const { walk, run, creep, leap, seat } = this.#gait
     const pace = this.isCreeping && creep ? creep.speed : this.isRunning ? run : walk
     const ease = 1 - Math.exp(-14 * seconds)
-    this.#eyes += ((this.isCreeping && creep ? creep.eyes : EYES) - this.#eyes) * ease
+    this.#eyes += ((this.isCreeping && creep ? creep.eyes : seat?.eyes ?? EYES) - this.#eyes) * ease
     const isStretched = this.#gait.runBy === 'double tap' && this.isRunning
     this.#glance = MathUtils.clamp(this.#glance + (this.isLookingDown ? seconds / SECONDS_TO_LOOK.down : -seconds / SECONDS_TO_LOOK.up), 0, 1)
     this.#stretch += ((isStretched ? 1.12 : 1) - this.#stretch) * ease

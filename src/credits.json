@@ -40,6 +40,14 @@
     "url": "https://freesound.org/s/635473/"
   },
   {
+    "kind": "sounds",
+    "name": "farBattle",
+    "title": "Ambient battle noise: swords and shouting",
+    "author": "pfranzen",
+    "license": "CC-BY",
+    "url": "https://freesound.org/s/192072/"
+  },
+  {
     "kind": "materials",
     "name": "asphalt",
     "title": "Asphalt 02",
@@ -126,6 +134,14 @@
     "author": "Warcub",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/british-street-bollard-cb3dfbc282e74ac5bb0c83e1a6df37b9"
+  },
+  {
+    "kind": "materials",
+    "name": "hallBeam",
+    "title": "Brown Planks 03",
+    "author": "Rob Tuytel",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/brown_planks_03"
   },
   {
     "kind": "sounds",
@@ -240,6 +256,14 @@
     "url": "https://polyhaven.com/a/croissant"
   },
   {
+    "kind": "materials",
+    "name": "hallFloor",
+    "title": "Dark Wooden Planks",
+    "author": "Amal Kumar",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/dark_wooden_planks"
+  },
+  {
     "kind": "models",
     "name": "plushWhale",
     "title": "Denim Whale Plush",
@@ -318,6 +342,14 @@
     "author": "The Smithsonian Institution",
     "license": "CC0",
     "url": "https://sketchfab.com/3d-models/feedsack-dress-2612be461f424810ad1b1630d466b5ee"
+  },
+  {
+    "kind": "sounds",
+    "name": "hearth",
+    "title": "Fire crackling in fireplace",
+    "author": "NomadApe",
+    "license": "CC0",
+    "url": "https://freesound.org/s/444920/"
   },
   {
     "kind": "sounds",
@@ -449,6 +481,14 @@
   },
   {
     "kind": "models",
+    "name": "lettuceBowl",
+    "title": "Lechuga",
+    "author": "Xios",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/lechuga-8c1485f88cbe48688a2d14c793a632ca"
+  },
+  {
+    "kind": "models",
     "name": "loaf",
     "title": "Loaf of Bread (Game Ready / 2K PBR)",
     "author": "Meerschaum Digital",
@@ -510,6 +550,14 @@
     "author": "IvanPetrov",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/matryoshka-6b6c83e2d10f4d348e46b03994ccd8c4"
+  },
+  {
+    "kind": "models",
+    "name": "tankard",
+    "title": "Medieval Wooden Tankard",
+    "author": "Kigha",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/medieval-wooden-tankard-222e119436654a498913c10250cc1328"
   },
   {
     "kind": "models",
@@ -638,6 +686,14 @@
     "author": "eyes360vr",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/peas-with-carrots-635bdaa39ce44523823ccaf7a239d522"
+  },
+  {
+    "kind": "models",
+    "name": "woodenBowl",
+    "title": "Plain wooden bowl",
+    "author": "sgnmz",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/plain-wooden-bowl-0c84252f66b44ed5a1b48f65bc11b43c"
   },
   {
     "kind": "models",
@@ -881,6 +937,22 @@
   },
   {
     "kind": "models",
+    "name": "meadHall",
+    "title": "Viking Dining Hall",
+    "author": "RongstadJ",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/viking-dining-hall-4533468d63a64f8b816e95d422da078e"
+  },
+  {
+    "kind": "models",
+    "name": "oldViking",
+    "title": "Village head",
+    "author": "Hipuff",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/village-head-600e821c90e74cc8ae1bb078609327f0"
+  },
+  {
+    "kind": "models",
     "name": "gumball",
     "title": "Vintage Gum Ball Machine",
     "author": "gozdemrl",
@@ -894,6 +966,14 @@
     "author": "Vijaysarathi",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/wall-lantern-f57db125f5e947db91c082d71c868610"
+  },
+  {
+    "kind": "materials",
+    "name": "hallTable",
+    "title": "Weathered Brown Planks",
+    "author": "Dimitrios Savva, Rico Cilliers",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/weathered_brown_planks"
   },
   {
     "kind": "models",
@@ -934,5 +1014,13 @@
     "author": "movingplaid",
     "license": "CC-BY",
     "url": "https://freesound.org/s/76186/"
+  },
+  {
+    "kind": "models",
+    "name": "woodenFork",
+    "title": "Wooden Fork",
+    "author": "lord_hypersonic",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/wooden-fork-c181f252549e4da1a4c01fdadf4f77c7"
   }
 ]

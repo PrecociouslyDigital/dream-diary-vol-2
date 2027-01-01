@@ -71,8 +71,11 @@ const Menu = ({ resume, skip }: Actions) => {
   )
 }
 
+/** Words between asterisks are emphasised. */
+const Line = ({ line }: { line: string }) => <>{line.split('*').map((words, i) => i % 2 === 1 ? <em key={i}>{words}</em> : words)}</>
+
 const Overlay = (actions: Actions) => <>
-  {subtitle.value && <p key={subtitle.value.line} class={subtitle.value.isShown ? 'subtitle' : 'subtitle gone'}>{subtitle.value.line}</p>}
+  {subtitle.value && <p key={subtitle.value.line} class={subtitle.value.isShown ? 'subtitle' : 'subtitle gone'}><Line line={subtitle.value.line} /></p>}
   {match(page.value).with('closed', () => null).with('menu', 'options', 'credits', () => <Menu {...actions} />).exhaustive()}
 </>
 
