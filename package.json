@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "search": "node tools/search.ts",
+    "inspect": "node tools/inspect.ts",
     "assets": "node tools/assets.ts",
     "shoot": "node tools/shoot.ts",
     "play": "node tools/play.ts",

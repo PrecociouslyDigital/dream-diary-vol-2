@@ -23,6 +23,7 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 ## Commands
 
 - `npm run search -- <model|material|sky> <query>...` searches Poly Haven, ambientCG and Objaverse. It saves a numbered contact sheet to `.cache/search/`.
+- `npm run inspect -- <ref>...` takes a model that `search` found, by its Objaverse uid or Poly Haven id. It saves pictures of it from four sides to `.cache/inspect/`, and lists its size, skeleton, animations and materials. Run it before adding a model to the manifest.
 - `npm run assets` downloads and shrinks everything in `assets.manifest.ts`, and writes `CREDITS.md`.
 - `npm run shoot -- <scene>...` saves a picture of each scene's shot to `shots/`. Add a time, as in `shop-clerk@2.4`, to see that many seconds in. `npm run shoot -- gallery` draws every model with its name and size.
 - `npm run check` type-checks and runs the tests. The tests walk through each place with the real physics, so run them after moving anything solid.
