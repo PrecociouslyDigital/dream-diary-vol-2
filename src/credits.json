@@ -56,6 +56,22 @@
     "url": "https://freesound.org/s/192072/"
   },
   {
+    "kind": "models",
+    "name": "blueVase",
+    "title": "Antique Ceramic Vase 01",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/antique_ceramic_vase_01"
+  },
+  {
+    "kind": "models",
+    "name": "armchair",
+    "title": "Arm Chair 01",
+    "author": "Kirill Sannikov",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/ArmChair_01"
+  },
+  {
     "kind": "materials",
     "name": "asphalt",
     "title": "Asphalt 02",
@@ -129,6 +145,14 @@
   },
   {
     "kind": "models",
+    "name": "brassVase",
+    "title": "Brass Vase 01",
+    "author": "Rico Cilliers",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/brass_vase_01"
+  },
+  {
+    "kind": "models",
     "name": "breadBasket",
     "title": "Bread in Basket",
     "author": "Francesco Coldesina",
@@ -198,6 +222,14 @@
     "author": "plaggy",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/cc0-neon-sign-open-9a924db296cf4a1eb12991702ab48da5"
+  },
+  {
+    "kind": "models",
+    "name": "whiteVase",
+    "title": "Ceramic Vase 01",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/ceramic_vase_01"
   },
   {
     "kind": "models",
@@ -345,6 +377,14 @@
   },
   {
     "kind": "models",
+    "name": "beadedDressFar",
+    "title": "dress, 1-piece",
+    "author": "The Smithsonian Institution",
+    "license": "CC0",
+    "url": "https://sketchfab.com/3d-models/dress-1-piece-a9643e0991d544eca968de7a7f9af140"
+  },
+  {
+    "kind": "models",
     "name": "eiffel",
     "title": "Eiffel Tower Low Poly",
     "author": "Xillute | Dev",
@@ -386,6 +426,14 @@
   {
     "kind": "models",
     "name": "printDress",
+    "title": "Feedsack Dress",
+    "author": "The Smithsonian Institution",
+    "license": "CC0",
+    "url": "https://sketchfab.com/3d-models/feedsack-dress-2612be461f424810ad1b1630d466b5ee"
+  },
+  {
+    "kind": "models",
+    "name": "printDressFar",
     "title": "Feedsack Dress",
     "author": "The Smithsonian Institution",
     "license": "CC0",
@@ -697,6 +745,14 @@
   },
   {
     "kind": "models",
+    "name": "scentBlack",
+    "title": "Modernist perfume bottle",
+    "author": "Virtual Museums of Małopolska",
+    "license": "CC0",
+    "url": "https://sketchfab.com/3d-models/modernist-perfume-bottle-2823ee6696844645a7e3b588494963ed"
+  },
+  {
+    "kind": "models",
     "name": "monstera",
     "title": "Monstera Deliciosa Potted Mid-Century plant",
     "author": "Giora",
@@ -873,6 +929,14 @@
   },
   {
     "kind": "models",
+    "name": "scentWhite",
+    "title": "Porcelain perfume bottle",
+    "author": "Virtual Museums of Małopolska",
+    "license": "CC0",
+    "url": "https://sketchfab.com/3d-models/porcelain-perfume-bottle-a177d1813e67467bbe7262b81186de23"
+  },
+  {
+    "kind": "models",
     "name": "burner",
     "title": "Portable Kitchen Stove",
     "author": "ivan.keramik",
@@ -910,6 +974,14 @@
     "author": "timmy",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/pretzel-afebd0f2418a4daca865cca0e485726f"
+  },
+  {
+    "kind": "models",
+    "name": "redHeels",
+    "title": "Red High-Heel Shoes",
+    "author": "MartinMaH",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/red-high-heel-shoes-33805e7cc2804ea4bab58a5147b4badc"
   },
   {
     "kind": "materials",
@@ -994,6 +1066,14 @@
   {
     "kind": "models",
     "name": "shirt",
+    "title": "Short Sleeve Shirt",
+    "author": "Gammawolf",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/short-sleeve-shirt-c8d6912dc26340768dfaca1a83c4dd5e"
+  },
+  {
+    "kind": "models",
+    "name": "shirtFar",
     "title": "Short Sleeve Shirt",
     "author": "Gammawolf",
     "license": "CC-BY",
@@ -1136,6 +1216,22 @@
     "url": "https://sketchfab.com/3d-models/subway-car-abc21eee368448a4884376ef1fc444fa"
   },
   {
+    "kind": "models",
+    "name": "suitJacket",
+    "title": "Suit Jacket",
+    "author": "ExposedLeaf",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/suit-jacket-8aa66be29de94480bb28e42330dd6d80"
+  },
+  {
+    "kind": "models",
+    "name": "suitcaseBlue",
+    "title": "Suitcase",
+    "author": "Moon_Studio",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/suitcase-16a80a9f0375413e9f752e493ff24341"
+  },
+  {
     "kind": "materials",
     "name": "terrazzo",
     "title": "Terrazzo018",
@@ -1174,6 +1270,14 @@
     "author": "Premadness",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/torii-souvenir-83f8f7fd06094cea86b0065a4412976f"
+  },
+  {
+    "kind": "models",
+    "name": "suitcaseRed",
+    "title": "Travel suitcase",
+    "author": "Pavka",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/travel-suitcase-c2c0504dfff248c8ac5c30afc0abaee7"
   },
   {
     "kind": "models",

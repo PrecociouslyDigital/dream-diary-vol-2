@@ -1,4 +1,3 @@
-import type { Metres } from '../../engine/dream.ts'
 import type { Solid } from '../../engine/physics.ts'
 import { planStairwell, stairwellAbove, stairwellBelow, STAIRS } from './stairwell.ts'
 
@@ -46,7 +45,7 @@ export const planMall = (): Solid[] => {
   return [
     between([left, right], [-1, 0], [edge - 1, front + 1]),
     between([left - 1, right + 1], [0, ceiling], [RAIL.z - 0.3, RAIL.z + 0.05]),
-    between([left, right], [0, ceiling], [front, front + 1]),
+    between([left, right], [-1, 0], [front, front + SHOP.deep + 1]), between([left, right], [UPSTAIRS.y - 0.3, ceiling], [front, front + 1]), ...shops.filter(({ y }) => y === 0).flatMap(({ x }) => planShop(x)),
     ...endWall(left, -1, doorways[0].z), ...endWall(right, 1, doorways[1].z),
     ...columns.slice(1, -1).map(x => between([x - COLUMN.wide / 2, x + COLUMN.wide / 2], [0, ceiling], [COLUMN.z - COLUMN.wide / 2, COLUMN.z + COLUMN.wide / 2])),
     ...standing(planters, TALL.planter), ...standing(benches, TALL.bench),
@@ -68,7 +67,25 @@ const grille = (): Solid => {
   return { centre: [x + GRILLE, y, z - (STAIRS.wall + STAIRS.wide) / 2], size: [0.1, 6, STAIRS.wide] }
 }
 
-export type Front = 'dresses' | 'bags' | 'shutter' | 'empty' | 'bare'
-export const fronts: readonly { x: number; front: Front }[] = (['bags', 'dresses', 'empty', 'shutter', 'dresses', 'bare'] as const).map((front, i) => ({ x: MALL.left + (i + 0.5) * MALL.bay, front }))
-export const SHOP = { wide: 7.6, tall: 3.4 } as const
-export const ARRIVING: Metres = [MALL.left + 0.5, 0, 4.5]
+/** What each shop sells. */
+export type Front = 'bags' | 'dresses' | 'scent' | 'shirts' | 'shoes' | 'vases'
+/** One shop in each bay, downstairs and up. They are lit, stocked and empty of people. */
+export const shops: readonly { x: number; y: number; sells: Front }[] = ([['bags', 'dresses', 'scent', 'shoes', 'shirts', 'vases'], ['shoes', 'shirts', 'vases', 'bags', 'dresses', 'scent']] as const).flatMap((row, floor) => row.map((sells, i) => ({ x: MALL.left + (i + 0.5) * MALL.bay, y: floor * UPSTAIRS.y, sells })))
+/** `door` is half the width of the way in. */
+export const SHOP = { wide: 7.6, tall: 3.2, deep: 5, door: 0.95 } as const
+/** Furniture in a shop, measured from the middle of its doorway and going in along z. */
+export const FURNITURE = { shelf: { deep: 0.4, wide: 6.6 }, table: { at: [0, 2.5], size: [1.9, 0.9], tall: 0.78 }, window: { x: [-2.7, -1.75, 1.75, 2.7], z: 0.85 }, chairs: [[-2.5, 2.9], [2.5, 2.9]] } as const
+
+/** Downstairs, people can walk into the shops. */
+const planShop = (x: number): Solid[] => {
+  const { front } = MALL
+  const [half, { shelf, table, window, chairs }] = [SHOP.wide / 2, FURNITURE]
+  const [l, r, end] = [x - MALL.bay / 2, x + MALL.bay / 2, front + SHOP.deep]
+  return [
+    between([l, x - SHOP.door], [0, 4], [front, front + 0.25]), between([x + SHOP.door, r], [0, 4], [front, front + 0.25]), between([x - SHOP.door, x + SHOP.door], [2.5, 4], [front, front + 0.25]),
+    between([l, x - half], [0, 4], [front, end]), between([x + half, r], [0, 4], [front, end]), between([l, r], [0, 4], [end - shelf.deep, end + 0.3]),
+    between([x - table.size[0] / 2, x + table.size[0] / 2], [0, table.tall], [front + table.at[1] - table.size[1] / 2, front + table.at[1] + table.size[1] / 2]),
+    ...[-1, 1].map(side => between([x + side * 2.2 - 0.75, x + side * 2.2 + 0.75], [0, 2], [front, front + window.z + 0.3])),
+    ...chairs.map(([cx, cz]) => between([x + cx - 0.4, x + cx + 0.4], [0, 1], [front + cz - 0.4, front + cz + 0.4])),
+  ]
+}
