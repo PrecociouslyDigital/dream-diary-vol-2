@@ -10,7 +10,7 @@ import { echo, listenFrom, loopSound, soundFrom } from '../../engine/sound.ts'
 import { say } from '../../engine/subtitles.ts'
 import { flicker, light } from './fire.ts'
 import { BENCH_MOVES, CLEARED, FLOOR, flames, HEARTH, HIM, INSIDE, PLAYER, TABLE_TOP, TAKEN_OUT, WINDOW, type Box } from './plan.ts'
-import { sitDown } from './posture.ts'
+import { sitDown, stirring } from './posture.ts'
 import { BEGINNING, next } from './story.ts'
 
 /** Low enough to reach his face through the windows. */
@@ -83,23 +83,32 @@ const buildSalad = async () => {
 
 const seatOldViking = async () => {
   const man = await model('oldViking')
+  const skins: Mesh[] = []
   man.traverse(part => {
     if (!(part instanceof Mesh)) return
     part.geometry = sitDown(part.geometry)
+    part.updateMorphTargets()
+    skins.push(part)
     part.castShadow = part.receiveShadow = true
   })
   man.position.set(HIM.x, FLOOR, HIM.z)
   man.rotation.y = -Math.PI / 2
-  return man
+  return {
+    body: man,
+    stir(time: number) {
+      const { breath, lean } = stirring(time)
+      for (const { morphTargetInfluences } of skins) morphTargetInfluences!.splice(0, 2, breath, lean)
+    },
+  }
 }
 
 const layTable = async () => {
   const [salad, fork, tankard] = await Promise.all([buildSalad(), model('woodenFork'), model('tankard')])
   const y = TABLE_TOP
   return [
-    place('valhalla salad', salad, { at: [HIM.x - 0.72, y, HIM.z + 0.02] }),
-    place('valhalla fork', fork, { at: [HIM.x - 0.78, y, HIM.z + 0.3], turn: [0, 168, 0] }),
-    place('valhalla tankard', tankard, { at: [HIM.x - 0.5, y, HIM.z - 0.47], turn: [0, -50, 0] }),
+    place('valhalla salad', salad, { at: [HIM.x - 0.77, y, HIM.z - 0.1] }),
+    place('valhalla fork', fork, { at: [HIM.x - 0.86, y, HIM.z + 0.2], turn: [0, 168, 0] }),
+    place('valhalla tankard', tankard, { at: [HIM.x - 0.9, y, HIM.z - 0.62], turn: [0, -50, 0] }),
   ]
 }
 
@@ -131,7 +140,7 @@ export const meadHall: DreamScene = {
     scene.environmentIntensity = 0.05
 
     const fire = light([...flames, ...[-0.42, -0.2, 0.02, 0.25, 0.45].map((along, i) => ({ at: [HEARTH[0], HEARTH[1], HEARTH[2] + along] as const, height: [0.5, 0.8, 0.95, 0.7, 0.45][i]!, width: 0.5 }))])
-    scene.add(hall, man, ...table, fire.mesh)
+    scene.add(hall, man.body, ...table, fire.mesh)
 
     const sun = new DirectionalLight(new Color(1, 0.78, 0.5), 11)
     sun.position.copy(SUN).multiplyScalar(30)
@@ -185,6 +194,7 @@ export const meadHall: DreamScene = {
             story = moved.story
             if (moved.says) say(moved.says)
             fire.burn(seconds)
+            man.stir(time)
             glows.forEach(({ lamp, strength }, i) => { lamp.intensity = strength * flicker(time + i * 3.7) })
             return story.kind === 'over' ? 'leaving' : 'staying'
           },

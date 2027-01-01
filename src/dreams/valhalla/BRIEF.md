@@ -15,7 +15,7 @@ It is a very short, small and sweet scene. He says two lines:
 
 1. Looking at him across the table. The dreamer called it great.
 
-The dreamer chose the model for him. He is meant to look bearded and weary. He does not move or eat, he just contemplates his salad.
+The dreamer chose the model for him. He is meant to look bearded and weary. He does not eat, he just contemplates his salad. He breathes, and shifts his weight now and then.
 
 ## In the game
 

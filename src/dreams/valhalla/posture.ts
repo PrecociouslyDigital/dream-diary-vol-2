@@ -13,6 +13,13 @@ const ARMS = {
   left: { elbow: at(0.33, 0.83, 0.34), wrist: at(0.17, 0.831, 0.5), palm: at(-1, -0.15, -0.6) },
 }
 
+/** Angles are in degrees from resting. `swell` is the fraction his chest grows by. */
+type Pose = { waist: number; sway: number; neck: number; tilt: number; swell: number }
+const RESTING: Pose = { waist: 0, sway: 0, neck: 0, tilt: 0, swell: 0 }
+const BREATHING_IN: Pose = { waist: -1.6, sway: 0, neck: 1, tilt: 0, swell: 0.035 }
+const LEANING: Pose = { waist: 1, sway: 2.2, neck: -0.5, tilt: -2.5, swell: 0 }
+const CHEEK = at(-0.07, 1.57, 0.14)
+
 const mirror = (v: Vector3, side: number) => v.clone().setX(v.x * side)
 const turn = (x: number, z = 0) => new Matrix4().makeRotationX(MathUtils.degToRad(x)).multiply(new Matrix4().makeRotationZ(MathUtils.degToRad(z)))
 const about = (pivot: Vector3, turned: Matrix4, to = pivot) =>
@@ -28,22 +35,30 @@ const swing = (from: Vector3, to: Vector3, palm?: { from: Vector3; to: Vector3 }
 }
 
 /** How each part of him moves when he sits down. */
-const bones = () => {
+const bones = (pose: Pose) => {
   const { waist, neck, hip, knee, shoulder, elbow, wrist } = STANDING
   const hips = new Matrix4().makeTranslation(0, SEATED - hip.y, 0)
-  const chest = hips.clone().multiply(about(waist, turn(BENT.waist)))
-  const head = chest.clone().multiply(about(neck, turn(BENT.neck, BENT.tilt)))
+  const trunk = (by: Pose) => hips.clone().multiply(about(waist, turn(BENT.waist + by.waist, by.sway)))
+  const skull = (by: Pose) => trunk(by).multiply(about(neck, turn(BENT.neck + by.neck, BENT.tilt + by.tilt)))
+  const [chest, head] = [trunk(pose), skull(pose)]
+  const swollen = new Matrix4().makeScale(1 + pose.swell * 0.5, 1, 1 + pose.swell)
   const sides = [-1, 1].map(side => {
     const thigh = hips.clone().multiply(about(mirror(hip, side), turn(-BENT.hips)))
     const shin = new Matrix4().makeTranslation(mirror(knee, side).applyMatrix4(thigh).sub(mirror(knee, side)))
     const arm = side < 0 ? ARMS.right : ARMS.left
     const [upper, lower] = [mirror(shoulder, side), mirror(elbow, side)]
-    const raised = upper.clone().applyMatrix4(chest)
-    const upperArm = about(upper, swing(lower.clone().sub(upper), arm.elbow.clone().sub(raised)), raised)
-    const foreArm = about(lower, swing(mirror(wrist, side).sub(lower), arm.wrist.clone().sub(arm.elbow), { from: at(-side, 0, 0), to: arm.palm }), lower.clone().applyMatrix4(upperArm))
-    return { thigh, shin, upperArm, foreArm }
+    const hang = (raised: Vector3) => about(upper, swing(lower.clone().sub(upper), arm.elbow.clone().sub(raised)), raised)
+    // His elbows stay where they are, however his shoulders move.
+    const planted = lower.clone().applyMatrix4(hang(upper.clone().applyMatrix4(trunk(RESTING))))
+    const upperArm = hang(upper.clone().applyMatrix4(chest))
+    const foreArm = about(lower, swing(mirror(wrist, side).sub(lower), arm.wrist.clone().sub(arm.elbow), { from: at(-side, 0, 0), to: arm.palm }), planted)
+    if (side > 0) return { thigh, shin, upperArm, foreArm }
+    // The hand that holds up his cheek follows it. His elbow slides a few millimetres.
+    const [was, is] = [CHEEK.clone().applyMatrix4(skull(RESTING)).sub(planted), CHEEK.clone().applyMatrix4(head).sub(planted)]
+    const slack = is.clone().setLength(is.length() - was.length())
+    return { thigh, shin, upperArm, foreArm: about(planted, swing(was, is), planted.clone().add(slack)).multiply(foreArm) }
   })
-  return { hips, chest, head, sides: { right: sides[0]!, left: sides[1]! } }
+  return { hips, chest: chest.clone().multiply(about(at(0, 1.25, -0.16), swollen)), head, sides: { right: sides[0]!, left: sides[1]! } }
 }
 
 type Share = { bone: Matrix4; weight: number }
@@ -59,9 +74,8 @@ const fullerBeard = (spot: Vector3): Vector3 => {
   return at(x * (1 + 0.95 * low), y - 0.1 * low, z + 0.012 * low)
 }
 
-/** A copy of the standing model, sat down with his cheek in his hand. */
-export const sitDown = (standing: BufferGeometry): BufferGeometry => {
-  const { hips, chest, head, sides } = bones()
+const poseIn = (standing: BufferGeometry, pose: Pose): { spots: Float32Array; facings: Float32Array } => {
+  const { hips, chest, head, sides } = bones(pose)
   const sideOf = (x: number) => x < 0 ? sides.right : sides.left
 
   const ofLegs = ({ x, y }: Vector3): Share[] => split({ bone: sideOf(x).thigh, weight: 1 }, sideOf(x).shin, 1 - smoothstep(y, 0.38, 0.53))
@@ -87,7 +101,6 @@ export const sitDown = (standing: BufferGeometry): BufferGeometry => {
     ]
   }
 
-  const seated = standing.clone()
   const [position, normal] = [standing.getAttribute('position'), standing.getAttribute('normal')]
   const [spots, facings] = [new Float32Array(position.count * 3), new Float32Array(position.count * 3)]
   const spotOf = (i: number) => new Vector3().fromBufferAttribute(position, i)
@@ -106,6 +119,32 @@ export const sitDown = (standing: BufferGeometry): BufferGeometry => {
       facing.normalize().toArray(facings, i * 3)
     }
   }
+  return { spots, facings }
+}
+
+/** A copy of the standing model, sat down with his cheek in his hand. Its two morphs are him breathing in and leaning to one side. */
+export const sitDown = (standing: BufferGeometry): BufferGeometry => {
+  const { spots, facings } = poseIn(standing, RESTING)
+  const seated = standing.clone()
   seated.deleteAttribute('tangent')
-  return seated.setAttribute('position', new Float32BufferAttribute(spots, 3)).setAttribute('normal', new Float32BufferAttribute(facings, 3))
+  seated.setAttribute('position', new Float32BufferAttribute(spots, 3)).setAttribute('normal', new Float32BufferAttribute(facings, 3))
+  seated.morphTargetsRelative = true
+  seated.morphAttributes.position = [BREATHING_IN, LEANING].map(pose => new Float32BufferAttribute(poseIn(standing, pose).spots.map((n, i) => n - spots[i]!), 3))
+  return seated
+}
+
+const BREATH = { in: 1.7, out: 2.3, rest: 0.8 }
+const BREATH_SECONDS = BREATH.in + BREATH.out + BREATH.rest
+/** He settles into a new lean this often, and takes this long to do it. */
+const SETTLE = { every: 9, takes: 2.2 }
+const LEANS = [0.15, 0.8, 0.45, 1, 0, 0.6] as const
+
+/** How much he has breathed in and how far he leans at some moment, both from 0 to 1. */
+export const stirring = (time: number): { breath: number; lean: number } => {
+  const [count, since] = [Math.floor(time / BREATH_SECONDS), time % BREATH_SECONDS]
+  const depth = 0.8 + 0.2 * Math.cos(count * 2.4)
+  const breath = depth * smoothstep(since, 0, BREATH.in) * (1 - smoothstep(since, BREATH.in, BREATH.in + BREATH.out))
+  const turns = Math.floor(time / SETTLE.every)
+  const leanAt = (n: number) => LEANS[Math.max(0, n) % LEANS.length]!
+  return { breath, lean: MathUtils.lerp(leanAt(turns - 1), leanAt(turns), smoothstep(time % SETTLE.every, 0, SETTLE.takes)) }
 }
