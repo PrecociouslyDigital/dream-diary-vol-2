@@ -1,76 +1,98 @@
+import { mdiAirplaneLanding, mdiCalendarBlank, mdiChevronDown, mdiMapMarkerOutline } from '@mdi/js'
 import { CanvasTexture, Color, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type PerspectiveCamera } from 'three'
-import { FONT, loadLettering } from './line-map.ts'
+import { icon, loadPen, pill, write, type Pen } from '../../engine/pen.ts'
 
-const [BRIGHT, LINE, FAINT] = ['#eafcff', '#7fe9f7', '#58b4c2']
+const INK = { card: '#1d2430', quiet: '#2b3443', text: '#eef1f6', soft: '#aab4c4', flight: '#3f7c86', onFlight: '#e9fbfd', meeting: '#ffb98a', onMeeting: '#3a1c08', now: '#ff8a5c' } as const
 /** In pixels of the picture. */
-const SIZE = { wide: 1500, tall: 800 } as const
-/** Hours along the calendar. */
-const DAY = { from: 4, to: 14, now: 11 } as const
-const FLIGHT = { from: 4.75, to: 10.25 } as const
-const MEETING = { from: 12, to: 13 } as const
+const SIZE = { wide: 760, tall: 800 } as const
+const CARD = { left: 20, top: 16, wide: 720, tall: 760, round: 56 } as const
+/** Where the events start along x. The date is to their left. */
+const LEFT = 186
 
-const clock = (hour: number) => `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.round(hour % 1 * 60)).padStart(2, '0')}`
-
-const draw = (): CanvasTexture => {
-  const canvas = Object.assign(document.createElement('canvas'), { width: SIZE.wide, height: SIZE.tall })
-  const pen = canvas.getContext('2d')!
-  pen.fillStyle = 'rgba(0,20,28,0.5)'
-  pen.fillRect(12, 12, SIZE.wide - 24, SIZE.tall - 24)
-  Object.assign(pen, { shadowColor: 'rgba(0,26,34,0.95)', shadowBlur: 16 })
-  const write = (text: string, x: number, y: number, size: number, fillStyle: string, textAlign: CanvasTextAlign = 'left') => {
-    Object.assign(pen, { font: `${size}px "${FONT}"`, fillStyle, textAlign, textBaseline: 'alphabetic' })
-    pen.fillText(text, x, y)
-  }
-  const line = (strokeStyle: string, lineWidth: number, ...points: readonly (readonly [number, number])[]) => {
-    Object.assign(pen, { strokeStyle, lineWidth })
-    pen.beginPath()
-    points.forEach(([x, y], i) => i === 0 ? pen.moveTo(x, y) : pen.lineTo(x, y))
-    pen.stroke()
-  }
-  const [left, right] = [60, SIZE.wide - 60]
-  for (const [x, y, dx, dy] of [[12, 12, 1, 1], [SIZE.wide - 12, 12, -1, 1], [12, SIZE.tall - 12, 1, -1], [SIZE.wide - 12, SIZE.tall - 12, -1, -1]] as const) line(LINE, 5, [x + dx * 60, y], [x, y], [x, y + dy * 60])
-
-  write('Mtg. with President', left, 190, 130, BRIGHT)
-  write(`${clock(MEETING.from)} - ${clock(MEETING.to)}`, left, 300, 76, LINE)
-  write('in 1 hour', right, 300, 76, LINE, 'right')
-  line(FAINT, 3, [left, 360], [right, 360])
-
-  const at = (hour: number) => MathUtils.mapLinear(hour, DAY.from, DAY.to, left, right)
-  const [top, bottom] = [490, 620]
-  for (let hour = DAY.from; hour <= DAY.to; hour++) {
-    line(FAINT, 3, [at(hour), bottom + 14], [at(hour), bottom + 34])
-    if (hour % 2 === 0) write(`${String(hour).padStart(2, '0')}`, at(hour), bottom + 92, 52, FAINT, hour === DAY.from ? 'left' : hour === DAY.to ? 'right' : 'center')
-  }
-  line(FAINT, 3, [left, bottom + 14], [right, bottom + 14])
-  pen.strokeStyle = LINE
-  pen.lineWidth = 4
-  pen.strokeRect(at(FLIGHT.from), top, at(FLIGHT.to) - at(FLIGHT.from), bottom - top)
-  write('CDG - OUA', at(FLIGHT.from) + 26, top + 84, 60, LINE)
-  write('landed', at(FLIGHT.to) - 26, top + 84, 60, LINE, 'right')
-  pen.fillStyle = BRIGHT
-  pen.fillRect(at(MEETING.from), top, at(MEETING.to) - at(MEETING.from), bottom - top)
-  line(BRIGHT, 5, [at(DAY.now), top - 34], [at(DAY.now), bottom + 34])
-  write(clock(DAY.now), at(DAY.now), top - 50, 56, BRIGHT, 'center')
-
-  const picture = new CanvasTexture(canvas)
-  picture.colorSpace = SRGBColorSpace
-  picture.anisotropy = 8
-  return picture
+type Row = { draw(pen: Pen): void }
+/** Today, from top to bottom. */
+const plan = (today: Date): Row[] => {
+  const right = CARD.left + CARD.wide - 36
+  const wide = right - LEFT
+  return [
+    { draw(pen) {
+      icon(pen, mdiCalendarBlank, 88, 88, 50, INK.soft)
+      const month = today.toLocaleString('en', { month: 'long' })
+      write(pen, month, LEFT, 106, { size: 50, colour: INK.text, weight: 500 })
+      icon(pen, mdiChevronDown, LEFT + pen.measureText(month).width + 34, 90, 42, INK.soft)
+    } },
+    { draw(pen) {
+      write(pen, today.toLocaleString('en', { weekday: 'short' }), 98, 196, { size: 32, colour: INK.meeting, weight: 600, align: 'center' })
+      pill(pen, 56, 210, 84, 84, 42, INK.meeting)
+      write(pen, `${today.getDate()}`, 98, 267, { size: 42, colour: INK.onMeeting, weight: 600, align: 'center' })
+      pill(pen, LEFT, 164, wide, 168, 32, INK.flight)
+      icon(pen, mdiAirplaneLanding, LEFT + 54, 222, 48, INK.onFlight)
+      write(pen, 'CDG – OUA', LEFT + 96, 236, { size: 44, colour: INK.onFlight, weight: 600 })
+      write(pen, '04:45 – 10:15, landed', LEFT + 30, 300, { size: 36, colour: INK.onFlight })
+    } },
+    { draw(pen) {
+      pill(pen, LEFT, 372, wide, 5, 2.5, INK.now)
+      pill(pen, LEFT - 13, 361, 27, 27, 13.5, INK.now)
+      write(pen, '11:00', LEFT - 30, 386, { size: 34, colour: INK.now, weight: 600, align: 'right' })
+    } },
+    { draw(pen) {
+      pill(pen, LEFT, 416, wide, 250, 32, INK.meeting)
+      write(pen, 'Mtg. with President', LEFT + 30, 482, { size: 48, colour: INK.onMeeting, weight: 650 })
+      write(pen, '12:00 – 13:00', LEFT + 30, 540, { size: 38, colour: INK.onMeeting })
+      pill(pen, LEFT + 28, 572, 230, 66, 33, INK.onMeeting)
+      write(pen, 'in 1 hour', LEFT + 143, 618, { size: 38, colour: INK.meeting, weight: 600, align: 'center' })
+      icon(pen, mdiMapMarkerOutline, right - 62, 606, 52, INK.onMeeting)
+    } },
+    { draw(pen) { pill(pen, CARD.left + CARD.wide / 2 - 70, 712, 140, 10, 5, INK.quiet) } },
+  ]
 }
 
-/** When it comes and goes, in seconds. */
-const TIMES = { from: 1, to: 12, fade: 0.25 } as const
+/** When it comes and goes, in seconds. Each row follows the one above it by `stagger`. */
+const TIMES = { from: 1, to: 12, opens: 0.55, closes: 0.28, stagger: 0.06, row: 0.3 } as const
+/** Starts fast and lands softly, like Material's animations for things coming on screen. */
+const settle = (t: number) => 1 - (1 - MathUtils.clamp(t, 0, 1)) ** 4
+const rush = (t: number) => MathUtils.clamp(t, 0, 1) ** 3
 /** Metres in front of the eye. */
 const AWAY = 0.5
 /** As a share of the height of the screen. */
-const [TALL, MARGIN] = [0.3, 0.06]
+const [TALL, MARGIN] = [0.44, 0.035]
 
-/** A reminder about the meeting, flat in the top left corner of the screen. */
+/** A calendar that drops down in the top left corner of the screen, with a reminder about the meeting. */
 export const buildReminder = async () => {
-  await loadLettering()
-  const panel = new Mesh(new PlaneGeometry(SIZE.wide / SIZE.tall, 1), new MeshBasicMaterial({ map: draw(), transparent: true, depthTest: false, depthWrite: false, color: new Color(1.7, 1.7, 1.7) }))
+  await loadPen()
+  const canvas = Object.assign(document.createElement('canvas'), { width: SIZE.wide, height: SIZE.tall })
+  const pen = canvas.getContext('2d')!
+  const rows = plan(new Date())
+  const picture = new CanvasTexture(canvas)
+  picture.colorSpace = SRGBColorSpace
+  picture.anisotropy = 8
+  /** `open` is how far down the card has come, from 0 to 1. `since` is seconds since it started to open. */
+  const draw = (open: number, since: number) => {
+    pen.clearRect(0, 0, SIZE.wide, SIZE.tall)
+    pen.save()
+    const tall = Math.max(CARD.round * 2, CARD.tall * open)
+    Object.assign(pen, { globalAlpha: Math.min(1, open * 5), shadowColor: 'rgba(0,0,0,0.45)', shadowBlur: 18 })
+    pill(pen, CARD.left, CARD.top, CARD.wide, tall, CARD.round, INK.card)
+    pen.shadowColor = 'transparent'
+    pen.beginPath()
+    pen.roundRect(CARD.left, CARD.top, CARD.wide, tall, CARD.round)
+    pen.clip()
+    rows.forEach((row, i) => {
+      const come = settle((since - 0.08 - i * TIMES.stagger) / TIMES.row)
+      pen.save()
+      pen.globalAlpha *= come
+      pen.translate(0, -36 * (1 - come))
+      row.draw(pen)
+      pen.restore()
+    })
+    pen.restore()
+    picture.needsUpdate = true
+  }
+
+  const panel = new Mesh(new PlaneGeometry(SIZE.wide / SIZE.tall, 1), new MeshBasicMaterial({ map: picture, transparent: true, depthTest: false, depthWrite: false, color: new Color(1.15, 1.15, 1.15) }))
   panel.renderOrder = 20
   let clock = 0
+  let drawn = -1
   return {
     panel,
     /** Starts it over. If `isOver`, it doesn't show again. */
@@ -78,10 +100,14 @@ export const buildReminder = async () => {
     /** Call it once the eye is where it will be drawn from. */
     update(seconds: number, eye: PerspectiveCamera) {
       clock += seconds
-      const shown = MathUtils.smoothstep(clock, TIMES.from, TIMES.from + TIMES.fade) * (1 - MathUtils.smoothstep(clock, TIMES.to, TIMES.to + TIMES.fade))
-      panel.visible = shown > 0
-      // It blinks once as it comes on.
-      panel.material.opacity = clock > TIMES.from + 0.1 && clock < TIMES.from + 0.17 ? 0.2 : shown
+      const since = clock - TIMES.from
+      panel.visible = since > 0 && clock < TIMES.to + TIMES.closes
+      if (!panel.visible) return
+      const open = settle(since / TIMES.opens) * (1 - rush((clock - TIMES.to) / TIMES.closes))
+      // The card is only redrawn while it moves.
+      const pose = since < 1 || clock > TIMES.to ? clock : 1
+      if (pose !== drawn) draw(open, since)
+      drawn = pose
       const screen = 2 * AWAY * Math.tan(MathUtils.degToRad(eye.fov / 2))
       const [tall, wide] = [screen * TALL, screen * TALL * SIZE.wide / SIZE.tall]
       panel.scale.setScalar(tall)

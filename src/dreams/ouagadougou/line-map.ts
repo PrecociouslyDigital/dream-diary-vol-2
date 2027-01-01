@@ -6,12 +6,12 @@ import { use } from '../../engine/assets.ts'
 const STOPS = ['Ouaga 2000', 'Patte d’Oie', 'Aéroport', 'Koulouba', 'Paspanga', 'Nemnin', 'Larlé', 'Tampouy'] as const
 const HERE = 'Nemnin' satisfies (typeof STOPS)[number]
 
-export const FONT = 'Share Tech Mono'
+const FONT = 'Share Tech Mono'
 let loaded: Promise<void> | undefined
 /** Loads the font for all the lettering in this dream. */
-export const loadLettering = (): Promise<void> => {
+const loadLettering = (): Promise<void> => {
   use('shareTechMono')
-  return loaded ??= new FontFace(FONT, `url(${font})`).load().then(face => { document.fonts.add(face) })
+  return loaded ??= new FontFace(FONT, `url(${font})`).load().then(face => { document.fonts.add(face) }, () => undefined)
 }
 
 const canvasOf = (width: number, height: number, draw: (pen: CanvasRenderingContext2D) => void): CanvasTexture => {

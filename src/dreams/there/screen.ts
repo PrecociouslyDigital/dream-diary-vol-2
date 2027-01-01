@@ -1,11 +1,10 @@
 import { mdiArrowLeft, mdiChevronRight, mdiClockOutline, mdiClose, mdiCoffee, mdiDotsVertical, mdiMapMarkerOutline, mdiMapMarkerPlusOutline, mdiMicrophone, mdiNavigationVariantOutline, mdiPineTree, mdiShareVariantOutline, mdiSilverwareForkKnife, mdiSubwayVariant, mdiSwapVertical, mdiTuneVertical, mdiWifi } from '@mdi/js'
 import { match } from 'ts-pattern'
+import { font, icon, pill, write, type Pen } from '../../engine/pen.ts'
 import { ADD_STOPS, ARROW, BUTTONS, CARD, cardLines, drag, furthest, letGo, MENU, MENU_ITEMS, OPENED, OPTIONS, SCREEN, scrolled, SEARCH, SHEET, sheetTop, START, STRIP, tap, tick, TOAST, turn, type App, type Field, type Point, type Tab } from './app.ts'
 import { flat, onScreen, TILT, viewOf, type Spot } from './map.ts'
 import { HERE, miles, minutes, MODES, route, THERE, type Icon, type Mode, type Place } from './routes.ts'
 
-export const FONT = 'Google Sans Flex Variable'
-const font = (weight: number, size: number) => `${weight} ${size}px "${FONT}", Roboto, Arial, sans-serif`
 
 const INK = {
   land: '#162640', street: '#34516f', avenue: '#4a6b8c', park: '#0f4a55', path: '#1d6a63', water: '#000d2a', busy: '#3a9a45',
@@ -13,23 +12,14 @@ const INK = {
   white: '#e8eaed', grey: '#a9adb2', link: '#a8c7fa', pin: '#e94235', name: '#b4c3d6', place: '#7fb59a',
 } as const
 
-type Context = CanvasRenderingContext2D
 /** Turns a place into a spot on the screen, for the current view. */
 type Project = (place: Place) => Spot
-const trace = (c: Context, spot: Project, places: readonly Place[]) => {
+const trace = (c: Pen, spot: Project, places: readonly Place[]) => {
   c.beginPath()
   for (const place of places) { const { x, y } = spot(place); c.lineTo(x, y) }
 }
-const disc = (c: Context, { x, y }: Spot, rings: readonly (readonly [radius: number, colour: string])[]) => {
+const disc = (c: Pen, { x, y }: Spot, rings: readonly (readonly [radius: number, colour: string])[]) => {
   for (const [radius, colour] of rings) { c.fillStyle = colour; c.beginPath(); c.arc(x, y, radius, 0, Math.PI * 2); c.fill() }
-}
-const icon = (c: Context, path: string, x: number, y: number, size: number, colour: string) => {
-  c.save()
-  c.translate(x - size / 2, y - size / 2)
-  c.scale(size / 24, size / 24)
-  c.fillStyle = colour
-  c.fill(new Path2D(path))
-  c.restore()
 }
 const inks = new Map<string, { left: number; width: number }>()
 /** The part of an icon's square that is drawn on, as fractions of its size. */
@@ -45,24 +35,11 @@ const ink = (path: string) => {
   inks.set(path, found)
   return found
 }
-const pill = (c: Context, x: number, y: number, width: number, height: number, radius: number, colour: string) => {
-  c.fillStyle = colour
-  c.beginPath()
-  c.roundRect(x, y, width, height, radius)
-  c.fill()
-}
-const write = (c: Context, text: string, x: number, y: number, { size, colour, weight = 400, align = 'left' }: { size: number; colour: string; weight?: number; align?: CanvasTextAlign }) => {
-  c.font = font(weight, size)
-  c.fillStyle = colour
-  c.textAlign = align
-  c.fillText(text, x, y)
-}
-
 const [WEST, EAST, SOUTH, NORTH] = [-6, 9, -16, 24]
 const AVENUES = ['West End Ave', 'Broadway', 'Amsterdam Ave', 'Columbus Ave', 'Central Park West']
 const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
 
-const label = (c: Context, spot: Project, text: string, place: Place, isUpright: boolean) => {
+const label = (c: Pen, spot: Project, text: string, place: Place, isUpright: boolean) => {
   const { x, y } = spot(place)
   c.save()
   c.translate(x, y)
@@ -79,7 +56,7 @@ const label = (c: Context, spot: Project, text: string, place: Place, isUpright:
 }
 
 /** Everything on the map that stays the same whichever way you go. */
-const drawCity = (c: Context, spot: Project, zoom: number) => {
+const drawCity = (c: Pen, spot: Project, zoom: number) => {
   const area = (places: readonly Place[], colour: string) => { trace(c, spot, places); c.closePath(); c.fillStyle = colour; c.fill() }
   const road = (places: readonly Place[], width: number, colour: string) => { trace(c, spot, places); c.lineWidth = width * Math.sqrt(zoom); c.strokeStyle = colour; c.stroke() }
   c.lineCap = c.lineJoin = 'round'
@@ -110,7 +87,7 @@ const drawCity = (c: Context, spot: Project, zoom: number) => {
   }
 }
 
-const drawRoute = (c: Context, spot: Project, zoom: number, mode: Mode, { from, to, lookup, fix }: App) => {
+const drawRoute = (c: Pen, spot: Project, zoom: number, mode: Mode, { from, to, lookup, fix }: App) => {
   const places = lookup > 0 ? [] : route(mode, from, to)
   c.lineCap = c.lineJoin = 'round'
   trace(c, spot, places)
@@ -157,7 +134,7 @@ const drawRoute = (c: Context, spot: Project, zoom: number, mode: Mode, { from, 
   write(c, text, x + away + pad, y + away - 4 + tall / 2 + 12, { size: 34, colour: '#ffffff', weight: 600 })
 }
 
-const drawStatus = (c: Context) => {
+const drawStatus = (c: Pen) => {
   write(c, '3:33', 64, 84, { size: 36, colour: '#ffffff', weight: 600 })
   for (let bar = 0; bar < 4; bar++) pill(c, 660 + bar * 12, 82 - (bar + 1) * 7, 8, (bar + 1) * 7, 2, bar < 3 ? '#ffffff' : '#ffffff55')
   icon(c, mdiWifi, 738, 68, 42, '#ffffff')
@@ -165,7 +142,7 @@ const drawStatus = (c: Context) => {
   pill(c, 774, 54, 31, 30, 9, '#ffffff')
 }
 
-const drawCard = (c: Context, app: App) => {
+const drawCard = (c: Pen, app: App) => {
   const lines = cardLines(app)
   const last = lines.at(-1)!.y
   c.save()
@@ -187,7 +164,7 @@ const drawCard = (c: Context, app: App) => {
   icon(c, mdiSwapVertical, CARD.iconsX, last, 54, INK.white)
 }
 
-const drawMenu = (c: Context) => {
+const drawMenu = (c: Pen) => {
   c.save()
   c.shadowColor = '#000c'
   c.shadowBlur = 22
@@ -202,7 +179,7 @@ type Trip = Pick<App, 'from' | 'to'>
 const time = (mode: Mode, { from, to }: Trip) => `${minutes(mode, from, to)} min`
 const iconWidth = ({ paths, isRushing }: Icon) => paths.reduce((sum, path) => sum + ink(path).width * STRIP.icon, (paths.length - 1) * 3 + (isRushing ? RUSH : 0))
 
-const layTabs = (c: Context): readonly Tab[] => {
+const layTabs = (c: Pen): readonly Tab[] => {
   c.font = font(500, TIME)
   let left = 0
   return MODES.map(mode => {
@@ -213,7 +190,7 @@ const layTabs = (c: Context): readonly Tab[] => {
   })
 }
 
-const drawIcon = (c: Context, { paths, isRushing }: Icon, left: number, y: number, colour: string) => {
+const drawIcon = (c: Pen, { paths, isRushing }: Icon, left: number, y: number, colour: string) => {
   let from = left + (isRushing ? RUSH : 0)
   for (const path of paths) {
     const { left: blank, width } = ink(path)
@@ -223,7 +200,7 @@ const drawIcon = (c: Context, { paths, isRushing }: Icon, left: number, y: numbe
   if (isRushing) for (const [up, long] of [[-9, 10], [0, 14], [9, 10]] as const) pill(c, left + RUSH - 4 - long, y + up - 1.75, long, 3.5, 1.75, colour)
 }
 
-const drawSheet = (c: Context, tabs: readonly Tab[], app: App) => {
+const drawSheet = (c: Pen, tabs: readonly Tab[], app: App) => {
   const { chosen, scroll, lookup, isRetiming } = app
   const mode = MODES[chosen] ?? MODES[0]
   c.save()
@@ -303,7 +280,7 @@ const drawSheet = (c: Context, tabs: readonly Tab[], app: App) => {
   write(c, 'Add stops', 370, 1825, { size: 37, colour: '#a5eeff', weight: 500 })
 }
 
-const drawDirections = (c: Context, tabs: readonly Tab[], app: App) => {
+const drawDirections = (c: Pen, tabs: readonly Tab[], app: App) => {
   const view = viewOf(app.flight)
   const spot: Project = place => onScreen(flat(place), view)
   drawCity(c, spot, view.zoom)
@@ -313,7 +290,7 @@ const drawDirections = (c: Context, tabs: readonly Tab[], app: App) => {
   if (app.page.kind === 'directions' && app.page.isMenuOpen) drawMenu(c)
 }
 
-const drawOptions = (c: Context, { avoidsFerries }: App) => {
+const drawOptions = (c: Pen, { avoidsFerries }: App) => {
   c.fillStyle = INK.sheet
   c.fillRect(0, 0, SCREEN.width, SCREEN.height)
   icon(c, mdiClose, OPTIONS.closeX, OPTIONS.closeY, 50, INK.white)
@@ -328,7 +305,7 @@ const drawOptions = (c: Context, { avoidsFerries }: App) => {
 }
 
 const HINTS: Record<Field, string> = { from: 'Choose start location', to: 'Choose destination', stop: 'Choose stop', 'new stop': 'Add stop' }
-const drawSearch = (c: Context, field: Field) => {
+const drawSearch = (c: Pen, field: Field) => {
   c.fillStyle = INK.sheet
   c.fillRect(0, 0, SCREEN.width, SCREEN.height)
   pill(c, 25, SEARCH.barY - 50, 846, 100, 50, INK.button)

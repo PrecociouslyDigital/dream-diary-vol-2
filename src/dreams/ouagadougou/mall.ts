@@ -90,6 +90,7 @@ export const mall: DreamScene = {
             flow(seconds)
             blow(seconds)
             roll(seconds)
+            player.settleView(mall.shot.fov, seconds)
             const carried = carry(player.feet, seconds)
             if (carried.x > 0) player.shift(new Vector3(carried.x, carried.y, 0))
             listenFrom(player.eye)

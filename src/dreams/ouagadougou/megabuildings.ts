@@ -80,14 +80,14 @@ const KINDS: Record<Mega['kind'], (parts: Parts) => void> = {
     const spots = [[0, 0, 1], [-0.31, 0.16, 0.78], [0.31, -0.12, 0.62], [-0.05, -0.36, 0.46], [0.28, 0.34, 0.34]] as const
     for (const [i, [x, z, share]] of spots.entries()) {
       const high = tall * share * (i === 0 ? 1 : random.between(0.88, 1.08))
-      shaft(parts, [x * wide, -FOOT, z * deep], [wide * random.between(0.36, 0.44), FOOT + high, deep * random.between(0.4, 0.48)], 62)
+      shaft(parts, [x * wide, -FOOT, z * deep], [wide * random.between(0.36, 0.44), FOOT + high, deep * random.between(0.4, 0.48)], Math.max(62, tall / 8))
       if (i < 2) mast(parts, [x * wide, high + 6, z * deep], tall * random.between(0.09, 0.16))
     }
   },
   twins(parts) {
     const { kit: { concrete, facade }, spot: { box }, mega: { wide, deep, tall }, random } = parts
     const each = wide * 0.3
-    for (const side of [-1, 1]) shaft(parts, [side * (wide - each) / 2, -FOOT, 0], [each, FOOT + tall * (side < 0 ? 1 : 0.86), deep], 70)
+    for (const side of [-1, 1]) shaft(parts, [side * (wide - each) / 2, -FOOT, 0], [each, FOOT + tall * (side < 0 ? 1 : 0.86), deep], Math.max(70, tall / 8))
     for (const share of [0.3, 0.56, 0.8]) {
       const [up, thick] = [tall * share * random.between(0.94, 1.04), 15]
       box(facade, WINDOWS, [0, up, 0], [wide - each * 2 + 8, thick, deep * 0.62])
@@ -96,6 +96,12 @@ const KINDS: Record<Mega['kind'], (parts: Parts) => void> = {
       for (const side of [-1, 1] as const) drape(parts, [0, up + thick + 5, side * deep * 0.36], wide - each * 2, true, side, 52)
     }
     mast(parts, [-(wide - each) / 2, tall + 6, 0], tall * 0.13)
+  },
+  block({ kit: { concrete, facade }, spot: { box }, mega: { wide, deep, tall }, random }) {
+    const shade = GREY.clone().multiplyScalar(random.between(0.75, 1))
+    box(facade, WINDOWS, [0, -30, 0], [wide, 30 + tall, deep])
+    for (const side of [-1, 1]) box(concrete, shade, [side * wide * 0.36, -30, 0], [wide * 0.16, 30 + tall * 1.04, deep + 8])
+    box(concrete, shade, [0, tall, 0], [wide * 0.5, tall * random.between(0.05, 0.16), deep * 0.6])
   },
   cliff(parts) {
     const { kit: { concrete, facade, plain }, spot: { box, quad }, mega: { wide, deep, tall }, random } = parts

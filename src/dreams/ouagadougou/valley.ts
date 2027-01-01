@@ -10,8 +10,8 @@ export const ARCH = { x: 40, z: -AWAY, turn: 2, size: SIZE, thick: 62 * SIZE, ac
 /** How high the sun is, as a slope. From the plaza, it is in the middle of the opening. */
 export const SUN_SLOPE = (ARCH.high * 0.43) / AWAY
 
-/** The river's middle on the map. It comes in from the right of the view, winds down the valley, and runs straight through the arch towards the sun. The water is at height 0. */
-const COURSE = new CatmullRomCurve3(([[860, 1100], [660, 700], [510, 420], [370, 100], [265, -150], [180, -400], [90, -750], [0, -1300], [-60, -2000], [-20, -3000], [50, -0.66 * AWAY], [45, -0.84 * AWAY], [40, -AWAY], [40, -AWAY - 1200], [45, -AWAY - 3000], [60, -AWAY - 6500]] as const).map(([x, z]) => new Vector3(x, 0, z)))
+/** The river's middle on the map. It comes in from the right of the view, winds down the valley, and runs straight through the arch towards the sun. Then it bends away to the right, so that land closes off the view. The water is at height 0. */
+const COURSE = new CatmullRomCurve3(([[860, 1100], [660, 700], [510, 420], [370, 100], [265, -150], [180, -400], [90, -750], [0, -1300], [-60, -2000], [-20, -3000], [50, -0.66 * AWAY], [45, -0.84 * AWAY], [40, -AWAY], [50, -AWAY - 900], [190, -AWAY - 1800], [800, -AWAY - 2700], [2100, -AWAY - 3250], [5600, -AWAY - 3600]] as const).map(([x, z]) => new Vector3(x, 0, z)))
 const PIECES = 1200
 COURSE.arcLengthDivisions = PIECES * 2
 const middle = COURSE.getSpacedPoints(PIECES)
@@ -79,8 +79,10 @@ export const ground = (x: number, z: number): number => {
   const crag = Math.sin(x * 0.083 + z * 0.021) * Math.sin(z * 0.071 - x * 0.033) * 9 + Math.sin(x * 0.171 + z * 0.14) * 3.5
   const foot = MathUtils.lerp(175, ARCH.across + ARCH.leg - halfWidth(along), big)
   const climbed = MathUtils.clamp((inland - foot + (rough * 60 + crag * 1.6) * MathUtils.smoothstep(inland, foot, foot + 140) * (1 + 2 * big)) / MathUtils.lerp(430, 900, big), 0, 1)
+  // Beyond the arch, the valley opens out into a plain.
+  const open = MathUtils.smoothstep(ARCH.z - z, 700, 2300)
   // The plateau on top rises along the valley, until it is level with the road over the arch.
-  const side = QUAY.height + (MathUtils.lerp(400, ARCH.top - 1, big) - QUAY.height) * climbed ** 1.25
+  const side = QUAY.height + (MathUtils.lerp(400, ARCH.top - 1, big) - QUAY.height) * climbed ** 1.25 * (1 - 0.985 * open)
   if (bank === 'far') return side
   const outwards = Math.hypot(x * 0.8, Math.min(0, z))
   // It falls away fast enough to leave the river in view over the roofs.
@@ -118,7 +120,12 @@ export type Building = { at: Metres; turn: number; wide: number; deep: number; t
 const LOT = 29
 const LOWEST = 6.4
 /** How high something can be without hiding the river from the plaza. */
-export const room = (x: number, z: number) => fromRiver(x, z).bank === 'far' || z < -420 ? 40 : 101 - Math.hypot(x, z) * 0.262 - ground(x, z)
+export const room = (x: number, z: number): number => {
+  if (fromRiver(x, z).bank === 'far' || z < -420) return 40
+  const under = 101 - Math.hypot(x, z) * 0.262 - ground(x, z)
+  // No river shows behind this part of the bank, so low buildings can fill it.
+  return z < -230 && x < 35 ? Math.max(under, 11) : under
+}
 const nearArch = (x: number, z: number) => Math.abs(x - ARCH.x) < ARCH.wide && Math.abs(z - ARCH.z) < ARCH.thick / 2 + 25
 /** Buildings only go where their foundations can reach the ground. */
 const isTooSteep = (x: number, z: number) => Math.hypot(ground(x + 9, z) - ground(x - 9, z), ground(x, z + 9) - ground(x, z - 9)) > 13

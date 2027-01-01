@@ -16,7 +16,7 @@ const GONE = HIGH - STAIRS.rise * 0.45
 /** The view from the café. It ends once someone has taken it in, leaves the courtyard by the stairs, or has stayed too long. Before they step into the courtyard, they can turn back to the mall. */
 export const plaza: DreamScene = {
   name: 'plaza',
-  shot: { feet: [0, HIGH, 1.5], yaw: -6, pitch: -2, fov: 60 },
+  shot: { feet: [0, HIGH, 1.5], yaw: -5, pitch: -0.5, fov: 52 },
   picturedAt: 0,
   closeUps: {
     arch: { shot: { feet: [0, HIGH, 1.5], yaw: -1, pitch: 9, fov: 30 }, picturedAt: 0 },
@@ -53,6 +53,7 @@ export const plaza: DreamScene = {
             const { y } = player.feet
             hasArrived ||= y > HIGH - 0.1 && player.feet.z < HOLE.front - 0.5
             river.visible = y > HIGH - 1.7
+            player.settleView(plaza.shot.fov, seconds)
             if (!hasArrived && goesDown(player.feet)) return 'returning'
             if (hasArrived) stayed += seconds
             if (stayed > PATIENCE) return 'leaving'

@@ -1,11 +1,11 @@
-import latin from '@fontsource-variable/google-sans-flex/files/google-sans-flex-latin-wght-normal.woff2?url'
 import {
   CanvasTexture, CircleGeometry, DirectionalLight, ExtrudeGeometry, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, Scene, Shape, ShapeGeometry, SRGBColorSpace, type Object3D,
 } from 'three'
 import { use } from '../../engine/assets.ts'
 import type { Carried } from '../../engine/dream.ts'
 import { SCREEN, type Point } from './app.ts'
-import { buildScreen, drawPlaceholders, drawToast, FONT, PLACEHOLDERS, SEARCHING } from './screen.ts'
+import { loadPen } from '../../engine/pen.ts'
+import { buildScreen, drawPlaceholders, drawToast, PLACEHOLDERS, SEARCHING } from './screen.ts'
 
 /** Metres. */
 const BODY = { width: 0.0755, thick: 0.0082, bezel: 0.0022 }
@@ -139,11 +139,7 @@ const SLIP = 16
 
 /** The dreamer's phone. Nobody is holding it. */
 export const loadPhone = async () => {
-  use('googleSansFlex')
-  use('materialDesignIcons')
-  const font = new FontFace(FONT, `url(${latin})`, { weight: '1 1000' })
-  // Some sites that embed the game block fonts. The screen then uses the player's own.
-  await font.load().then(() => document.fonts.add(font), () => undefined)
+  await loadPen()
   const screen = buildScreen()
   const picture = texture(screen.canvas)
   const loading = buildLoading(screen)

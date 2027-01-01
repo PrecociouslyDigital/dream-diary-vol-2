@@ -175,7 +175,7 @@ const build = async (stage: Stage): Promise<View> => {
   const skyline = await model('brutalKit')
   skyline.traverse(part => { if (part instanceof Mesh) { part.material = m.arch; part.geometry.computeVertexNormals() } })
   skyline.scale.setScalar(40)
-  skyline.position.set(700, 10, ARCH.z - 2600)
+  skyline.position.set(430, 10, ARCH.z - 4600)
   const { gondola, oar } = await buildBoat(m.wood)
   const plaza = await buildPlaza({ ...m, leafy: m.sprig, flower: m.blossom })
   const stairs = await buildStairwell(FROM_MALL, { below: DAYLIGHT, above: SUNSET }, FILM, 'below', true)

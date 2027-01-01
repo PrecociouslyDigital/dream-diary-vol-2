@@ -62,7 +62,10 @@ test('the megabuildings leave the opening of the arch and the sun in view', () =
   const atArch = ({ at, wide }: Mega, side: 1 | -1) => (at[0] + side * wide * 0.75) * ARCH.z / at[2]
   assert.ok(atArch(pyramid[0]!, 1) < ARCH.x - ARCH.across)
   for (const home of cliff) assert.ok(atArch(home, -1) > ARCH.x + ARCH.across)
-  for (const { at: [x, y, z], tall, kind } of megas) if (kind !== 'cliff') assert.ok((y + tall - HIGH) / Math.hypot(x, z) < (kind === 'pyramid' ? 0.2 : SUN_SLOPE), `${x}, ${z} is ${tall} tall`)
+  for (const { at: [x, y, z], tall, wide, deep } of megas.filter(({ at }) => at[2] < ARCH.z)) {
+    const besideSun = Math.abs(x - ARCH.x * z / ARCH.z) - Math.hypot(wide, deep) / 2 > -z * 0.03
+    assert.ok(besideSun || (y + tall - HIGH) / Math.hypot(x, z) < SUN_SLOPE * 0.85, `${x}, ${z} is ${tall} tall`)
+  }
 })
 
 test('going to a bank and measuring from the river gives the same place', () => {
