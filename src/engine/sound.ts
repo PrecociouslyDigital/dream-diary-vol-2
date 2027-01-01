@@ -97,6 +97,8 @@ export const PARIS: City = {
     { id: 'carHorn', volume: 0.03, every: [30, 90] }, { id: 'churchBell', volume: 0.05, every: [70, 160] },
   ],
 }
+/** A river port, far below. */
+export const DOCKS: City = { murmur: 'cityRoar', volume: 0.06, passing: [{ id: 'shipHorn', volume: 0.07, every: [16, 48] }] }
 export const NEW_YORK: City = { murmur: 'cityRoar', volume: 0.07, passing: [] }
 
 /** A city heard from a quiet street. */
@@ -170,6 +172,26 @@ export const playSound = async (id: SoundId, volume = 1, out: AudioNode = speake
   ears.pan.linearRampToValueAtTime(side.to, context.currentTime + buffer.duration)
   source.connect(new GainNode(context, { gain: volume })).connect(ears).connect(out)
   source.start()
+}
+
+/** Plays a recording once, exactly as it was made, for something that is timed to match it. Returns a way to stop it. */
+export const playExactly = (id: SoundId, volume: number): () => void => {
+  const context = audio()
+  const began = context.currentTime
+  const out = new GainNode(context, { gain: volume })
+  out.connect(speakers('sfx'))
+  let isOver = false
+  void recording(id).then(buffer => {
+    if (isOver) return
+    const source = new AudioBufferSourceNode(context, { buffer })
+    source.connect(out)
+    source.start(0, context.currentTime - began)
+  })
+  return () => {
+    isOver = true
+    out.gain.setTargetAtTime(0, context.currentTime, 0.2)
+    setTimeout(() => out.disconnect(), 1200)
+  }
 }
 
 /** Puts the ears where the eye is, for sounds that come from a spot. */

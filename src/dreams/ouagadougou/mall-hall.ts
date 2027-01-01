@@ -1,10 +1,10 @@
-import { Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three'
+import { Color, BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three'
 import { material, model } from '../../engine/assets.ts'
 import { dice, scatter, type Placement } from '../../engine/kit.ts'
 import { growLeaves, leafMaterial, type Tuft } from '../../engine/leaves.ts'
 import { weather } from '../../engine/light.ts'
 import { Quads } from '../../engine/quads.ts'
-import { benches, COLUMN, columns, doorways, ESCALATOR, MALL, planters, RAIL, SHOP, shops, TALL, UPSTAIRS } from './mall-plan.ts'
+import { benches, COLUMN, columns, doorways, ESCALATOR, grille, MALL, planters, RAIL, SHOP, shops, TALL, UPSTAIRS } from './mall-plan.ts'
 import { buildShops } from './mall-shops.ts'
 import { STAIRS } from './stairwell.ts'
 
@@ -88,7 +88,7 @@ const buildColumns = (concrete: MeshStandardMaterial): Object3D => {
   return group
 }
 
-/** White slabs between bands of black, edged in brass. The floor comes back alone, so that it can be polished. */
+/** White slabs between bands of black. It is separate from the rest of the hall so that it can be polished. */
 const buildFloor = async ({ marble, black }: Materials): Promise<Object3D> => {
   const quads = new Quads(1000)
   const { quad } = quads.at({ at: [0, 0, 0] })
@@ -201,6 +201,21 @@ const planIvy = () => {
     litter.push({ at: new Vector3(random.between(left, right), random.between(0.008, 0.02), z), out: new Vector3(0, 1, 0), size: random.between(0.3, 0.75), colour: new Color(random.pick(['#a8813f', '#8f5f2e', '#b89a52', '#7a4a28', '#94913f'])).multiplyScalar(random.between(0.6, 1)) })
   }
   return { clumps, hanging, litter }
+}
+
+/** Bars across the stairs down to the station. They are unlit, like the stairs. */
+export const buildGrille = (): Object3D => {
+  const { centre: [x, y, z], size: [, , wide] } = grille()
+  const dark = new MeshBasicMaterial({ color: '#15171a' })
+  const group = new Group()
+  const bar = (size: readonly [number, number, number], at: readonly [number, number, number]) => {
+    const part = new Mesh(new BoxGeometry(...size), dark)
+    part.position.set(...at)
+    group.add(part)
+  }
+  for (let along = -wide / 2; along <= wide / 2 + 0.01; along += wide / 22) bar([0.022, 4, 0.022], [x, y, z + along])
+  for (const up of [-0.5, 0.6, 1.7]) bar([0.03, 0.05, wide], [x, y + up, z])
+  return group
 }
 
 /** The whole mall. `floor` is a separate part, for `polish`. `details` are too small to matter when the light is baked. */

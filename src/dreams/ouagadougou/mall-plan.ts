@@ -28,7 +28,7 @@ export const TALL = { planter: 0.62, bench: 0.44 } as const
 const between = (x: readonly [number, number], y: readonly [number, number], z: readonly [number, number]): Solid => ({ centre: [(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2], size: [x[1] - x[0], y[1] - y[0], z[1] - z[0]] })
 const standing = (things: typeof planters, tall: number) => things.map(({ at: [x, z], size: [w, d] }) => between([x - w / 2, x + w / 2], [0, tall], [z - d / 2, z + d / 2]))
 
-/** The bars across the stairs back down to the station. Measured along the flight, from the landing. */
+/** How far down the stairs to the station the bars are, measured from the landing. */
 export const GRILLE = 1.6
 
 /** Everything in the mall that you can bump into. */
@@ -61,22 +61,21 @@ export const planMall = (): Solid[] => {
   ]
 }
 
-/** Nobody goes back to the station. */
-const grille = (): Solid => {
+/** The bars that stop anyone from going back to the station. */
+export const grille = (): Solid => {
   const { at: [x, y, z] } = FROM_STATION
   return { centre: [x + GRILLE, y, z - (STAIRS.wall + STAIRS.wide) / 2], size: [0.1, 6, STAIRS.wide] }
 }
 
 /** What each shop sells. */
 export type Front = 'bags' | 'dresses' | 'scent' | 'shirts' | 'shoes' | 'vases'
-/** One shop in each bay, downstairs and up. They are lit, stocked and empty of people. */
+/** One shop in each bay, downstairs and up. */
 export const shops: readonly { x: number; y: number; sells: Front }[] = ([['bags', 'dresses', 'scent', 'shoes', 'shirts', 'vases'], ['shoes', 'shirts', 'vases', 'bags', 'dresses', 'scent']] as const).flatMap((row, floor) => row.map((sells, i) => ({ x: MALL.left + (i + 0.5) * MALL.bay, y: floor * UPSTAIRS.y, sells })))
 /** `door` is half the width of the way in. */
 export const SHOP = { wide: 7.6, tall: 3.2, deep: 5, door: 0.95 } as const
 /** Furniture in a shop, measured from the middle of its doorway and going in along z. */
 export const FURNITURE = { shelf: { deep: 0.4, wide: 6.6 }, table: { at: [0, 2.5], size: [1.9, 0.9], tall: 0.78 }, window: { x: [-2.7, -1.75, 1.75, 2.7], z: 0.85 }, chairs: [[-2.5, 2.9], [2.5, 2.9]] } as const
 
-/** Downstairs, people can walk into the shops. */
 const planShop = (x: number): Solid[] => {
   const { front } = MALL
   const [half, { shelf, table, window, chairs }] = [SHOP.wide / 2, FURNITURE]

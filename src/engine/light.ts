@@ -206,7 +206,7 @@ export const reflectOnly = (root: Object3D, surroundings: Texture, strength: num
   patch(root, 'reflect only', shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', shiny) })
 }
 
-/** Brightens the baked light on everything in `root`, as eyes do for a shady room next to a bright view. Call it after `bakeLight`. */
+/** Brightens the baked light on everything in `root`. Call it after `bakeLight`. */
 export const liftBaked = (root: Object3D, by: Color) => {
   const lifted = swap(ShaderChunk.lights_fragment_begin, /irradiance \+= getLightProbeGridIrradiance\(/, `irradiance += vec3( ${by.toArray().map(n => n.toFixed(3)).join()} ) * getLightProbeGridIrradiance(`)
   patch(root, `lifted ${by.getHexString()}`, shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', lifted) })

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import type { DreamScene } from '../../engine/dream.ts'
-import { footstep, listenFrom } from '../../engine/sound.ts'
+import { cityNoise, DOCKS, footstep, listenFrom } from '../../engine/sound.ts'
 import { FROM_MALL, HIGH, LOW, planPlaza } from './plaza-plan.ts'
 import { BEGINNING, isSettled, look } from './settle.ts'
 import { STAIRS } from './stairwell.ts'
@@ -31,6 +31,7 @@ export const plaza: DreamScene = {
       solids: planPlaza(),
       begin() {
         gondola.visible = false
+        let docks: ReturnType<typeof cityNoise> | undefined
         let gaze = BEGINNING
         let stepped = 0
         let walked = 0
@@ -38,6 +39,7 @@ export const plaza: DreamScene = {
         return {
           update(seconds, player) {
             pass(seconds)
+            docks?.update(seconds)
             listenFrom(player.eye)
             if (player.steps !== stepped) {
               stepped = player.steps
@@ -51,6 +53,10 @@ export const plaza: DreamScene = {
             if (y < LOW - 0.5) return 'staying'
             gaze = look(gaze, { seconds, speed, facing: player.looking.setY(0).normalize().dot(TO_ARCH) })
             return isSettled(gaze) ? 'leaving' : 'staying'
+          },
+          startSound() {
+            docks = cityNoise(DOCKS)
+            return docks.stop
           },
         }
       },

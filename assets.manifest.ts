@@ -234,6 +234,11 @@ export const manifest = define({
     cardinal: { source: freesound(737543), above: 900 },
     blueJay: { source: freesound(848096), above: 700 },
     leaves: { source: freesound(683958), from: 0.4, seconds: 0.55, above: 300 },
+    // A train slows down, stops and opens its doors. `metro-plan.ts` is timed to match.
+    trainArrives: { source: freesound(141592), from: 51.8, seconds: 19 },
+    river: { source: freesound(689647), from: 20, seconds: 40, above: 120, isLoop: true },
+    oars: { source: freesound(438846), from: 6, seconds: 34, above: 90, isLoop: true },
+    shipHorn: { source: freesound(507471), below: 1400 },
     pocket: { source: freesound(476804), from: 21.75, seconds: 0.6 },
     lockedDoor: { source: freesound(727791), from: 16.37, seconds: 0.95, above: 120 },
     hearth: { source: freesound(444920), from: 8, seconds: 40, above: 90, isLoop: true },

@@ -528,6 +528,14 @@
     "url": "https://sketchfab.com/3d-models/future-brutalism-c9043d3066954260aef09877526f5b16"
   },
   {
+    "kind": "sounds",
+    "name": "oars",
+    "title": "G54-27-Oars Rowing.wav",
+    "author": "craigsmith",
+    "license": "CC0",
+    "url": "https://freesound.org/s/438846/"
+  },
+  {
     "kind": "models",
     "name": "trashBag",
     "title": "Garbage Bag",
@@ -638,6 +646,14 @@
     "author": "Meerschaum Digital",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/loaf-of-bread-game-ready-2k-pbr-a605905280c54e90ae8876b50f93f2d1"
+  },
+  {
+    "kind": "sounds",
+    "name": "shipHorn",
+    "title": "Long Distant Foghorn.aiff",
+    "author": "Danjocross",
+    "license": "CC0",
+    "url": "https://freesound.org/s/507471/"
   },
   {
     "kind": "models",
@@ -865,6 +881,14 @@
   },
   {
     "kind": "sounds",
+    "name": "trainArrives",
+    "title": "Paris Métro Line 14 ride between two stations (II)",
+    "author": "Mxsmanic",
+    "license": "CC0",
+    "url": "https://freesound.org/s/141592/"
+  },
+  {
+    "kind": "sounds",
     "name": "parisNight",
     "title": "paris night ambiance Edgar Quinet",
     "author": "bruno.auzet",
@@ -982,6 +1006,14 @@
     "author": "MartinMaH",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/red-high-heel-shoes-33805e7cc2804ea4bab58a5147b4badc"
+  },
+  {
+    "kind": "sounds",
+    "name": "river",
+    "title": "river lapping.wav",
+    "author": "bruno.auzet",
+    "license": "CC0",
+    "url": "https://freesound.org/s/689647/"
   },
   {
     "kind": "materials",

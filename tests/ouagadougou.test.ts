@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
-import { HIGH, planPlaza, TERRACE } from '../src/dreams/ouagadougou/plaza-plan.ts'
+import { ESCALATOR, FROM_STATION, MALL, planMall, shops, TO_PLAZA, UPSTAIRS } from '../src/dreams/ouagadougou/mall-plan.ts'
+import { doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, TO_MALL } from '../src/dreams/ouagadougou/metro-plan.ts'
+import { FROM_MALL, HIGH, planPlaza, TERRACE } from '../src/dreams/ouagadougou/plaza-plan.ts'
 import { BEGINNING, isSettled, look, type Gaze, type Moment } from '../src/dreams/ouagadougou/settle.ts'
+import { carryOver, inStairwell, LOWER, STAIRS, UPPER, type Stairwell } from '../src/dreams/ouagadougou/stairwell.ts'
 import { ARCH, archAlong, EXPRESSWAY, FREEWAY, fromRiver, ground, onBank, onRiver, planBuildings, PLAZA_HEIGHT } from '../src/dreams/ouagadougou/valley.ts'
-import { Body, startPhysics } from '../src/engine/physics.ts'
+import { Body, startPhysics, type Gate, type Solid } from '../src/engine/physics.ts'
 import { walk, type Stop } from './walk.ts'
 
 before(startPhysics)
@@ -21,8 +24,9 @@ test('the dream ends after a while of standing still and looking, and not before
   assert.ok(!isSettled(gaze(4, {}, gaze(0.1, { speed: 2.6 }, gaze(5, {})))))
 })
 
-const stopAt = (from: readonly [number, number, number], ...stops: Stop[]) => {
-  const body = new Body(planPlaza(), from)
+const stopAt = (from: readonly [number, number, number], ...stops: Stop[]) => stopIn(planPlaza(), from, ...stops)
+const stopIn = (solids: readonly Solid[], from: readonly [number, number, number], ...stops: Stop[]) => {
+  const body = new Body(solids, from)
   walk(body, stops)
   const { x, y, z } = body.feet
   body.dispose()
@@ -71,5 +75,81 @@ test('no building stands in the river or hides it from the café', () => {
   for (const { at: [x, y, z], tall, away } of planBuildings()) {
     assert.ok(fromRiver(x, z).inland > 20)
     if (away < 300 && Math.abs(x) < -z) assert.ok(y + tall < HIGH - 2, `${x}, ${z} reaches ${y + tall}`)
+  }
+})
+
+/** A spot on a stairwell's landing. */
+const landing = ({ at: [x, , z], turn }: Stairwell, aside: number, back: number): Stop => {
+  const angle = turn * Math.PI / 180
+  return [x + Math.cos(angle) * aside - Math.sin(angle) * back, z - Math.sin(angle) * aside - Math.cos(angle) * back]
+}
+
+test('the train slows down to a smooth stop, and only then opens its doors', () => {
+  for (let clock = 0; clock < 20; clock += 0.1) {
+    assert.ok(leftToGo(clock) >= leftToGo(clock + 0.1))
+    assert.ok(Math.abs((leftToGo(clock) - leftToGo(clock + 0.001)) / 0.001 - speedAt(clock)) < 0.05, `at ${clock}`)
+  }
+  assert.equal(leftToGo(STOPS_AT), 0)
+  assert.equal(doorsAt(STOPS_AT), 0)
+  assert.ok(STATION.left + 11 - leftToGo(0) < STATION.left - 30, 'the train starts inside the tunnel')
+})
+
+test('nobody gets out of the train until its doors open', () => {
+  const seat: readonly [number, number, number] = [2.745, 0, STATION.track]
+  const doors: Gate = { solid: planDoors(), isOpen: false }
+  const body = new Body(planStation(), seat, [doors])
+  walk(body, [[2.745, 3]])
+  assert.ok(body.feet.z < STATION.edge)
+  doors.isOpen = true
+  walk(body, [[2.745, 3]])
+  assert.ok(body.feet.z > 2.8, `${body.feet.z}`)
+  body.dispose()
+})
+
+test('someone can walk from the train, through the ticket gates, to the landing', () => {
+  const end = stopIn(planStation(), [2.745, 0, STATION.track], [2.745, 3], [15, 4.4], [22, 4.4], landing(TO_MALL, LOWER, 1))
+  assert.ok(Math.abs(end.y - STAIRS.rise) < 0.1 && inStairwell(TO_MALL, end).z < -0.5, JSON.stringify(end))
+})
+
+test('someone coming up from the station can walk through the mall to the next landing, and not back down', () => {
+  const [x, z] = landing(FROM_STATION, LOWER, 1)
+  const start = [x, -STAIRS.rise, z] as const
+  const end = stopIn(planMall(), start, landing(FROM_STATION, UPPER, 1), [MALL.left + 2, 4.5], [0, 4.2], [MALL.right - 1, 5], landing(TO_PLAZA, LOWER, 1))
+  assert.ok(Math.abs(end.y - STAIRS.rise) < 0.1 && inStairwell(TO_PLAZA, end).z < -0.5, JSON.stringify(end))
+  const back = stopIn(planMall(), start, [MALL.left, z])
+  assert.ok(back.x < MALL.left - 4, JSON.stringify(back))
+})
+
+test('the way up from the mall comes out on the terrace', () => {
+  const [x, z] = landing(FROM_MALL, LOWER, 1)
+  const end = stopAt([x, HIGH - STAIRS.rise, z], landing(FROM_MALL, UPPER, 1), [2, 2.5])
+  assert.ok(Math.abs(end.y - HIGH) < 0.1 && end.z < 3, JSON.stringify(end))
+})
+
+test('walking from one copy of a stairwell to the other keeps your place in it', () => {
+  for (const [from, to] of [[TO_MALL, FROM_STATION], [TO_PLAZA, FROM_MALL]] as const) {
+    const [x, z] = landing(from, 0.8, 1.2)
+    const feet = [x, from.at[1], z] as const
+    const there = carryOver({ feet, yaw: 30, pitch: 0, fov: 60 }, from, to)
+    const [a, b] = [inStairwell(from, { x, y: feet[1], z }), inStairwell(to, { x: there.feet[0], y: there.feet[1], z: there.feet[2] })]
+    assert.ok(a.distanceTo(b) < 1e-6)
+    assert.equal(there.yaw - to.turn, 30 - from.turn)
+  }
+})
+
+test('every shop downstairs can be walked into, and the escalator up', () => {
+  const solids = planMall()
+  for (const { x } of shops.filter(({ y }) => y === 0)) {
+    const inside = stopIn(solids, [x, 0, MALL.front - 1], [x, MALL.front + 1.3])
+    assert.ok(inside.z > MALL.front + 1, `${x}: ${JSON.stringify(inside)}`)
+  }
+  const up = stopIn(solids, [ESCALATOR.from - 1.5, 0, ESCALATOR.z], [ESCALATOR.to + 1.5, ESCALATOR.z], [ESCALATOR.to + 1.5, 10])
+  assert.ok(Math.abs(up.y - UPSTAIRS.y) < 0.1 && up.z > 9, JSON.stringify(up))
+})
+
+test('nobody can fall out of the mall', () => {
+  for (const x of [-25, -13, 0, 12, 25]) {
+    const { y, z } = stopIn(planMall(), [x, 0, 3.5], [x, -30])
+    assert.ok(z > MALL.edge && y > -0.1, `${x}: ${y}, ${z}`)
   }
 })

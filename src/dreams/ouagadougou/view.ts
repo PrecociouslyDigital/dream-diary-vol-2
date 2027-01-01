@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, DoubleSide, Float32BufferAttribute, HemisphereLight, MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3, type Object3D } from 'three'
+import { Color, CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3, type Object3D } from 'three'
 import { material, model, sky } from '../../engine/assets.ts'
 import type { World } from '../../engine/dream.ts'
 import { GROVE_TALL, photographTrees, pickPicture, standBillboards, type Billboard, type Picture } from '../../engine/billboards.ts'
@@ -12,6 +12,8 @@ import { pourWater } from '../../engine/water.ts'
 import { buildArch } from './arch.ts'
 import { buildBuilding, type BuildingKit } from './buildings.ts'
 import { facadeMaterial } from './facade.ts'
+import { buildStairwell, DAYLIGHT, SUNSET } from './concrete-stairs.ts'
+import { FROM_MALL } from './plaza-plan.ts'
 import { buildPlaza } from './plaza.ts'
 import { buildLamps, buildRoads, startTraffic } from './roads.ts'
 import { ARCH, fromPlayer, fromRiver, ground, nearestPlayer, planBuildings, PLAZA_HEIGHT, QUAY, room, SUN_SLOPE } from './valley.ts'
@@ -20,6 +22,8 @@ import { buildQuays, fillWaterfront, sail } from './waterfront.ts'
 const TO_SUN = new Vector3(ARCH.x, SUN_SLOPE * -ARCH.z, ARCH.z).normalize()
 /** The sun's compass angle in the sky photo, in radians, and its height in degrees. */
 const SUN_IN_PHOTO = { turn: 0.657, height: 2.1 } as const
+
+const FILM = { exposure: 1, balance: [0.95, 1, 1.07] } as const
 
 const MAP = { back: ARCH.z - 6000, front: 700, side: 4600 } as const
 /** The valley, from the plaza to the horizon. Its mesh is finest near the plaza. */
@@ -65,7 +69,7 @@ const loadMaterials = async () => {
   return {
     plaster, sheet, facade: facadeMaterial(), land: new MeshStandardMaterial({ normalMap: earth.normalMap, vertexColors: true, roughness: 1 }), earth, tin, wood, brick, ashlar, stone,
     concrete: weather(boards, 0.7), arch: weather(arch, 1.3, 12),
-    plain: new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: DoubleSide }),
+    plain: new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: DoubleSide }), pane: new MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.5 }),
     // `canopy` is seen from across the street, and `sprig` from across a table.
     canopy: leafMaterial({ growth: 'clump', leaves: 620, long: 21, seed: 5 }), sprig: leafMaterial({ growth: 'clump', leaves: 130, long: 44, seed: 8 }), trailing: leafMaterial({ growth: 'strands', leaves: 900, long: 13, seed: 6 }), blossom: leafMaterial({ growth: 'clump', leaves: 110, long: 44, seed: 9 }),
   }
@@ -118,15 +122,26 @@ const leafMesh = (tufts: readonly Tuft[], leafy: MeshStandardMaterial, seed: num
   return mesh
 }
 
+const buildOar = (wood: MeshStandardMaterial): Object3D => {
+  const varnished = Object.assign(wood.clone(), { vertexColors: false, color: new Color('#8a6540') })
+  const shaft = new Mesh(new CylinderGeometry(0.022, 0.03, 3.3, 10).translate(0, -0.65, 0), varnished)
+  const blade = new Mesh(block(0.15, 0.95, 0.025).translate(0, -2.6, 0), varnished)
+  const oar = new Group().add(shaft, blade)
+  oar.position.set(-2.7, 0.78, 0.62)
+  return oar
+}
+
 export type View = {
   /** What both dreams show. */
   world: Pick<World, 'scene' | 'air' | 'sight' | 'look'>
   gondola: Object3D
+  /** It turns about the rowlock that holds it. */
+  oar: Object3D
   /** Moves the river, the boats and the traffic on. */
   pass(seconds: number): void
 }
 
-/** The whole valley, from the plaza to the horizon. Both dreams in Ouagadougou look out on it. */
+/** The whole valley, from the plaza to the horizon. */
 const build = async (stage: Stage): Promise<View> => {
   const scene = new Scene()
   const [m, air] = await Promise.all([loadMaterials(), sky('sunset')])
@@ -158,9 +173,11 @@ const build = async (stage: Stage): Promise<View> => {
   const boards = new Mesh(block(6.4, 0.04, 0.78), m.wood.clone())
   Object.assign(boards.material, { vertexColors: false, color: new Color('#6a4a30') })
   boards.position.set(-0.4, 0.3, 0)
-  gondola.add(boards)
+  const oar = buildOar(m.wood)
+  gondola.add(boards, oar)
   const plaza = await buildPlaza({ ...m, leafy: m.sprig, flower: m.blossom })
-  const nearby = [plaza.whole, leafMesh(plaza.leaves, m.sprig, 1), leafMesh(plaza.flowers, m.blossom, 2)]
+  const stairs = await buildStairwell(FROM_MALL, { below: DAYLIGHT, above: SUNSET }, FILM, true)
+  const nearby = [plaza.whole, stairs, leafMesh(plaza.leaves, m.sprig, 1), leafMesh(plaza.flowers, m.blossom, 2)]
   for (const part of nearby) part.traverse(piece => piece.layers.set(DRAWN_ONCE))
 
   const { water, flow } = pourWater(scene, { width: MAP.side * 2, depth: MAP.front - MAP.back, sky: air, toSun: TO_SUN, sunlight: new Color(1, 0.55, 0.2).multiplyScalar(1.6), mud: new Color('#3c4230').multiplyScalar(0.5), haze: new Color('#7f86a6').multiplyScalar(0.7) })
@@ -191,12 +208,12 @@ const build = async (stage: Stage): Promise<View> => {
   for (const sun of suns) await castOnce(stage, scene, sun)
 
   return {
-    gondola, pass,
+    gondola, oar, pass,
     world: {
       scene,
       sight: { near: 0.25, far: 16000 },
       air: { toSun: TO_SUN, bright: new Color('#ff9d58').multiplyScalar(0.6), dim: new Color('#7f97c4').multiplyScalar(0.42), skyBright: new Color(1.5, 1, 0.36), skyDim: new Color(0.62, 0.72, 0.95), disc: { colour: new Color(12, 6.5, 1.8), wide: 1.1 }, density: 0.00013, thinsBy: 600 },
-      look: { film: 'video', exposure: 1.0, bloom: 0.05, grain: 0.04, vignette: 0.3, saturation: 0.24, contrast: 0.1, fringe: 0.0004, balance: [0.95, 1, 1.07] },
+      look: { film: 'video', ...FILM, bloom: 0.05, grain: 0.04, vignette: 0.3, saturation: 0.24, contrast: 0.1, fringe: 0.0004 },
     },
   }
 }

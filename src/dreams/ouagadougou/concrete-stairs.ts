@@ -11,7 +11,10 @@ const SIDE = wall / 2 + wide
 type Film = { exposure: number; balance?: Balance }
 /** The light that comes in at the bottom and the top of the stairs. */
 export type StairLight = { below: Color; above: Color }
-/** A caged lamp on the back wall of the landing. */
+/** The light at an end of the stairs, named for what is there: DAYLIGHT is the mall, SUNSET the plaza and UNDERGROUND the station. */
+export const DAYLIGHT = new Color(0.9, 1, 1.12).multiplyScalar(5)
+export const SUNSET = new Color(1.2, 0.98, 0.9).multiplyScalar(4.4)
+export const UNDERGROUND = new Color(1, 0.97, 0.94).multiplyScalar(3.4)
 const LAMP = { at: new Vector3(0, 2.25, -deep + 0.12), colour: new Color(1, 0.93, 0.82).multiplyScalar(3.4) } as const
 
 type Glow = { at: Vector3; facing?: Vector3; colour: Color }
@@ -43,12 +46,12 @@ export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: 
   const plain = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
   const undo = new Color(...(film.balance ?? [1, 1, 1]).map(n => 1 / n / film.exposure) as [number, number, number])
   const glows: Glow[] = [...portal(LOWER, -rise, below), ...portal(UPPER, rise, above), { at: LAMP.at, colour: LAMP.colour }]
-  // Light that has bounced around already.
+  // Stands in for bounced light.
   const murk = (z: number, x: number) => LAMP.colour.clone().multiplyScalar(0.035).add((x > 0 ? below : above).clone().multiplyScalar(0.07 * Math.max(0.15, z / run)))
   const painted = new Painted((at, out) => lightAt(glows, at, out).add(murk(at.z, at.x)).multiply(undo))
   type Corner = readonly [number, number, number]
   const sheet = (surface: MeshBasicMaterial, tint: Color, a: Corner, b: Corner, c: Corner, d: Corner, facing: Corner, every = 0.45) => painted.sheet(surface, tint, [a, b, c, d], facing, every)
-  const [grey, steel] = [new Color('#c3c8cc'), new Color('#3c4044')]
+  const [grey, steel] = [new Color('#b3c3d6'), new Color('#3c4044')]
   // Where the sloping ceiling would reach the floor above.
   const mouth = isOpen ? (rise - head) / rise * run : run
   const wallAlong = (x: number, facing: 1 | -1, sink: number) => {

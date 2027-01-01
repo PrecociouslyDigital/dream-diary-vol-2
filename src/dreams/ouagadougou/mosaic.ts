@@ -15,7 +15,6 @@ type Picture = (x: number, y: number) => Hue
 const rays = (x: number, y: number, from: number, count: number) => Math.floor((Math.atan2(y - from, x) / Math.PI + 1) * count) % 2 === 0
 const edged = (picture: Picture): Picture => (x, y) => Math.abs(x) > 0.975 || y < 0.05 || y > 0.95 ? 'gold' : Math.abs(x) > 0.955 || y < 0.09 || y > 0.91 ? 'red' : picture(x, y)
 
-/** The great arch, with the sun in it and the river running through. */
 const arch: Picture = (x, y) => {
   const X = x * 1.4
   const [opening, sun] = [(X / 0.5) ** 2 + (Math.max(0, y - 0.16) / 0.55) ** 2, Math.hypot(X, y - 0.42)]
@@ -26,7 +25,6 @@ const arch: Picture = (x, y) => {
   return y < 0.5 + 0.2 * Math.sin(Math.abs(x) * 7) ? 'ivy' : rays(X, y, 0.3, 30) ? 'night' : 'river'
 }
 
-/** Cranes, chimneys and boats along the river. */
 const docks: Picture = (x, y) => {
   if (y < 0.26) return Math.sin(x * 30 + y * 60) * Math.sin(y * 120) > 0.5 ? 'foam' : 'river'
   for (const [at, tall] of [[-0.74, 0.74], [-0.5, 0.64], [0.56, 0.78]] as const) {
@@ -39,7 +37,6 @@ const docks: Picture = (x, y) => {
   return Math.hypot(x * 1.4 - 0.3, y - 0.34) < 0.42 ? 'gold' : rays(x * 1.4 - 0.3, y, 0.3, 26) ? 'dawn' : 'cream'
 }
 
-/** Wheat and a rising sun. */
 const harvest: Picture = (x, y) => {
   const out = Math.hypot(x * 1.4, y - 0.12)
   for (let i = -6; i <= 6; i++) {

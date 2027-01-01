@@ -5,11 +5,11 @@ import type { Tuft } from '../../engine/leaves.ts'
 import { Quads } from '../../engine/quads.ts'
 import { BENCH, benches, HIGH, HOLE, LOW, PERGOLA, pillars, RAIL, rails, STEPS, tables, TERRACE, type Run } from './plaza-plan.ts'
 
-type Materials = { brick: Material; ashlar: Material; stone: Material; concrete: Material; plain: Material; leafy: Material; flower: Material }
+type Materials = { brick: Material; ashlar: Material; stone: Material; concrete: Material; plain: Material; pane: Material; leafy: Material; flower: Material }
 
 const buildRail = (quads: Quads, stone: Material, { from, to, y }: Run) => {
   const long = Math.hypot(to[0] - from[0], to[1] - from[1])
-  const { box } = quads.at({ at: [from[0], y, from[1]], turn: [0, from[1] === to[1] ? 0 : -90, 0] })
+  const { box, quad } = quads.at({ at: [from[0], y, from[1]], turn: [0, from[1] === to[1] ? 0 : -90, 0] })
   const pale = new Color('#d3c4b4')
   const spans = Math.max(1, Math.round(long / 4))
   for (let i = 0; i <= spans; i++) {
@@ -19,6 +19,8 @@ const buildRail = (quads: Quads, stone: Material, { from, to, y }: Run) => {
   }
   box(stone, pale, [long / 2, 0, 0], [long, 0.16, 0.36])
   box(stone, pale, [long / 2, 0.78, 0], [long, 0.1, 0.4])
+  // Seen from the stairs below.
+  quad(stone, pale, [0, 0.78, -0.2], [long, 0.78, -0.2], [long, 0.78, 0.2], [0, 0.78, 0.2])
   box(stone, pale, [long / 2, 0.88, 0], [long, 0.07, 0.35])
   box(stone, pale, [long / 2, 0.95, 0], [long, 0.04, 0.24])
   for (let x = 0.5; x < long - 0.3; x += 0.44) box(stone, pale, [x, 0.16, 0], [0.19, 0.62, 0.2])
@@ -54,17 +56,20 @@ const planVines = (): { leaves: Tuft[]; flowers: Tuft[] } => {
 }
 
 /** The café closes off the back of the terrace. It is tan stone blocks with pointed windows. */
-const buildCafe = (quads: Quads, { ashlar, stone, plain }: Materials) => {
+const buildCafe = (quads: Quads, { ashlar, stone, pane }: Materials) => {
   const { left, right, back } = TERRACE
   const { box, quad } = quads.at({ at: [0, HIGH, back], turn: [0, 180, 0] })
   const [tan, dark] = [new Color('#d8c6ab'), new Color('#20242a')]
   box(ashlar, tan, [-(left + right) / 2, 0, -3], [right - left, 5.6, 6])
   box(stone, tan, [-(left + right) / 2, 5.6, -3], [right - left + 0.8, 0.5, 6.8])
+  quad(stone, tan, [-right - 0.4, 5.6, 0], [-left + 0.4, 5.6, 0], [-left + 0.4, 5.6, 0.4], [-right - 0.4, 5.6, 0.4])
   for (let x = -right + 3; x < -left - 1; x += 5.6) {
     for (const by of [-0.75, 0.75]) {
       const [l, r, m] = [x + by - 0.6, x + by + 0.6, x + by]
-      quad(plain, dark, [l, 1, 0.04], [r, 1, 0.04], [r, 3.6, 0.04], [l, 3.6, 0.04])
-      quad(plain, dark, [l, 3.6, 0.04], [r, 3.6, 0.04], [m, 4.8, 0.04], [m, 4.8, 0.04])
+      quad(pane, dark, [l, 1, 0.04], [r, 1, 0.04], [r, 3.6, 0.04], [l, 3.6, 0.04])
+      quad(pane, dark, [l, 3.6, 0.04], [r, 3.6, 0.04], [m, 4.8, 0.04], [m, 4.8, 0.04])
+      box(stone, tan, [m, 1, 0.06], [0.07, 3.7, 0.08])
+      for (const bar of [1.85, 2.7, 3.55]) box(stone, tan, [m, bar, 0.06], [1.2, 0.07, 0.07])
     }
     box(stone, tan, [x, 0.8, 0.1], [3.1, 0.2, 0.4])
     // Buttresses step back as they go up.

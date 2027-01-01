@@ -4,10 +4,9 @@ import type { DreamScene } from '../../engine/dream.ts'
 import { scatter } from '../../engine/kit.ts'
 import { captureReflections } from '../../engine/light.ts'
 import { polish } from '../../engine/polish.ts'
-import { footstep, listenFrom } from '../../engine/sound.ts'
-import { buildStairwell } from './concrete-stairs.ts'
+import { footstep, listenFrom, playExactly } from '../../engine/sound.ts'
+import { buildStairwell, DAYLIGHT, UNDERGROUND } from './concrete-stairs.ts'
 import { FROM_STATION } from './mall-plan.ts'
-import { DAYLIGHT, UNDERGROUND } from './mall.ts'
 import { doorsAt, GATES, leftToGo, planDoors, planStation, speedAt, STATION, TO_MALL } from './metro-plan.ts'
 import { buildTrain } from './metro-train.ts'
 import { buildStation } from './metro-station.ts'
@@ -62,7 +61,6 @@ export const metro: DreamScene = {
           update(seconds, player) {
             clock += seconds
             sliding.position.x = leftToGo(clock)
-            // The car rocks on the rails, less as it slows.
             const rock = speedAt(clock) / 15
             player.eye.position.y += Math.sin(clock * 9.1) * Math.sin(clock * 2.3) * 0.006 * rock
             player.eye.rotateZ(MathUtils.degToRad(Math.sin(clock * 3.7) * Math.sin(clock * 1.3) * 0.35 * rock))
@@ -77,6 +75,7 @@ export const metro: DreamScene = {
             }
             return player.feet.x > STATION.right && inStairwell(TO_MALL, player.feet).z < -0.25 ? 'leaving' : 'staying'
           },
+          startSound: () => playExactly('trainArrives', 0.5),
           handOver: player => carryOver(player.pose, TO_MALL, FROM_STATION),
         }
       },

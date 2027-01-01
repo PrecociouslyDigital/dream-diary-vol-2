@@ -4,7 +4,6 @@ import { planStairwell, stairwellAbove, STAIRS } from './stairwell.ts'
 /** The station is one long vault. The train stands along x at `track`, and its doors open towards +z. Everything is in metres, with the platform at height 0. */
 export const STATION = { left: -32, right: 24, track: -2.15, edge: -0.5, back: 7.6, far: -5, springing: 3.5, crown: 8.4 } as const
 export const CAR = { length: 22.6, inside: 1.42, doors: [-8.315, -2.785, 2.745, 8.255], leaf: 0.57 } as const
-/** Going up these leads to the mall. */
 export const TO_MALL = stairwellAbove([STATION.right, 0, 4.4], -90)
 export const GATES = { x: 18.4, z: [2.25, 6.55] } as const
 
@@ -25,7 +24,7 @@ export const doorsAt = (clock: number): number => Math.min(1, Math.max(0, (clock
 
 const between = (x: readonly [number, number], y: readonly [number, number], z: readonly [number, number]): Solid => ({ centre: [(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2], size: [x[1] - x[0], y[1] - y[0], z[1] - z[0]] })
 
-/** The closed doors. They stop the player until the train has. */
+/** The closed doors, which keep the player on the train until they open. */
 export const planDoors = (): Solid => between([-CAR.length / 2, CAR.length / 2], [0, 2.5], [STATION.track + CAR.inside, STATION.track + CAR.inside + 0.12])
 
 /** The walls are divided into bays this wide, with a bench and a mosaic in each. */
@@ -54,5 +53,5 @@ export const planStation = (): Solid[] => {
     ...planStairwell(TO_MALL),
   ]
 }
-/** The middle of each of the four ticket gates along z. */
+/** The middle of each ticket gate along z. */
 export const gateBodies = [2.43, 3.73, 5.07, 6.37] as const

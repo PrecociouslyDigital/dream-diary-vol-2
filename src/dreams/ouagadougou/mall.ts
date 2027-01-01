@@ -3,11 +3,11 @@ import { sky } from '../../engine/assets.ts'
 import type { DreamScene } from '../../engine/dream.ts'
 import { bakeLight, castOnce, liftBaked, openToSky, reflectionsAt, reflectOnly } from '../../engine/light.ts'
 import { polish } from '../../engine/polish.ts'
-import { footstep, listenFrom } from '../../engine/sound.ts'
+import { footstep, listenFrom, loopSound } from '../../engine/sound.ts'
 import { DRAWN_ONCE } from '../../engine/stage.ts'
 import { pourWater } from '../../engine/water.ts'
-import { buildStairwell } from './concrete-stairs.ts'
-import { buildHall } from './mall-hall.ts'
+import { buildStairwell, DAYLIGHT, SUNSET, UNDERGROUND } from './concrete-stairs.ts'
+import { buildGrille, buildHall } from './mall-hall.ts'
 import { FROM_STATION, MALL, planMall, TO_PLAZA } from './mall-plan.ts'
 import { buildOutlook, WATER } from './outlook.ts'
 import { FROM_MALL } from './plaza-plan.ts'
@@ -29,10 +29,6 @@ const withoutSun = (photo: DataTexture): DataTexture => {
 }
 
 const FILM = { exposure: 2.25, balance: [1.05, 1, 0.93] } as const
-/** What the light in the stairwells looks like from the landing. */
-export const DAYLIGHT = new Color(0.9, 1, 1.12).multiplyScalar(5)
-export const SUNSET = new Color(1.3, 0.95, 0.72).multiplyScalar(4)
-export const UNDERGROUND = new Color(1, 0.97, 0.94).multiplyScalar(3.4)
 
 /** An empty mall between the station and the plaza, with one side open to the river. */
 export const mall: DreamScene = {
@@ -56,6 +52,7 @@ export const mall: DreamScene = {
     openToSky(outlook, noon, turn, 1)
     const { water, flow } = pourWater(scene, { width: 7000, depth: 260, sky: noon, toSun: TO_SUN, sunlight: new Color(1, 0.95, 0.85).multiplyScalar(0.5), mud: new Color('#1d4a5c').multiplyScalar(0.55), haze: new Color('#a8c4e0').multiplyScalar(0.8) })
     water.position.set(0, WATER.y, (WATER.near + WATER.far) / 2)
+    arrival.attach(buildGrille())
     for (const indoors of [hall, arrival, exit]) indoors.traverse(part => part.layers.set(DRAWN_ONCE))
 
     const sun = new DirectionalLight(new Color(1, 0.95, 0.86), 4.6)
@@ -94,6 +91,11 @@ export const mall: DreamScene = {
               footstep('stone')
             }
             return inStairwell(TO_PLAZA, player.feet).z < -0.25 && player.feet.x > MALL.right ? 'leaving' : 'staying'
+          },
+          startSound() {
+            const water = loopSound('river')
+            water.setVolume(0.12)
+            return water.stop
           },
           handOver: player => carryOver(player.pose, TO_PLAZA, FROM_MALL),
         }

@@ -117,7 +117,6 @@ const selfLit = (map: Texture | null): MeshStandardMaterial => {
 }
 
 const TIME = { hour: 11, minute: 0 } as const
-/** A big plain clock. */
 const buildClock = (plain: MeshBasicMaterial): Group => {
   const clock = new Group()
   const R = 0.62

@@ -6,14 +6,13 @@ const FONT = 'Share Tech Mono'
 const [BRIGHT, LINE, FAINT] = ['#eafcff', '#7fe9f7', '#58b4c2']
 /** In pixels of the picture. */
 const SIZE = { wide: 1500, tall: 800 } as const
-/** Hours along the calendar. It is eleven o'clock. */
+/** Hours along the calendar. */
 const DAY = { from: 4, to: 14, now: 11 } as const
 const FLIGHT = { from: 4.75, to: 10.25 } as const
 const MEETING = { from: 12, to: 13 } as const
 
 const clock = (hour: number) => `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.round(hour % 1 * 60)).padStart(2, '0')}`
 
-/** Thin lines and text on a dark, see-through sheet. */
 const draw = (): CanvasTexture => {
   const canvas = Object.assign(document.createElement('canvas'), { width: SIZE.wide, height: SIZE.tall })
   const pen = canvas.getContext('2d')!
@@ -63,7 +62,7 @@ const draw = (): CanvasTexture => {
 
 /** When it comes and goes, in seconds. */
 const TIMES = { from: 1, to: 12, fade: 0.25 } as const
-/** Metres in front of the eye. It is never near enough to anything for this to show. */
+/** Metres in front of the eye. */
 const AWAY = 0.5
 /** As a share of the height of the screen. */
 const [TALL, MARGIN] = [0.3, 0.06]
