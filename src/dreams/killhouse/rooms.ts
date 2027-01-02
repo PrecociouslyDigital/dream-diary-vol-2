@@ -10,7 +10,7 @@ import { STROLL, type PlayerFor } from '../../engine/player.ts'
 import { midCheck } from '../../engine/pistol/action.ts'
 import { FULL } from '../../engine/pistol/measure.ts'
 import { loadPistol, PISTOL_ACTIONS } from '../../engine/pistol/pistol.ts'
-import { buildRoom, lampOf, loadLumber, switchLamp, tearDown } from './build.ts'
+import { buildRoom, lampOf, loadLumber, tearDown } from './build.ts'
 import { ARRIVED, clear } from './clearing.ts'
 import { fallen, FALL, LANDS, turnBetween, yawTo, type Tackle } from './fall.ts'
 import { IN_SIGHT, isInside, planMaze, rightOf, solidsOf, type Flank, type Maze } from './plan.ts'
@@ -21,12 +21,8 @@ const LAMPLIGHT = new Color(1, 0.93, 0.82)
 const BRIGHTNESS = 9.5
 /** The dream starts halfway through a press check. This is how long the slide stays back, in seconds. */
 const ALREADY_LOOKING = 0.6
-/** How many rooms ahead and behind have their lamps on. */
-const LIT = 1
-/** Seconds a lamp takes to come on. */
-const WARMS_UP = 0.35
 /** It is silent from `reach` metres away. */
-const GENERATOR = { volume: 0.16, reach: 15 }
+const GENERATOR = { volume: 0.17, reach: 15 }
 const FLOOR = 400
 /** The seed of the maze in pictures. */
 const PICTURED = 11
@@ -64,8 +60,8 @@ export const rooms = sceneWith(PISTOL_ACTIONS, {
     const [lumber, floor, pistol] = await Promise.all([loadLumber(), layFloor(), loadPistol()])
     scene.add(floor, new HemisphereLight('#fff0d8', '#a8977c', 0.3), pistol.group)
 
-    // Lamps with shadows are slow to draw, so only the player's room and the ones next to it are lit.
-    const lamps = Array.from({ length: LIT * 2 + 1 }, () => {
+    // Only the rooms that can be in sight need a lamp, so each one moves on to a new room as the player does.
+    const lamps = Array.from({ length: IN_SIGHT * 2 + 1 }, () => {
       const lamp = new PointLight(LAMPLIGHT, BRIGHTNESS, 0, 2)
       lamp.castShadow = true
       lamp.shadow.mapSize.setScalar(1024)
@@ -75,9 +71,9 @@ export const rooms = sceneWith(PISTOL_ACTIONS, {
       lamp.shadow.normalBias = 0.015
       lamp.shadow.radius = 2
       lamp.shadow.autoUpdate = false
-      return { light: lamp, room: undefined as number | undefined, warmth: 0 }
+      return lamp
     })
-    scene.add(...lamps.map(({ light }) => light))
+    scene.add(...lamps)
     const casters: Object3D[] = []
     pistol.group.traverse(part => { if (part.castShadow) casters.push(part) })
 
@@ -96,34 +92,21 @@ export const rooms = sceneWith(PISTOL_ACTIONS, {
         const group = buildRoom(lumber, maze.rooms[i]!, [maze.doors[i - 1], maze.doors[i]!])
         built.set(i, group)
         scene.add(group)
-      }
-      for (const [i, group] of built) {
-        const isLit = Math.abs(i - here) <= LIT
-        switchLamp(lumber, group, isLit)
         const lamp = lamps[i % lamps.length]!
-        if (!isLit || lamp.room === i) continue
-        Object.assign(lamp, { room: i, warmth: 0 })
-        lamp.light.position.copy(lampOf(maze.rooms[i]!))
+        lamp.position.copy(lampOf(maze.rooms[i]!))
+        lamp.intensity = BRIGHTNESS
       }
       // Every lamp draws its shadows without the pistol. The next frame adds it back for the lamp in this room.
       for (const part of casters) part.castShadow = false
-      for (const { light } of lamps) light.shadow.needsUpdate = true
-    }
-    const glow = (seconds: number) => {
-      for (const lamp of lamps) {
-        lamp.warmth = Math.min(1, lamp.warmth + seconds / WARMS_UP)
-        lamp.light.intensity = lamp.room === undefined ? 0 : BRIGHTNESS * lamp.warmth ** 2
-      }
+      for (const lamp of lamps) lamp.shadow.needsUpdate = true
     }
     const startOver = () => {
       for (const group of built.values()) { scene.remove(group); tearDown(group) }
       built.clear()
-      for (const lamp of lamps) lamp.room = undefined
+      for (const lamp of lamps) lamp.intensity = 0
       maze = planMaze(roll())
       solids = solidsOf(maze)
       showRooms(0)
-      for (const lamp of lamps) lamp.warmth = 1
-      glow(0)
     }
     startOver()
     // Out of the picture. Hiding it would hide its lights too, and every shader would compile twice.
@@ -200,11 +183,10 @@ export const rooms = sceneWith(PISTOL_ACTIONS, {
             const moment = end(seconds, player)
 
             const nearby = maze.rooms.findIndex(room => isInside(room, player.feet))
-            glow(seconds)
             if (nearby >= 0 && nearby !== here) showRooms(here = nearby)
             else {
               for (const part of casters) part.castShadow = true
-              lamps[here % lamps.length]!.light.shadow.needsUpdate = true
+              lamps[here % lamps.length]!.shadow.needsUpdate = true
             }
             const events = pistol.update(seconds, player)
             if (events.includes('fired') && !ending) {

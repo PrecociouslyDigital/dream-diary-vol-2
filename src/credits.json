@@ -569,6 +569,14 @@
   },
   {
     "kind": "sounds",
+    "name": "generator",
+    "title": "Generator",
+    "author": "freekit",
+    "license": "CC-BY",
+    "url": "https://freesound.org/s/846458/"
+  },
+  {
+    "kind": "sounds",
     "name": "slideBack",
     "title": "Glock 19 Handgun Pistol Slide Cocking Sounds",
     "author": "jackthemurray",
@@ -1070,14 +1078,6 @@
     "author": "Virtual Museums of Małopolska",
     "license": "CC0",
     "url": "https://sketchfab.com/3d-models/porcelain-perfume-bottle-a177d1813e67467bbe7262b81186de23"
-  },
-  {
-    "kind": "sounds",
-    "name": "generator",
-    "title": "Portable generator at Silver City, Yukon",
-    "author": "SoundsLikeYukon",
-    "license": "CC0",
-    "url": "https://freesound.org/s/795951/"
   },
   {
     "kind": "models",

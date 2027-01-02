@@ -23,7 +23,7 @@ The dreamer picked this look from pictures, and cares more about the vibe than a
 - There are three kinds of board, and each sheet is one of them. They have the faint grid that builders nail along.
 - The studs and joists are solid wood.
 - The rooms have ceilings, and a caged work lamp each. The dreamer remembered a warehouse with no ceilings, but liked this better once they saw both.
-- Only the player's room and the ones next to it are lit. The dreamer suggested this, to draw fewer shadows.
+- Every room looks lit all the time. Only the ones that can be in sight really are, to draw fewer shadows.
 
 ## The pistol
 
