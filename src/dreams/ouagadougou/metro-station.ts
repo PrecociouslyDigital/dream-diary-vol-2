@@ -251,10 +251,10 @@ export const buildStation = async (): Promise<{ station: Object3D; tunnel: Objec
   const hung = scatter(rings, RINGS.map(({ x, y, z }, i): Placement => ({ at: [x, y - 0.3, z], turn: [0, i * 50, 0], scale: 1.25 })))
   for (const { x, y, z } of RINGS) block(plain, new Color('#6a5230'), [x, y + 1.6, z], [0.03, onVault((z - far) / (back - far), 0)[0] - y, 0.03])
   const name = await buildName(0.3)
-  for (const [z, facing] of [[far, 1], [back, -1]] as const) for (const x of bays) {
+  for (const i of [0, (bays.length - 1) / 2, bays.length - 1]) {
     const copy = name.clone()
-    copy.position.set(x, springing - 0.01, z + facing * 0.71)
-    copy.rotation.y = facing > 0 ? 0 : Math.PI
+    copy.position.set(bays[i]!, springing - 0.01, back - 0.71)
+    copy.rotation.y = Math.PI
     scene.add(copy)
   }
   // The same few lengths of tunnel go by over and over, as far as the station's wall.

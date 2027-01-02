@@ -2,9 +2,9 @@ import { Vector3 } from 'three'
 import type { DreamScene } from '../../engine/dream.ts'
 import { cityNoise, DOCKS, footstep, listenFrom } from '../../engine/sound.ts'
 import { TO_PLAZA } from './mall-plan.ts'
-import { FROM_MALL, HIGH, HOLE, LOW, planPlaza } from './plaza-plan.ts'
+import { FROM_MALL, HIGH, HOLE, isDownStairs, LOW, planPlaza } from './plaza-plan.ts'
 import { BEGINNING, isSettled, look, PATIENCE } from './settle.ts'
-import { carryOver, hasLeft, STAIRS } from './stairwell.ts'
+import { carryOver, hasLeft, isOnLowerFlight, STAIRS } from './stairwell.ts'
 import { ARCH } from './valley.ts'
 import { loadView } from './view.ts'
 
@@ -26,7 +26,7 @@ export const plaza: DreamScene = {
     above: { shot: { feet: [0, 420, 260], yaw: 0, pitch: -32, fov: 60 }, picturedAt: 0 },
   },
   async load(stage) {
-    const { world, gondola, mirrorStill, pass } = await loadView(stage)
+    const { world, gondola, outside, below, mirrorStill, pass } = await loadView(stage)
     return {
       ...world,
       solids: planPlaza(),
@@ -51,6 +51,8 @@ export const plaza: DreamScene = {
             const speed = seconds > 0 ? (player.metresWalked - walked) / seconds : 0
             walked = player.metresWalked
             const { y } = player.feet
+            outside.visible = !isOnLowerFlight(FROM_MALL, player.eye.position)
+            below.visible = !isDownStairs(player.feet)
             hasArrived ||= y > HIGH - 0.1 && player.feet.z < HOLE.front - 0.5
             // The view only narrows near the top, so that it holds still for someone who turns back.
             if (hasArrived || y > HIGH - 0.9) player.settleView(plaza.shot.fov, seconds)

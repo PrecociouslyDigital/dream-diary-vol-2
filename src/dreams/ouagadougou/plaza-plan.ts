@@ -17,6 +17,9 @@ const ARRIVAL = { x: 2, z: 5.5 } as const
 export const FROM_MALL = stairwellBelow([ARRIVAL.x, HIGH, ARRIVAL.z], 180)
 export const HOLE = { left: ARRIVAL.x - STAIRS.wide / 2, right: ARRIVAL.x + STAIRS.wide / 2, front: ARRIVAL.z, back: ARRIVAL.z + STAIRS.run - OPENS_AT } as const
 
+/** Whether someone is so far down the stairs to the mall that the edge of the terrace hides everything built in the valley from them. The apartments on the cliff are the last to go. */
+export const isDownStairs = ({ y, z }: { y: number; z: number }): boolean => z > HOLE.front && y < HIGH - 2.8
+
 export type Run = { from: readonly [x: number, z: number]; to: readonly [x: number, z: number]; y: number }
 /** Stretches of balustrade. All of them run along x or z. */
 export const rails: readonly Run[] = [

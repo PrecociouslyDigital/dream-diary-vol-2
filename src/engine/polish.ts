@@ -4,8 +4,8 @@ import { patch, patchOne } from './light.ts'
 import { drawMirrored } from './mirror.ts'
 
 type Mirror = {
-  /** The camera that sees the reflection. */
-  eye: Camera
+  /** The cameras that see the reflection. */
+  eyes: readonly Camera[]
   /** The scene's background. */
   sky: Texture | Color
   /** Things it can't reflect, such as water far below it. They aren't drawn twice. */
@@ -14,7 +14,7 @@ type Mirror = {
 type Parts = readonly [Mesh, ...Mesh[]]
 
 /** Draws what `parts` mirror, just before the first of them is drawn. They all have to lie in `surface`, or close to it. */
-const mirrorIn = (scene: Scene, parts: Parts, surface: Plane, { eye, sky, unseen }: Mirror) => {
+const mirrorIn = (scene: Scene, parts: Parts, surface: Plane, { eyes, sky, unseen }: Mirror) => {
   const mirror = new Reflector(new PlaneGeometry(1, 1), { textureWidth: 1024, textureHeight: 576, clipBias: 0.001, multisample: 0 })
   surface.coplanarPoint(mirror.position)
   mirror.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), surface.normal)
@@ -28,7 +28,7 @@ const mirrorIn = (scene: Scene, parts: Parts, surface: Plane, { eye, sky, unseen
   const [first] = parts
   Object.assign(first, { renderOrder: -1, frustumCulled: false })
   first.onBeforeRender = (renderer, _, camera) => {
-    if (camera !== eye || !view.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth).intersectsBox(covered)) return
+    if (!eyes.includes(camera) || !view.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth).intersectsBox(covered)) return
     const hidden = [...parts, ...unseen].filter(part => part.visible)
     for (const part of hidden) part.visible = false
     drawMirrored(scene, { sky, surface }, () => draw.call(mirror, renderer, scene, camera))

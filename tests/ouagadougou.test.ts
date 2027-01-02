@@ -4,9 +4,9 @@ import { Vector3 } from 'three'
 import { carry, ESCALATOR, FROM_STATION, MALL, planMall, shops, TO_PLAZA, UPSTAIRS } from '../src/dreams/ouagadougou/mall-plan.ts'
 import { doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, TO_MALL } from '../src/dreams/ouagadougou/metro-plan.ts'
 import { planMegabuildings, type Mega } from '../src/dreams/ouagadougou/megabuildings-plan.ts'
-import { FROM_MALL, HIGH, planPlaza, TERRACE } from '../src/dreams/ouagadougou/plaza-plan.ts'
+import { FROM_MALL, HIGH, isDownStairs, planPlaza, TERRACE } from '../src/dreams/ouagadougou/plaza-plan.ts'
 import { BEGINNING, isSettled, look, type Gaze, type Moment } from '../src/dreams/ouagadougou/settle.ts'
-import { carryOver, hasLeft, inStairwell, LOWER, STAIRS, UPPER, type Stairwell } from '../src/dreams/ouagadougou/stairwell.ts'
+import { canSeeDown, carryOver, frame, hasLeft, inStairwell, LOWER, STAIRS, UPPER, type Stairwell } from '../src/dreams/ouagadougou/stairwell.ts'
 import { ARCH, archAlong, EXPRESSWAY, FREEWAY, fromRiver, ground, onBank, onRiver, planBuildings, PLAZA_HEIGHT, SUN_SLOPE } from '../src/dreams/ouagadougou/valley.ts'
 import { Body, startPhysics, type Gate, type Mound, type Solid } from '../src/engine/physics.ts'
 import { walk, type Stop } from './walk.ts'
@@ -52,6 +52,12 @@ test('nobody can fall off the plaza', () => {
     const { x, y, z } = stopAt(from, way)
     assert.ok(x > left && x < right && z > front && z < back && y > PLAZA_HEIGHT - 0.1, `${from} towards ${way}: ${x}, ${y}, ${z}`)
   }
+})
+
+test('the valley floor stays in view from everywhere on both terraces', () => {
+  const { left, right, front, edge, back } = TERRACE
+  for (let x = left; x <= right; x += 2) for (let z = front; z <= back; z += 0.5) assert.ok(!isDownStairs({ y: z < edge ? PLAZA_HEIGHT : HIGH, z }), `${x}, ${z}`)
+  assert.ok(isDownStairs({ y: FROM_MALL.at[1], z: FROM_MALL.at[2] }))
 })
 
 test('the megabuildings leave the opening of the arch and the sun in view', () => {
@@ -177,6 +183,22 @@ test('the scene only changes at the landing on the way up, and halfway down the 
     }
     assert.deepEqual([owner, changed], [last, changes], JSON.stringify(route))
   }
+})
+
+test('someone who walks into the end of the wall between the flights stops before their eyes go through it', () => {
+  for (const [solids, stairwell] of [[planStation(), TO_MALL], [planMall(), FROM_STATION], [planMall(), TO_PLAZA], [planPlaza(), FROM_MALL]] as const) for (const aside of [-1.2, -0.3, 0, 0.3, 1.2]) {
+    const [x, z] = landing(stairwell, aside, 1.6)
+    const end = inStairwell(stairwell, stopIn(solids, [x, stairwell.at[1], z], landing(stairwell, 0, -1)))
+    // The end of the wall is round, and as wide as the wall.
+    const nearest = Math.hypot(end.x, Math.min(0, end.z)) - STAIRS.wall / 2
+    assert.ok(nearest > 0.27, `from ${aside}: ${nearest}`)
+  }
+})
+
+test('the arch at the bottom of the stairs is in sight from the lower flight and from its side of the landing', () => {
+  const sees = (x: number, y: number, z: number) => canSeeDown(FROM_MALL, new Vector3(x, y, z).applyMatrix4(frame(FROM_MALL)))
+  assert.ok(sees(LOWER, 0, 3) && sees(LOWER, 1.6, -1) && sees(0.2, 1.6, -2))
+  assert.ok(!sees(UPPER, 1.6, -0.3) && !sees(UPPER, 3, 3) && !sees(LOWER, 5.2, 3))
 })
 
 test('walking from one copy of a stairwell to the other keeps your place in it', () => {

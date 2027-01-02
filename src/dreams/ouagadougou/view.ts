@@ -157,6 +157,10 @@ export type View = {
   oar: Object3D
   /** Chooses whether the river mirrors a still picture of the valley or the real thing. The real thing draws much of the valley a second time. */
   mirrorStill(isStill: boolean): void
+  /** Everything but the stairs. Hide it from anyone who is too far down them to see it. */
+  outside: Object3D
+  /** The city and the river. They are part of `outside`. Hide them from anyone who `isDownStairs`. */
+  below: Object3D
   /** Moves the river, the boats and the traffic on. */
   pass(seconds: number): void
 }
@@ -199,13 +203,15 @@ const build = async (stage: Stage): Promise<View> => {
   skyline.position.set(430, 10, ARCH.z - 4600)
   const { gondola, oar } = await buildBoat(m.wood)
   const plaza = await buildPlaza(m)
-  const stairs = await buildStairwell(FROM_MALL, { below: DAYLIGHT, above: SUNSET }, FILM, glimpses.mall, true)
-  const nearby = [plaza.whole, stairs, leafMesh(plaza.leaves, m.sprig, 1), leafMesh(plaza.flowers, m.blossom, 2), leafMesh(plaza.conifers, m.canopy, 3)]
-  for (const part of nearby) part.traverse(piece => piece.layers.set(DRAWN_ONCE))
+  const stairs = await buildStairwell(FROM_MALL, { below: DAYLIGHT, above: SUNSET }, FILM, { glimpse: glimpses.mall, main: stage.camera }, true)
+  const nearby = [plaza.whole, leafMesh(plaza.leaves, m.sprig, 1), leafMesh(plaza.flowers, m.blossom, 2), leafMesh(plaza.conifers, m.canopy, 3)]
+  for (const part of [...nearby, stairs]) part.traverse(piece => piece.layers.set(DRAWN_ONCE))
 
   const { water, still: mirror, flow } = pourWater(scene, { width: MAP.side * 2, depth: MAP.front - MAP.back, sky: air, toSun: TO_SUN, sunlight: new Color(1, 0.55, 0.2).multiplyScalar(1.6), mud: new Color('#3c4230').multiplyScalar(0.5), haze: new Color('#7f86a6').multiplyScalar(0.7) })
   water.position.set(0, 0, (MAP.front + MAP.back) / 2)
-  scene.add(land, await quads.build(), leafMesh(kit.tufts, m.canopy, 4), leafMesh(megaKit.clumps, m.canopy, 5), leafMesh(megaKit.strands, m.trailing, 6), trees, buildLamps(), traffic.vehicles, buildArch(m.arch, m), still, skyline, ...sailing.map(s => s.boat), ...nearby, gondola, water)
+  const below = new Group().add(await quads.build(), leafMesh(kit.tufts, m.canopy, 4), leafMesh(megaKit.clumps, m.canopy, 5), leafMesh(megaKit.strands, m.trailing, 6), buildLamps(), traffic.vehicles, still, skyline, ...sailing.map(s => s.boat), water)
+  const outside = new Group().add(land, trees, buildArch(m.arch, m), ...nearby, gondola, below)
+  scene.add(outside, stairs)
 
   const shine = (at: Vector3, half: number, pixels: number, far: number, bias: number) => {
     const sun = new DirectionalLight(new Color(1, 0.55, 0.24), 5)
@@ -233,10 +239,10 @@ const build = async (stage: Stage): Promise<View> => {
   mirror.take(stage.renderer, new Vector3(1, HIGH + 1.6, -1))
 
   return {
-    gondola, oar, mirrorStill: mirror.use, pass,
+    gondola, oar, outside, below, mirrorStill: mirror.use, pass,
     world: {
       scene,
-      sight: { near: 0.25, far: 16000 },
+      sight: { near: 0.15, far: 16000 },
       air: { toSun: TO_SUN, bright: new Color('#ff9d58').multiplyScalar(0.6), dim: new Color('#7f97c4').multiplyScalar(0.42), skyBright: new Color(1.5, 1, 0.36), skyDim: new Color(0.62, 0.72, 0.95), disc: { colour: new Color(12, 6.5, 1.8), wide: 1.1 }, density: 0.00013, thinsBy: 600 },
       look: { film: 'video', ...FILM, bloom: 0.05, grain: 0.04, vignette: 0.3, saturation: 0.24, contrast: 0.1, fringe: 0.0004 },
     },

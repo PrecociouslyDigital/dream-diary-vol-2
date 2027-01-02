@@ -223,14 +223,15 @@ export const glazed = (model: Object3D, isGlass: (u: number, v: number) => boole
   return model
 }
 
-/** The separate pieces of a shape, each as a list of its corners. Corners at the same spot count as joined. */
-export const piecesOf = (geometry: BufferGeometry): number[][] => {
+/** The separate pieces of a shape, each as a list of its corners. Corners at the same spot count as joined. Add 'uv' to `joinedBy` to also split the pieces where their texture is cut. */
+export const piecesOf = (geometry: BufferGeometry, joinedBy: readonly ('position' | 'uv')[] = ['position']): number[][] => {
   const [position, index] = [geometry.getAttribute('position'), geometry.index]
+  const compared = joinedBy.map(name => geometry.getAttribute(name))
   const parent = Array.from({ length: position.count }, (_, i) => i)
   const root = (i: number): number => parent[i] === i ? i : parent[i] = root(parent[i]!)
   const firstAt = new Map<string, number>()
   for (let i = 0; i < position.count; i++) {
-    const key = [position.getX(i), position.getY(i), position.getZ(i)].map(n => n.toFixed(4)).join()
+    const key = compared.flatMap(attribute => Array.from({ length: attribute.itemSize }, (_, part) => attribute.getComponent(i, part).toFixed(4))).join()
     parent[root(i)] = root(firstAt.get(key) ?? i)
     if (!firstAt.has(key)) firstAt.set(key, i)
   }

@@ -1,39 +1,58 @@
-import { Color, HalfFloatType, Matrix4, PerspectiveCamera, Scene, ShaderMaterial, WebGLRenderTarget, type Texture } from 'three'
-import { DRAWN_ONCE, type Balance, type Stage } from '../../engine/stage.ts'
-import { frame, LOWER, STAIRS, type Stairwell } from './stairwell.ts'
+import { Color, HalfFloatType, Mesh, PerspectiveCamera, ShaderMaterial, Vector2, Vector3, WebGLRenderTarget, type BufferGeometry, type Camera, type Object3D, type Scene, type Texture } from 'three'
+import { openingOnScreen } from '../../engine/opening.ts'
+import { DRAWN_ONCE, type Balance } from '../../engine/stage.ts'
+import { canSeeDown, frame, type Stairwell } from './stairwell.ts'
 
-/** What someone coming down a flight of stairs sees through the arch at the bottom. The room there is in another scene, so this is a picture of it. */
-export type Glimpse = { picture: { value: Texture | null }; toPicture: { value: Matrix4 }; film: { value: Color }; isTaken: { value: boolean } }
-const unseen = (): Glimpse => ({ picture: { value: null }, toPicture: { value: new Matrix4() }, film: { value: new Color() }, isTaken: { value: false } })
-/** One for each room that stairs lead down to. */
-export const glimpses = { station: unseen(), mall: unseen() } as const
-
-/** Takes the picture from where the scenes change, so that the change can't be seen. `film` is what the room's scene multiplies its colours by. Call it before `polish`. */
-export const takeGlimpse = async (stage: Stage, scene: Scene, glimpse: Glimpse, stairwell: Stairwell, film: { exposure: number; balance: Balance }) => {
-  await stage.send({ scene })
-  const { renderer } = stage
-  const target = new WebGLRenderTarget(1024, 1024, { type: HalfFloatType, samples: 4 })
-  const eye = new PerspectiveCamera(74, 1, 0.1, 6000)
-  const place = frame(stairwell)
-  eye.position.set(LOWER, 1.62 - STAIRS.rise / 2, STAIRS.run / 2).applyMatrix4(place)
-  eye.lookAt(eye.position.clone().set(LOWER, 1.3 - STAIRS.rise, STAIRS.run).applyMatrix4(place))
+/** `unseen` are heavy things that can't be seen from the stairs. */
+type Room = { scene: Scene; stairwell: Stairwell; film: { exposure: number; balance: Balance }; unseen: readonly Object3D[] }
+/** A room at the bottom of some stairs, seen through the arch from the scene above. `eye` is the player's camera, moved into the room's own scene. */
+export type Glimpse = { eye: PerspectiveCamera; room?: Room }
+const unseen = (): Glimpse => {
+  const eye = new PerspectiveCamera()
   eye.layers.enable(DRAWN_ONCE)
-  eye.updateMatrixWorld()
-  const { autoClear } = renderer
-  renderer.autoClear = true
-  renderer.setRenderTarget(target)
-  renderer.render(scene, eye)
-  renderer.setRenderTarget(null)
-  renderer.autoClear = autoClear
-  glimpse.picture.value = target.texture
-  glimpse.toPicture.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(place)
-  glimpse.film.value.setRGB(...film.balance).multiplyScalar(film.exposure)
-  glimpse.isTaken.value = true
+  return { eye }
 }
+/** The rooms fill in their own `room` when they load. */
+export const glimpses = { station: unseen(), mall: unseen() }
 
-/** Shows a glimpse on flat geometry, whose corners are measured from the stairwell. It glows with `glow` until the picture has been taken. `undo` cancels what the scene multiplies its colours by. */
-export const glimpseMaterial = ({ picture, toPicture, film, isTaken }: Glimpse, glow: Color, undo: Color): ShaderMaterial => new ShaderMaterial({
-  uniforms: { picture, toPicture, film, isTaken, glow: { value: glow }, undo: { value: undo } },
-  vertexShader: 'uniform mat4 toPicture;\nvarying vec4 onPicture;\nvoid main() {\n\tonPicture = toPicture * vec4( position, 1.0 );\n\tgl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n}',
-  fragmentShader: 'uniform sampler2D picture;\nuniform vec3 film, glow, undo;\nuniform bool isTaken;\nvarying vec4 onPicture;\nvoid main() {\n\tvec3 seen = isTaken ? texture2D( picture, onPicture.xy / onPicture.w * 0.5 + 0.5 ).rgb * film : glow;\n\tgl_FragColor = vec4( seen * undo, 1.0 );\n}',
-})
+/** Shows the room on a flat piece that closes off the stairs. The piece's corners are measured from `stairwell`. The room is drawn live whenever `main` can see it, so it has real depth. The piece glows with `glow` until the room has loaded. `undo` cancels what the scene multiplies its colours by. */
+export const showGlimpse = (shape: BufferGeometry, glimpse: Glimpse, { main, stairwell, glow, undo }: { main: Camera; stairwell: Stairwell; glow: Color; undo: Color }): Mesh => {
+  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType })
+  const uniforms = { picture: { value: target.texture as Texture }, tint: { value: new Color() }, glow: { value: glow.clone().multiply(undo) }, isDrawn: { value: false } }
+  const window = new Mesh(shape, new ShaderMaterial({
+    uniforms,
+    vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    fragmentShader: 'uniform sampler2D picture;\nuniform vec3 tint, glow;\nuniform bool isDrawn;\nvoid main() { gl_FragColor = vec4( isDrawn ? texelFetch( picture, ivec2( gl_FragCoord.xy ), 0 ).rgb * tint : glow, 1.0 ); }',
+  }))
+  shape.computeBoundingBox()
+  const { min, max } = shape.boundingBox!
+  const corners = [[min.x, min.y], [max.x, min.y], [max.x, max.y], [min.x, max.y]].map(([x, y]) => new Vector3(x, y, min.z).applyMatrix4(frame(stairwell)))
+  const size = new Vector2()
+  window.onBeforeRender = (renderer, _, camera) => {
+    const { eye, room } = glimpse
+    if (!room || camera !== main || !(camera instanceof PerspectiveCamera) || !canSeeDown(stairwell, camera.position)) return
+    const { width, height } = renderer.getDrawingBufferSize(size)
+    target.setSize(width, height)
+    const seen = openingOnScreen(camera, corners, { width, height })
+    if (seen.isEmpty()) return
+    target.scissorTest = true
+    target.scissor.set(seen.min.x, height - seen.max.y, seen.max.x - seen.min.x, seen.max.y - seen.min.y)
+    Object.assign(eye, { fov: camera.fov, aspect: camera.aspect, near: 0.1, far: 6000 })
+    eye.updateProjectionMatrix()
+    frame(room.stairwell).multiply(frame(stairwell).invert()).multiply(camera.matrixWorld).decompose(eye.position, eye.quaternion, eye.scale)
+    const [onto, { autoClear }, { needsUpdate }] = [renderer.getRenderTarget(), renderer, renderer.shadowMap]
+    renderer.autoClear = true
+    renderer.shadowMap.needsUpdate = false
+    renderer.setRenderTarget(target)
+    const hidden = room.unseen.filter(part => part.visible)
+    for (const part of hidden) part.visible = false
+    renderer.render(room.scene, eye)
+    for (const part of hidden) part.visible = true
+    renderer.setRenderTarget(onto)
+    renderer.autoClear = autoClear
+    renderer.shadowMap.needsUpdate = needsUpdate
+    uniforms.tint.value.setRGB(...room.film.balance).multiplyScalar(room.film.exposure).multiply(undo)
+    uniforms.isDrawn.value = true
+  }
+  return window
+}

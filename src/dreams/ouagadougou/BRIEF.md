@@ -43,14 +43,14 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 - The dream opens on a subway train. After five seconds, a notification sounds and a calendar drops down in the corner. Once it has gone, there are about 25 seconds to look around before the train pulls in. It shows a flight to Ouagadougou that landed this morning, and "Mtg. with President" in an hour.
 - The calendar is flat and looks like a phone's, with the day running from top to bottom. The dreamer went through a cyberpunk wireframe and a plain HUD before choosing this.
 - The train and the station are clean and grand, as a showpiece of the utopia. A worn old subway car was wrong.
-- The mosaics and the vault are our own idea. One mosaic shows the arch, before the player has seen it. The dreamer didn't like a clock over the stairs.
+- The mosaics and the vault are our own idea. One mosaic shows the arch, before the player has seen it. The dreamer didn't like a clock over the stairs. The station's name is on the wall three times: at both ends and in the middle.
 - Three cars fill the platform, so nobody can get onto the track. The doors slide along the outside of the car.
 - There are no ticket gates.
 - Some windows show the last stop, the one coming up and the one after it. The map is part of the glass, like a see-through LCD. A floating map of the whole line and a screen over the doors were both wrong. The rest of the glass is almost invisible. The city has no metro. The stops are real neighbourhoods, in the order you would reach them from the south.
 
 ### The mall
 
-- The station, the mall and the plaza are stacked on top of each other, with concrete stairs between them. The stairs run through round tunnels, like the London Underground, and the tunnel bends around at each landing.
+- The station, the mall and the plaza are stacked on top of each other, with concrete stairs between them. The stairs run through round tunnels, like the London Underground, and the tunnel bends around at each landing. Bronze handrails follow the walls all the way up, on brackets.
 - It is a luxury mall full of stocked, lit shops, with no people anywhere.
 - One side is open to the weather. It is bright day there, with a blue sky and no clouds. The sun is behind the mall, so all of it is in shade.
 - The escalator works.
@@ -62,4 +62,4 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 
 - Standing still and looking at the view from the café for a few seconds ends the dream.
 - So does leaving the courtyard by the stairs, or staying in it for three minutes.
-- Until someone steps into the courtyard, they can turn around and go back to the mall, and from there to the station. The train is still at the platform. The scene only changes halfway down the lower flight, so turning back earlier changes nothing.
+- Until someone steps into the courtyard, they can turn around and go back to the mall, and from there to the station. The train is still at the platform. The scene only changes halfway down the lower flight, so turning back earlier changes nothing. The mall seen through the arch at the bottom is drawn live. A still picture looked flat.

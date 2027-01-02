@@ -1,6 +1,6 @@
-import { Color, Float32BufferAttribute, Group, MathUtils, Mesh, MeshStandardMaterial, type Vector3 } from 'three'
+import { type BufferGeometry, Color, Float32BufferAttribute, Group, MathUtils, Mesh, MeshStandardMaterial, type Vector3 } from 'three'
 import { model } from '../../engine/assets.ts'
-import { Batch, block, matrix, sift } from '../../engine/kit.ts'
+import { Batch, block, matrix, piecesOf, sift } from '../../engine/kit.ts'
 import { patchOne } from '../../engine/light.ts'
 import { buildDisplay } from './line-map.ts'
 import { CAR, cars, STATION } from './metro-plan.ts'
@@ -36,6 +36,27 @@ const repaint = (material: MeshStandardMaterial, name: string, paint: string) =>
 	#include <emissivemap_fragment>`)
 })
 
+/** Marks the red parts of the seats in their vertex colours. The rest is trim. Each piece is marked as a whole, so that the trim's colour can't show through the red. */
+const findSeats = ({ geometry, material }: Mesh<BufferGeometry, MeshStandardMaterial>) => {
+  const SIZE = 256
+  const pen = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }).getContext('2d')!
+  pen.drawImage(material.map!.image as CanvasImageSource, 0, 0, SIZE, SIZE)
+  const { data } = pen.getImageData(0, 0, SIZE, SIZE)
+  const uv = geometry.getAttribute('uv')
+  const pixel = (n: number) => Math.floor(MathUtils.euclideanModulo(n, 1) * SIZE)
+  const colours = new Float32Array(uv.count * 3)
+  for (const corners of piecesOf(geometry, ['position', 'uv'])) {
+    let [red, green] = [0, 1]
+    for (const i of corners) {
+      const at = (pixel(uv.getY(i)) * SIZE + pixel(uv.getX(i))) * 4
+      red += data[at]!
+      green += data[at + 1]!
+    }
+    if (red > green * 1.8) for (const i of corners) colours.fill(1, i * 3, i * 3 + 3)
+  }
+  geometry.setAttribute('color', new Float32BufferAttribute(colours, 3))
+}
+
 /** Cream enamel over oak inside, and cream over deep red outside, with a brass line between them. */
 const WALLS = `
 		float band = smoothstep( 0.0, 0.004, at.y - 0.93 );
@@ -64,10 +85,9 @@ export const buildTrain = async (): Promise<{ train: Group; slide(open: number):
       repaint(material, 'door', `${WALLS}
 		if ( texture2D( map, vMapUv, 2.5 ).a < 0.9 ) diffuseColor = vec4( ${rgb('#10181a')}, 0.035 );`)
     } else if (name.endsWith('_chair')) {
-      Object.assign(material, { ...plain, roughness: 0.55 })
-      // The texture tells the seats from their frames. Even where the seats are grimy, they are far redder than they are green.
-      repaint(material, 'chair', `vec3 soft = texture2D( map, vMapUv, 3.6 ).rgb;
-		diffuseColor.rgb = mix( ${rgb('#a88a5a')}, ${rgb('#7c2420')}, smoothstep( 2.6, 3.2, soft.r / max( soft.g, 0.002 ) ) );`)
+      findSeats(part as Mesh<BufferGeometry, MeshStandardMaterial>)
+      Object.assign(material, { ...plain, roughness: 0.55, vertexColors: true })
+      repaint(material, 'chair', `diffuseColor.rgb = mix( ${rgb('#a88a5a')}, ${rgb('#7c2420')}, step( 0.5, vColor.r ) );`)
     } else if (name === 'Body') {
       Object.assign(material, { ...plain, map: null })
       repaint(material, 'body', `${WALLS}
@@ -82,7 +102,7 @@ export const buildTrain = async (): Promise<{ train: Group; slide(open: number):
   })
   const isDoor = (z: number, name: string) => name === 'side_door' && z > STATION.track
   const displayAt = ({ x, z }: Vector3, name: string) => name === 'windows' && Math.abs(z - STATION.track) > 1.5 ? DISPLAYS.findIndex(middle => Math.abs(x - middle) < 0.72) : -1
-  const car = new Group().add(sift(whole, (middle, { name }) => !isDoor(middle.z, name) && name !== 'Advertisement_posters' && displayAt(middle, name) < 0))
+  const car = new Group().add(sift(whole, (middle, { name }) => name !== 'side_door' && name !== 'Advertisement_posters' && displayAt(middle, name) < 0))
   for (const i of DISPLAYS.keys()) for (const side of [-1, 1]) {
     const pane = sift(whole, (middle, { name }) => displayAt(middle, name) === i && Math.sign(middle.z - STATION.track) === side).children[0] as Mesh
     fitPicture(pane)
@@ -92,13 +112,11 @@ export const buildTrain = async (): Promise<{ train: Group; slide(open: number):
   const leaves = CAR.doors.flatMap(door => ([-1, 1] as const).map(way => {
     const leaf = sift(whole, (middle, { name }) => isDoor(middle.z, name) && Math.abs(middle.x - door) < 1 && Math.sign(middle.x - door) === way)
     car.add(leaf)
-    // The model has only one pair of doors on the far side.
-    if (door > -8) {
-      const across = leaf.clone()
-      across.rotation.y = Math.PI
-      across.position.z = STATION.track * 2
-      car.add(across)
-    }
+    // The other side reuses this side's doors. The model has only one pair there, and it doesn't fit its doorway.
+    const across = leaf.clone()
+    across.rotation.y = Math.PI
+    across.position.set(door * 2, 0, STATION.track * 2)
+    car.add(across)
     return { place: car.children.indexOf(leaf), way }
   }))
   // The doors hang from a rail on the outside.

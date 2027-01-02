@@ -5,7 +5,7 @@ import { polish } from '../../engine/polish.ts'
 import { chime, footstep, listenFrom, loopSound, playExactly } from '../../engine/sound.ts'
 import { buildStairwell, DAYLIGHT, UNDERGROUND } from './concrete-stairs.ts'
 import { FROM_STATION } from './mall-plan.ts'
-import { glimpses, takeGlimpse } from './glimpse.ts'
+import { glimpses } from './glimpse.ts'
 import { cars, CRUISES, doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, TO_MALL } from './metro-plan.ts'
 import { buildTrain } from './metro-train.ts'
 import { buildStation } from './metro-station.ts'
@@ -48,8 +48,8 @@ export const metro: DreamScene = {
     const murk = new HemisphereLight('#dfe8ea', '#8a7f74', 0.5)
     scene.add(sliding, tunnel, train, ...lights, murk, reminder.panel)
     await captureReflections(stage, scene, [0, 1.5, STATION.track], 0.55)
-    await takeGlimpse(stage, scene, glimpses.station, TO_MALL, FILM)
-    polish(scene, floor, { eye: stage.camera, sky: DARK, unseen: [], wet: 0, dusty: 0.15 })
+    polish(scene, floor, { eyes: [stage.camera, glimpses.station.eye], sky: DARK, unseen: [], wet: 0, dusty: 0.15 })
+    glimpses.station.room = { scene, stairwell: TO_MALL, film: FILM, unseen: [] }
     const doors = { solid: planDoors(), isOpen: false }
     return {
       scene, solids: planStation(), gates: [doors],

@@ -74,6 +74,19 @@ export const hasLeft = (stairwell: Stairwell, goes: 'up' | 'down', feet: { x: nu
   return Math.hypot(x, z) < SIDE + 1 && Math.abs(y) < 1.2 && z < -0.25
 }
 
+/** Whether a spot is over the lower flight. Nothing outside the stairs can be seen from there. */
+export const isOnLowerFlight = (stairwell: Stairwell, spot: { x: number; y: number; z: number }): boolean => {
+  const { x, y, z } = inStairwell(stairwell, spot)
+  return x > 0 && x < SIDE && z > 0 && z < STAIRS.run && y < STAIRS.head
+}
+/** Whether an eye can see the arch at the bottom. The wall between the flights hides it from parts of the landing. */
+export const canSeeDown = (stairwell: Stairwell, eye: { x: number; y: number; z: number }): boolean => {
+  if (isOnLowerFlight(stairwell, eye)) return true
+  const { x, y, z } = inStairwell(stairwell, eye)
+  if (z > 0 || Math.hypot(x, z) > SIDE || y < 0 || y > STAIRS.head) return false
+  return x + (SIDE - x) * -z / (STAIRS.run - z) > STAIRS.wall / 2
+}
+
 const placeSolid = (at: Matrix4, { centre, size, turn = [0, 0, 0] }: Solid): Solid => {
   const turned = new Quaternion().setFromRotationMatrix(at).multiply(new Quaternion().setFromEuler(new Euler(...turn.map(MathUtils.degToRad) as [number, number, number])))
   const { x, y, z } = new Euler().setFromQuaternion(turned)
@@ -82,6 +95,7 @@ const placeSolid = (at: Matrix4, { centre, size, turn = [0, 0, 0] }: Solid): Sol
 
 /** How many flat walls stand in for the curved one around the landing. */
 const BENDS = 10
+const NOSE = 0.34
 /** Everything in a stairwell that you can bump into. The sides end at the top of the upper flight. */
 export const planStairwell = (stairwell: Stairwell): Solid[] => {
   const { wide, wall, run, rise } = STAIRS
@@ -92,6 +106,8 @@ export const planStairwell = (stairwell: Stairwell): Solid[] => {
   const solids: Solid[] = [
     { centre: [0, -0.5, -SIDE / 2], size: [SIDE * 2, 1, SIDE] }, ramp(LOWER, 1), ramp(UPPER, -1),
     upright(SIDE + 0.25, 0, run, 0.5), upright(-SIDE - 0.25, 0, run, 0.5), upright(0, 0, run, wall),
+    // The rounded end of the wall between the flights. It is wider than it looks, to stop the camera clipping into it.
+    ...[0, 45, 90, 135].map((turn): Solid => ({ centre: [0, 0, 0], size: [NOSE * 2, rise * 2, NOSE * 2 * Math.tan(Math.PI / 8)], turn: [0, turn, 0] })),
     ...Array.from({ length: BENDS }, (_, i): Solid => {
       const angle = Math.PI * (i + 0.5) / BENDS
       return { centre: [Math.cos(angle) * (SIDE + 0.25), 0, -Math.sin(angle) * (SIDE + 0.25)], size: [0.5, rise * 2, 2 * (SIDE + 0.5) * Math.tan(Math.PI / 2 / BENDS)], turn: [0, MathUtils.radToDeg(angle), 0] }

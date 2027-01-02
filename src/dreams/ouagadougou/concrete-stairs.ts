@@ -1,10 +1,11 @@
-import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three'
+import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type Camera } from 'three'
 import { material } from '../../engine/assets.ts'
 import type { Metres } from '../../engine/dream.ts'
 import { wrapped } from '../../engine/light.ts'
 import { Painted, type Curve } from '../../engine/painted.ts'
 import type { Balance } from '../../engine/stage.ts'
-import { glimpseMaterial, type Glimpse } from './glimpse.ts'
+import { showGlimpse, type Glimpse } from './glimpse.ts'
+import { addHandrails } from './handrail.ts'
 import { LOWER, OPENS_AT, STAIRS, UPPER, VAULT, type Stairwell } from './stairwell.ts'
 
 const { wide, wall, run, rise, steps, head } = STAIRS
@@ -42,7 +43,7 @@ const lightAt = (glows: readonly Glow[], at: Vector3, out: Vector3): Color => {
 }
 
 /** Concrete with its light painted on, so that it looks the same in both scenes that share it. `film` is what the scene multiplies its colours by. Set `isOpen` if the upper flight comes out through a hole in a floor. `beyond` is what closes off the end that leads into the other scene: a glow above, or a glimpse of the room below. */
-export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: StairLight, film: Film, beyond: 'above' | Glimpse, isOpen = false): Promise<Group> => {
+export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: StairLight, film: Film, beyond: 'above' | { glimpse: Glimpse; main: Camera }, isOpen = false): Promise<Group> => {
   const rough = await material('concrete')
   const concrete = wrapped(new MeshBasicMaterial({ map: rough.map, vertexColors: true, side: DoubleSide }))
   const plain = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
@@ -53,7 +54,7 @@ export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: 
   const painted = new Painted((at, out) => lightAt(glows, at, out).add(murk(at.z, at.x)).multiply(undo))
   type Corner = readonly [number, number, number]
   const sheet = (surface: MeshBasicMaterial, tint: Color, a: Corner, b: Corner, c: Corner, d: Corner, facing: Corner, every = 0.45) => painted.sheet(surface, tint, [a, b, c, d], facing, every)
-  const [grey, steel] = [new Color('#b4c8e6'), new Color('#3c4044')]
+  const grey = new Color('#b4c8e6')
   const springing = VAULT[0]![1]
   const roofedTo = (sink: 1 | -1) => sink > 0 && isOpen ? OPENS_AT : run
   const wallAlong = (x: number, facing: 1 | -1, sink: 1 | -1) => {
@@ -110,17 +111,13 @@ export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: 
       sheet(concrete, grey, [l, y, pale], [r, y, pale], [r, y, rest], [l, y, rest], [0, 1, 0], 1)
       sheet(concrete, grey, [l, before, z0], [r, before, z0], [r, y, z0], [l, y, z0], [0, 0, sink > 0 ? -1 : 1], 1)
     }
-    for (const side of [l + 0.09, r - 0.09]) for (const [dy, dx, facing] of [[0.03, 0, [0, 1, 0]], [-0.03, 0, [0, -1, 0]], [0, 0.03, [1, 0, 0]], [0, -0.03, [-1, 0, 0]]] as const) {
-      const [half, up] = dx === 0 ? [0.03, 0] : [0, 0.03]
-      const at = (z: number, s: 1 | -1): Corner => [side + dx + half * s, 0.92 + dy + up * s + sink * z / run * rise, z]
-      sheet(plain, steel, at(0, -1), at(0, 1), at(run, 1), at(run, -1), facing, 1.5)
-    }
   }
+  addHandrails(painted, plain, isOpen)
 
   const closed = new PlaneGeometry(wide + 0.1, head + 0.1).rotateY(Math.PI)
   const cap = beyond === 'above'
     ? new Mesh(closed.translate(UPPER, rise + head / 2, run - 0.01), new MeshBasicMaterial({ color: above.clone().multiplyScalar(0.3).multiply(undo) }))
-    : new Mesh(closed.translate(LOWER, -rise + head / 2, run - 0.01), glimpseMaterial(beyond, below.clone().multiplyScalar(0.3), undo))
+    : showGlimpse(closed.translate(LOWER, -rise + head / 2, run - 0.01), beyond.glimpse, { main: beyond.main, stairwell: { at, turn }, glow: below.clone().multiplyScalar(0.3), undo })
   const group = painted.build()
   group.add(cap)
   group.add(buildLamp(undo))
