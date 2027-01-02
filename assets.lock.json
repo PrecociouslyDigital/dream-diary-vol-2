@@ -1,0 +1,2045 @@
+{
+  "materials/ashlar": {
+    "built": "b5cfe57bc860997e0529201fb3226ca00cfcfa94",
+    "credit": {
+      "title": "Sandstone Blocks 08",
+      "author": "Rob Tuytel",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/sandstone_blocks_08"
+    }
+  },
+  "materials/asphalt": {
+    "built": "46566d4677e096fd92f995b353402095fb68df6d",
+    "credit": {
+      "title": "Asphalt 02",
+      "author": "Rob Tuytel",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/asphalt_02"
+    }
+  },
+  "materials/blackMarble": {
+    "built": "f63a11e7abfd66d85362ce0d17426945ff1bf752",
+    "credit": {
+      "title": "Marble016",
+      "author": "ambientCG",
+      "license": "CC0",
+      "url": "https://ambientcg.com/a/Marble016"
+    }
+  },
+  "materials/brick": {
+    "built": "7224e4b981fbff68a0e98e9d3a243abbcd1b65ee",
+    "credit": {
+      "title": "Brick Wall 09",
+      "author": "Rob Tuytel, Matterfield",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/brick_wall_09"
+    }
+  },
+  "materials/castIron": {
+    "built": "6aedea3fd50e7dc63fb2a4e214f6aee17a1b2fd5",
+    "credit": {
+      "title": "Rust Coarse 01",
+      "author": "Dimitrios Savva, Rico Cilliers",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/rust_coarse_01"
+    }
+  },
+  "materials/cedarPanel": {
+    "built": "9ed26b5695647a244dd2c89a5c19d9f8ca9136cb",
+    "credit": {
+      "title": "Japanese Cedar Planks",
+      "author": "Charlotte Baglioni, Rico Cilliers",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/japanese_cedar_planks"
+    }
+  },
+  "materials/ceilingTile": {
+    "built": "2dc7ef8b24ba077e32e09369446fb000cc2c384e",
+    "credit": {
+      "title": "OfficeCeiling001",
+      "author": "ambientCG",
+      "license": "CC0",
+      "url": "https://ambientcg.com/a/OfficeCeiling001"
+    }
+  },
+  "materials/concrete": {
+    "built": "05b2cdc5bde5e7dc3db916423bfec8754be3a27b",
+    "credit": {
+      "title": "Concrete Wall 008",
+      "author": "Dario Barresi, Charlotte Baglioni",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/concrete_wall_008"
+    }
+  },
+  "materials/curtain": {
+    "built": "5ba4472c366b0cd7483fab0a6c3a51f8ad1718df",
+    "credit": {
+      "title": "Hessian 230",
+      "author": "colormass, Rico Cilliers",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/hessian_230"
+    }
+  },
+  "materials/darkPanel": {
+    "built": "0c6afd042727fc9b6e47f368e01f64cc5489fc88",
+    "credit": {
+      "title": "Dark Paneled Wood",
+      "author": "Dimitrios Savva",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/dark_paneled_wood"
+    }
+  },
+  "materials/doorWood": {
+    "built": "bdb3446da580455de3d15007f1e492b1a19931cb",
+    "credit": {
+      "title": "Oak Veneer 01",
+      "author": "Jenelle van Heerden",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/oak_veneer_01"
+    }
+  },
+  "materials/floorTile": {
+    "built": "8181331e0bcbfca207cfd263e6cf2510d7cc2c1c",
+    "credit": {
+      "title": "Tiles107",
+      "author": "ambientCG",
+      "license": "CC0",
+      "url": "https://ambientcg.com/a/Tiles107"
+    }
+  },
+  "materials/granite": {
+    "built": "7bb50ee98de6b0202ae981f80eca2669bf4370b7",
+    "credit": {
+      "title": "Granite002B",
+      "author": "ambientCG",
+      "license": "CC0",
+      "url": "https://ambientcg.com/a/Granite002B"
+    }
+  },
+  "materials/hallBeam": {
+    "built": "22e0c8b13712460bd6e6edcdd37455fc5bbad289",
+    "credit": {
+      "title": "Brown Planks 03",
+      "author": "Rob Tuytel",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/brown_planks_03"
+    }
+  },
+  "materials/hallFloor": {
+    "built": "8cab88593de2a08391d70b1f4645d73d9c4dd36c",
+    "credit": {
+      "title": "Dark Wooden Planks",
+      "author": "Amal Kumar",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/dark_wooden_planks"
+    }
+  },
+  "materials/hallTable": {
+    "built": "b0f446b580cb8bb1d71d3f5aaf96f588ae7b704d",
+    "credit": {
+      "title": "Weathered Brown Planks",
+      "author": "Dimitrios Savva, Rico Cilliers",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/weathered_brown_planks"
+    }
+  },
+  "materials/hexTile": {
+    "built": "46046ecd93e2573506616497ac36bca98b31e897",
+    "credit": {
+      "title": "Tiles071",
+      "author": "ambientCG",
+      "license": "CC0",
+      "url": "https://ambientcg.com/a/Tiles071"
+    }
+  },
+  "materials/lumber": {
+    "built": "7439d09fde38e472ebf33b07e5ebd89193ea7eba",
+    "credit": {
+      "title": "Oak Veneer 02",
+      "author": "Jenelle van Heerden",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/oak_veneer_02"
+    }
+  },
+  "materials/marble": {
+    "built": "22f6307511480ec954a28281f7b98fed15108552",
+    "credit": {
+      "title": "Marble012",
+      "author": "ambientCG",
+      "license": "CC0",
+      "url": "https://ambientcg.com/a/Marble012"
+    }
+  },
+  "materials/mesh": {
+    "built": "b2c91f28039b29b20031419a2c8c05db4c1a79e7",
+    "credit": {
+      "title": "MetalWalkway006",
+      "author": "ambientCG",
+      "license": "CC0",
+      "url": "https://ambientcg.com/a/MetalWalkway006"
+    }
+  },
+  "materials/meshFine": {
+    "built": "fcaab9b308d0bc63d0f29cc15ce8ef79951ffd6d",
+    "credit": {
+      "title": "MetalWalkway003",
+      "author": "ambientCG",
+      "license": "CC0",
+      "url": "https://ambientcg.com/a/MetalWalkway003"
+    }
+  },
+  "materials/mossyBrick": {
+    "built": "d4137e1965386e6ba4e933e921526821b0525a68",
+    "credit": {
+      "title": "Mossy Brick Floor",
+      "author": "Charlotte Baglioni",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/mossy_brick_floor"
+    }
+  },
+  "materials/osb": {
+    "built": "a174a43b02681705a8ddce50fc44b09e1f801722",
+    "credit": {
+      "title": "Oriented Strand Board",
+      "author": "Dimitrios Savva",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/oriented_strand_board"
+    }
+  },
+  "materials/osbBroad": {
+    "built": "d8a2af199adef3c1e3921aa5184bebe82fff8759",
+    "credit": {
+      "title": "Chipboard004",
+      "author": "ambientCG",
+      "license": "CC0",
+      "url": "https://ambientcg.com/a/Chipboard004"
+    }
+  },
+  "materials/osbFine": {
+    "built": "0ef71c67ff3ede64f2e4100639c163f2a778c52b",
+    "credit": {
+      "title": "Chipboard007",
+      "author": "ambientCG",
+      "license": "CC0",
+      "url": "https://ambientcg.com/a/Chipboard007"
+    }
+  },
+  "materials/paving": {
+    "built": "b1aa95f6b3867e4192d1675fff7f08a97db4ef1e",
+    "credit": {
+      "title": "Concrete Pavers 02",
+      "author": "Amal Kumar",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/concrete_pavers_02"
+    }
+  },
+  "materials/plaster": {
+    "built": "edd6129209b57687eee53818b691fd96d2882912",
+    "credit": {
+      "title": "Painted Plaster Wall",
+      "author": "Amal Kumar",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/painted_plaster_wall"
+    }
+  },
+  "materials/pouredConcrete": {
+    "built": "4b79ff4834d68e417822ece48961f46042cee66e",
+    "credit": {
+      "title": "Concrete Floor Worn 001",
+      "author": "Dimitrios Savva, Rico Cilliers",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/concrete_floor_worn_001"
+    }
+  },
+  "materials/rootySoil": {
+    "built": "343024d410bdc3638ccfe513d906f92c4eefe3da",
+    "credit": {
+      "title": "Roots",
+      "author": "Dario Barresi, Dimitrios Savva",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/roots"
+    }
+  },
+  "materials/rust": {
+    "built": "c1cf23821e3e20df03701bba0b53e76da018aaf3",
+    "credit": {
+      "title": "Rusty Metal 02",
+      "author": "Rob Tuytel",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/rusty_metal_02"
+    }
+  },
+  "materials/sandstone": {
+    "built": "640163cf6962fdc7a769475a094c78424eff5e7d",
+    "credit": {
+      "title": "Beige Wall 002",
+      "author": "Dimitrios Savva, Rico Cilliers",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/beige_wall_002"
+    }
+  },
+  "materials/terrazzo": {
+    "built": "d89e5349296d9611dd6181c43579ce216d0f5e96",
+    "credit": {
+      "title": "Terrazzo018",
+      "author": "ambientCG",
+      "license": "CC0",
+      "url": "https://ambientcg.com/a/Terrazzo018"
+    }
+  },
+  "materials/tinSheet": {
+    "built": "78707d583e076119a79c3fbfd368379884dab25c",
+    "credit": {
+      "title": "Rusty Corrugated Iron",
+      "author": "Charlotte Baglioni",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/rusty_corrugated_iron"
+    }
+  },
+  "materials/turf": {
+    "built": "75f9760bc2ad9a43c40c7f3bd7ca6f46a6d0192a",
+    "credit": {
+      "title": "Grass004",
+      "author": "ambientCG",
+      "license": "CC0",
+      "url": "https://ambientcg.com/a/Grass004"
+    }
+  },
+  "models/apartmentDoor": {
+    "built": "82162d34a97242e217366ac3b62e60c4e2e13e54",
+    "credit": {
+      "title": "Old Apartment Door",
+      "author": "iedalton",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/old-apartment-door-e5b1cdbc006f45928ed3b3d4b4043304"
+    }
+  },
+  "models/armchair": {
+    "built": "91aed8250d3e841242702399eca87e4719bd7464",
+    "credit": {
+      "title": "Arm Chair 01",
+      "author": "Kirill Sannikov",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/ArmChair_01"
+    }
+  },
+  "models/ashtray": {
+    "built": "89440c8e1022d41a984e82d84e2db1c140b4b8ad",
+    "credit": {
+      "title": "Glass Ashtray",
+      "author": "RED2000",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/glass-ashtray-8c9deaa3f4b84e01b186eec4c1269b60"
+    }
+  },
+  "models/awning": {
+    "built": "4936c72c39a194ecbd5241df44d59ffd978b9d01",
+    "credit": {
+      "title": "Awning",
+      "author": "Mirandanimator",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/awning-a3cd8618bb91405fb8e475689690f537"
+    }
+  },
+  "models/backBar": {
+    "built": "417f8d6ee65bee721d9e24e4105de13bcfa786cc",
+    "credit": {
+      "title": "Bar bar",
+      "author": "anDDDres",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/bar-bar-818254b878dd46dda5566d2ae88f84da"
+    }
+  },
+  "models/baguette": {
+    "built": "f7ee678619a237a46573467b65fdc5f9bca8e5d0",
+    "credit": {
+      "title": "French baguette",
+      "author": "Albert Gregl",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/french-baguette-3a3ffc68e286474a85377f4e9e7292bf"
+    }
+  },
+  "models/barge": {
+    "built": "f1d6d4d20fffc56a5a7dd80112d14832a62740d8",
+    "credit": {
+      "title": "Barge",
+      "author": "SMK Nurul Jadid",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/barge-6b3fbc0f0037401cbe8091a2e0684f45"
+    }
+  },
+  "models/beadedDress": {
+    "built": "162816e3267695964f024f74f54735e206ae166f",
+    "credit": {
+      "title": "dress, 1-piece",
+      "author": "The Smithsonian Institution",
+      "license": "CC0",
+      "url": "https://sketchfab.com/3d-models/dress-1-piece-a9643e0991d544eca968de7a7f9af140"
+    }
+  },
+  "models/beadedDressFar": {
+    "built": "1dfb10406c20d44103d75c11d30b8d276a374abb",
+    "credit": {
+      "title": "dress, 1-piece",
+      "author": "The Smithsonian Institution",
+      "license": "CC0",
+      "url": "https://sketchfab.com/3d-models/dress-1-piece-a9643e0991d544eca968de7a7f9af140"
+    }
+  },
+  "models/beerBottles": {
+    "built": "66852f7f08279e4817bd1554efbe9284dfc5fb00",
+    "credit": {
+      "title": "Empty beer bottles",
+      "author": "Ricardo Sanchez",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/empty-beer-bottles-c5c009d8f7e6473c8eea32cbf5bab14e"
+    }
+  },
+  "models/beerMug": {
+    "built": "308cf9717bba3ae93276d6b7353c9692a7208542",
+    "credit": {
+      "title": "Beer mug",
+      "author": "Kabj",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/beer-mug-1b06e0d22e484db08e2dadf4b8751487"
+    }
+  },
+  "models/bench": {
+    "built": "ef0ff0964333b31047903f6559fbefc5c922c433",
+    "credit": {
+      "title": "Classic Park Bench (Low Poly)",
+      "author": "Berk Gedik",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/classic-park-bench-low-poly-01a5b64427984632bb44242da3813bb1"
+    }
+  },
+  "models/birdOfParadise": {
+    "built": "f4918b651e3756e4932b40aca152559ab0d11011",
+    "credit": {
+      "title": "Plam tree Planter",
+      "author": "Warrior3D",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/plam-tree-planter-03de314c913c433ab4edf16c8345b528"
+    }
+  },
+  "models/blueVase": {
+    "built": "8c11d8c80f656a13d39e299ec699c3d554072b88",
+    "credit": {
+      "title": "Antique Ceramic Vase 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/antique_ceramic_vase_01"
+    }
+  },
+  "models/bollard": {
+    "built": "007528647d7b4c1bc3b7653ae627a7e3d3e8a779",
+    "credit": {
+      "title": "British Street Bollard",
+      "author": "Warcub",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/british-street-bollard-cb3dfbc282e74ac5bb0c83e1a6df37b9"
+    }
+  },
+  "models/booth": {
+    "built": "01400defe7b7654b4d98cf6447c43405638099ed",
+    "credit": {
+      "title": "Diner booth final",
+      "author": "Nick",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/diner-booth-final-c976b6f9406d4fc0af94a4fb60270ed6"
+    }
+  },
+  "models/brassVase": {
+    "built": "29070ec681bcbd1e984873f47597c42db28c8b85",
+    "credit": {
+      "title": "Brass Vase 01",
+      "author": "Rico Cilliers",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/brass_vase_01"
+    }
+  },
+  "models/breadBasket": {
+    "built": "eea6228a53ebf6ac3359b68272fb2211c833bbf8",
+    "credit": {
+      "title": "Bread in Basket",
+      "author": "Francesco Coldesina",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/bread-in-basket-bb7e9cf4496f420c8d825d2e507f124b"
+    }
+  },
+  "models/brutalKit": {
+    "built": "98eae43c0d77347668117063e3d6ba511eab245e",
+    "credit": {
+      "title": "Future Brutalism",
+      "author": "Vishchun",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/future-brutalism-c9043d3066954260aef09877526f5b16"
+    }
+  },
+  "models/burner": {
+    "built": "e9d1a805ddf3a726c0acf3c69cadac3f7e0cfe35",
+    "credit": {
+      "title": "Portable Kitchen Stove",
+      "author": "ivan.keramik",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/portable-kitchen-stove-fc7b9b2644754ef0ae427ea9ee55210f"
+    }
+  },
+  "models/cafeBoard": {
+    "built": "9e37ba6c7e12d9c3c7a3c9d01e6cdaada84102c4",
+    "credit": {
+      "title": "shop_sign1",
+      "author": "k014",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/shop-sign1-091c13376ab444db9ca72b965fa9df2f"
+    }
+  },
+  "models/cafeChair": {
+    "built": "96487978132b069a13e10db08dddd5647d9edc04",
+    "credit": {
+      "title": "Simple Soviet Wooden Chair",
+      "author": "Artem P",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/simple-soviet-wooden-chair-30861044fa0d4d0b858cdc9eaa843af4"
+    }
+  },
+  "models/cafeTable": {
+    "built": "c37790827a7249aaedb78b67479599ebb1d5f426",
+    "credit": {
+      "title": "Bar Table",
+      "author": "CommonSpence",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/bar-table-4517652104744f4981defb6d4d18e481"
+    }
+  },
+  "models/cagedBulb": {
+    "built": "538142b57d6eb9d974db080ff9ba2ad4980e3954",
+    "credit": {
+      "title": "Industrial Caged Sconce",
+      "author": "Ulan Cabanilla",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/industrial_caged_sconce"
+    }
+  },
+  "models/cake": {
+    "built": "7fce22bedec7c07e9aaa17546980d80ce3c51c37",
+    "credit": {
+      "title": "Strawberry Chocolate Cake",
+      "author": "Kuutti Siitonen",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/strawberry_chocolate_cake"
+    }
+  },
+  "models/camera": {
+    "built": "baa0367c231fb769fb878c64cc7463786964372c",
+    "credit": {
+      "title": "Security Camera 01",
+      "author": "Alexander Otterbeck, Yann Kervran",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/security_camera_01"
+    }
+  },
+  "models/cartons": {
+    "built": "26ef613b03183678297c29c02b72f4f7c9c8b2f0",
+    "credit": {
+      "title": "Cardboard Box 01",
+      "author": "Rahul Chaudhary",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/cardboard_box_01"
+    }
+  },
+  "models/castRadiator": {
+    "built": "9cae96859178ee599af8550a5b178aea74b835bb",
+    "credit": {
+      "title": "Radiator",
+      "author": "BRAIN_ZIP",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/radiator-530dadfb64584318b0f20931b4106101"
+    }
+  },
+  "models/catGold": {
+    "built": "8267072a01d2ae28d6cb9889b5cb4b05a185f0b5",
+    "credit": {
+      "title": "Maneki-neko ~ Asian lucky cat",
+      "author": "Arestame",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/maneki-neko-asian-lucky-cat-9c1cd4d051bc419b8ce121f9cd2730ff"
+    }
+  },
+  "models/catOrange": {
+    "built": "557e17b997f07e5a864f2fe233eb7c49830ea6c7",
+    "credit": {
+      "title": "Maneki Neko",
+      "author": "ignaciocn",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/maneki-neko-381487a18ca948808f3f1d2e4a7373f2"
+    }
+  },
+  "models/catPainted": {
+    "built": "22d309fa91a6e5bfdea019a51a3e302a4a9d89dd",
+    "credit": {
+      "title": "Small Souvenir Cat",
+      "author": "Opus Poly",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/small-souvenir-cat-c6361e9accb24b8a986b25ff29327743"
+    }
+  },
+  "models/catWhite": {
+    "built": "53ac786bbe8340cef9e97c24137398b26a8e81d1",
+    "credit": {
+      "title": "Maneki-Neko",
+      "author": "OctaDC",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/maneki-neko-118f19a1e9a1479285a3141c0d1f9b3f"
+    }
+  },
+  "models/chipBag": {
+    "built": "bf65024f2219abd237df2a021eead1dd9a02a4ad",
+    "credit": {
+      "title": "CHIP BAG",
+      "author": "M. Visual",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/chip-bag-7116fcdfbc3b4ad0bd578d6728915f84"
+    }
+  },
+  "models/clothesPile": {
+    "built": "346342fe1f7fb8b0f41d61f36557033eab27b18e",
+    "credit": {
+      "title": "Large Pile Of Cloth",
+      "author": "Ujjval Singhal",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/large-pile-of-cloth-145f510921ba45489e1536b3c47b6b85"
+    }
+  },
+  "models/copperLamp": {
+    "built": "b8d5b87b9ddf642ecc9529b2356230f15c77de4c",
+    "credit": {
+      "title": "SANDIA - COPPER PENDANT LAMP",
+      "author": "Cerames",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/sandia-copper-pendant-lamp-4e71f7415f4b4167a270e24e75ef62a9"
+    }
+  },
+  "models/crate": {
+    "built": "f97e944d1db72431277736d49edfa9aa080bc4f0",
+    "credit": {
+      "title": "Plastic Crate 01",
+      "author": "PierreB3D",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/plastic_crate_01"
+    }
+  },
+  "models/crayonSet": {
+    "built": "f8568ca1c6779714114e56b1ec244ba5d86bbeeb",
+    "credit": {
+      "title": "CC0 - Crayons",
+      "author": "plaggy",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/cc0-crayons-22153c3ad0374aaf89ceced9a904283b"
+    }
+  },
+  "models/croissant": {
+    "built": "86a719ea505a8d176e17315aabf27e5e5e92d4f5",
+    "credit": {
+      "title": "Croissant",
+      "author": "Greg Zaal, Dario Barresi",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/croissant"
+    }
+  },
+  "models/crownVic": {
+    "built": "1f8745f9e528560a0c8371ea8b89ecc7356d0e1b",
+    "credit": {
+      "title": "Ford Crown Victoria",
+      "author": "David_Holiday",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/ford-crown-victoria-4796500e717b42949998bb94c00ea200"
+    }
+  },
+  "models/crownVicFar": {
+    "built": "74116385a25904d1860a50a02f04c2debe7262fa",
+    "credit": {
+      "title": "Ford Crown Victoria",
+      "author": "David_Holiday",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/ford-crown-victoria-4796500e717b42949998bb94c00ea200"
+    }
+  },
+  "models/cup": {
+    "built": "2596ddc66af427d4d023e13cfb2b43ee389fb6f2",
+    "credit": {
+      "title": "Espresso cup 3d design model",
+      "author": "johnmontaz",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/espresso-cup-3d-design-model-f94f06d5782b4b9eb7f19508c912c854"
+    }
+  },
+  "models/cutlass": {
+    "built": "c560e3fb659a7144111c62033dd3243449de711a",
+    "credit": {
+      "title": "Oldsmobile Cutlass Supreme Sedan '71",
+      "author": "Barbo",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/oldsmobile-cutlass-supreme-sedan-71-78f76d386a4341b0b71745bdc50fd5ab"
+    }
+  },
+  "models/cutlassFar": {
+    "built": "5bd6a5b1dc6513a10b42415b9695617febc720b9",
+    "credit": {
+      "title": "Oldsmobile Cutlass Supreme Sedan '71",
+      "author": "Barbo",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/oldsmobile-cutlass-supreme-sedan-71-78f76d386a4341b0b71745bdc50fd5ab"
+    }
+  },
+  "models/dartboard": {
+    "built": "1ad41c2264befd85565490b6991afed416bc0cd4",
+    "credit": {
+      "title": "Dartboard",
+      "author": "Satyaki Mandal",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/dartboard"
+    }
+  },
+  "models/dockCrane": {
+    "built": "6c29a3c1b213c135abeba9e41837100e3b4f4a31",
+    "credit": {
+      "title": "simple Industry Crane 1",
+      "author": "ribot02",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/simple-industry-crane-1-5d20917b925d4d0dae63e56058af1d11"
+    }
+  },
+  "models/dollRed": {
+    "built": "aa72187afb92e1fddb43ca7c5d236212dc2e612f",
+    "credit": {
+      "title": "FREE >> Matryoshka Doll",
+      "author": "GrrHero",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/free-matryoshka-doll-0172156b20154a4e92d071bb3ebb0105"
+    }
+  },
+  "models/dolls": {
+    "built": "0df26fb95267f892e4cc6972c474b0bee6d6bac3",
+    "credit": {
+      "title": "Matryoshka",
+      "author": "IvanPetrov",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/matryoshka-6b6c83e2d10f4d348e46b03994ccd8c4"
+    }
+  },
+  "models/doormat": {
+    "built": "b853ed7f3e54e94b252b33346dd731ad86dcdaf9",
+    "credit": {
+      "title": "Beaten up, old doormat",
+      "author": "OleTobiesen",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/beaten-up-old-doormat-e7e7d5527b1743639e2f85bba15693ec"
+    }
+  },
+  "models/dressForm": {
+    "built": "fb3fd2491d846b8d65f9d685a37e2ef3d296c76a",
+    "credit": {
+      "title": "Mannequin (1900s): M size",
+      "author": "Aleksei Moskvin",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/mannequin-1900s-m-size-edce03ca9ee8410b8e0485504597389b"
+    }
+  },
+  "models/dugout": {
+    "built": "fbc0c9b7af73b0c7d4121b7d53324bc953cdc30b",
+    "credit": {
+      "title": "Piroga (pirogue)",
+      "author": "Alex Martire",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/piroga-pirogue-36b2e4c732834705880f44e3981f5ed8"
+    }
+  },
+  "models/eiffel": {
+    "built": "b2ce1de01cf48955008b89a2fb56bbb519fd3fe6",
+    "credit": {
+      "title": "Eiffel Tower Low Poly",
+      "author": "Xillute | Dev",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/eiffel-tower-low-poly-c91c6bd4f96c4bca8e983a7c4c659d22"
+    }
+  },
+  "models/energyDrinks": {
+    "built": "c96fde35d34a9290215fb3ee0c5fa23faf8ee1a1",
+    "credit": {
+      "title": "ENERGY DRINK",
+      "author": "combine_soldier",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/energy-drink-00bc1a84446b4d72b53e44940b8f5f12"
+    }
+  },
+  "models/escalator": {
+    "built": "ad065469b80d72cc3c65708bd8c341b314c452af",
+    "credit": {
+      "title": "Yürüyen Merdiven (  Escalator )",
+      "author": "SS3D",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/yuruyen-merdiven-escalator-93fbc863638144e182946c4472c40230"
+    }
+  },
+  "models/espressoMachine": {
+    "built": "b59dad36b316e079d9c9cb18d29a50a78f259fbe",
+    "credit": {
+      "title": "Commercial Coffee Machine",
+      "author": "M.Reslan",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/commercial-coffee-machine-bab05bc7805d4b0dbc2cdcbb48441956"
+    }
+  },
+  "models/espressoSign": {
+    "built": "52597c33e627d3f6ecea28806c943c4c4d515989",
+    "credit": {
+      "title": "Espresso Light/Sign",
+      "author": "dro",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/espresso-lightsign-6c4f52c52f66432f990cac928b6da690"
+    }
+  },
+  "models/fern": {
+    "built": "4d0bd929a755eb0a2c767768f203258638199b88",
+    "credit": {
+      "title": "Fern 02",
+      "author": "Rob Tuytel, Rico Cilliers",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/fern_02"
+    }
+  },
+  "models/freighter": {
+    "built": "5054391d0d4209a2d980c4fb8e8daf11707aafed",
+    "credit": {
+      "title": "Cargo ship",
+      "author": "hungry_drifter",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/cargo-ship-b7c97df584824ca682d26daabf401f87"
+    }
+  },
+  "models/gamingChair": {
+    "built": "50128e3c21105153dd7cac6a6059558c26a66eab",
+    "credit": {
+      "title": "Gaming Chair [FREE DOWNLOAD]",
+      "author": "Karlos",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/gaming-chair-free-download-bcb13eb7ef9e4c3c9499aacff6c79757"
+    }
+  },
+  "models/gamingDesk": {
+    "built": "7622216ab7cd5d4260ad846931eed30ad3b55bf1",
+    "credit": {
+      "title": "Gaming Table",
+      "author": "chayaruart",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/gaming-table-2813ff817fb34e3dbfe3608fb98370b5"
+    }
+  },
+  "models/gamingPc": {
+    "built": "e3bfe01b1e32ace5b9c2e5778dd4007cd18d13f9",
+    "credit": {
+      "title": "Gaming Desktop PC",
+      "author": "Yolala3D | Y3D",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/gaming-desktop-pc-d1d8282c9916438091f11aeb28787b66"
+    }
+  },
+  "models/globeHouse": {
+    "built": "2bd7a206e8aae962a9b5833127631a9431e38c89",
+    "credit": {
+      "title": "Snow globe",
+      "author": "erock676",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/snow-globe-3da3172455de4e8a855cd078bb5edb36"
+    }
+  },
+  "models/globeSnow": {
+    "built": "278e7d95b664e8170d6f027f0a6265eb2a5f72ba",
+    "credit": {
+      "title": "Snow Globe",
+      "author": "Julia Lemke",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/snow-globe-35c6c839cd3841928e1ad03a4b5a5f52"
+    }
+  },
+  "models/gondola": {
+    "built": "1cac829a1a4f29c0563d6556bb9886b948402a3a",
+    "credit": {
+      "title": "Gondola",
+      "author": "mrTorch",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/gondola-9f2a7e32570641269d2550bfc7421181"
+    }
+  },
+  "models/gumball": {
+    "built": "1496d29f05cf95441298f4b078346e441a857480",
+    "credit": {
+      "title": "Vintage Gum Ball Machine",
+      "author": "gozdemrl",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/vintage-gum-ball-machine-4fccac6257d64c3680bd81fc8f34675d"
+    }
+  },
+  "models/handbag": {
+    "built": "f92bc418fd69aff088600522183937cb4d74a3dc",
+    "credit": {
+      "title": "SHOULDER HANDBAG",
+      "author": "eeelabvisual",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/shoulder-handbag-5c1fbd5bb1fd4c3f952293cd5afaf4fc"
+    }
+  },
+  "models/hydrant": {
+    "built": "eb8ea0b90c40bec039bc8e028e59684c904a83ba",
+    "credit": {
+      "title": "NYC fire hydrant",
+      "author": "RYOkEkEN",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/nyc-fire-hydrant-0a9b36d36e904aee8b51e978a7c0acfd"
+    }
+  },
+  "models/jukebox": {
+    "built": "007a9024af6859bdb746e350586cb9fd950e7335",
+    "credit": {
+      "title": "Retro Jukebox",
+      "author": "Maxwell McCurry",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/retro-jukebox-53363aaabb4c4c2dbbe0e1e8b2020737"
+    }
+  },
+  "models/kitchenette": {
+    "built": "467d4df86fffd7009a52ffcb3180a0e89fc8f32c",
+    "credit": {
+      "title": "Small Kitchen with Oven",
+      "author": "AleixoAlonso",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/small-kitchen-with-oven-e783d6d64f8c453ab534bdde715b210d"
+    }
+  },
+  "models/lampPost": {
+    "built": "0788327cf1b8c11c7c5d8e9c021c1b29918d7182",
+    "credit": {
+      "title": "Street Lamp 01",
+      "author": "Josh Dean",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/street_lamp_01"
+    }
+  },
+  "models/lantern": {
+    "built": "782437ee7e566e706be0a85eda98b6cd22154a20",
+    "credit": {
+      "title": "Wall Lantern",
+      "author": "Vijaysarathi",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/wall-lantern-f57db125f5e947db91c082d71c868610"
+    }
+  },
+  "models/laundryBasket": {
+    "built": "16b3de158efc815e317d12d3e24585dce10924e7",
+    "credit": {
+      "title": "Laundry Basket 1  - 3D Scan",
+      "author": "Alben Tan",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/laundry-basket-1-3d-scan-34ba28d8a5a24f4ab67fd801ad74e1b6"
+    }
+  },
+  "models/lettuceBowl": {
+    "built": "f021f03968ddd9fe5eef3c258b44eae9490956cb",
+    "credit": {
+      "title": "Lechuga",
+      "author": "Xios",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/lechuga-8c1485f88cbe48688a2d14c793a632ca"
+    }
+  },
+  "models/liberty": {
+    "built": "30e86c8ad506eedaf8b164e18371d107ef9f92e2",
+    "credit": {
+      "title": "Souvenir Statue of Liberty model",
+      "author": "jerryfisher",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/souvenir-statue-of-liberty-model-a6eed066d5044ff6bd1d1ba1954a092e"
+    }
+  },
+  "models/loaf": {
+    "built": "bc0c8c1186e24642102ec4617c2e32ab307d8e6a",
+    "credit": {
+      "title": "Loaf of Bread (Game Ready / 2K PBR)",
+      "author": "Meerschaum Digital",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/loaf-of-bread-game-ready-2k-pbr-a605905280c54e90ae8876b50f93f2d1"
+    }
+  },
+  "models/magnetBeach": {
+    "built": "523b9445bb9e3d7ce7a2d66c09fa715945e0604b",
+    "credit": {
+      "title": "Fridge Magnet Phuket",
+      "author": "Shivansh Singh",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/fridge-magnet-phuket-e4b15edd066842dbad9f14b1ad3cafe7"
+    }
+  },
+  "models/magnetCrab": {
+    "built": "a6d1dc5c9fe6632b43fb632f6c4454419e05a029",
+    "credit": {
+      "title": "FRIDGE MAGNET KAYU MOTIF KETAM",
+      "author": "eeelabvisual",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/fridge-magnet-kayu-motif-ketam-eb1ff20f88534b8c8e7e98d4fdf44c22"
+    }
+  },
+  "models/meadHall": {
+    "built": "ff48dbc2620cdd492a5e3208de46848e6c2c53b8",
+    "credit": {
+      "title": "Viking Dining Hall",
+      "author": "RongstadJ",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/viking-dining-hall-4533468d63a64f8b816e95d422da078e"
+    }
+  },
+  "models/messyBed": {
+    "built": "fd632077d4203f30c4b26a28ae39a4294b2d9254",
+    "credit": {
+      "title": "Messy Bed",
+      "author": "thethieme",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/messy-bed-b49dc1778b0b430cabdbad327d6e2e0d"
+    }
+  },
+  "models/metroCar": {
+    "built": "ee9c2118c8d732e46262bf441acf5e8b29286ff2",
+    "credit": {
+      "title": "Subway Car",
+      "author": "james_phan",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/subway-car-abc21eee368448a4884376ef1fc444fa"
+    }
+  },
+  "models/monstera": {
+    "built": "12dd216b84a21589ce1691a8bd898b8b7700a161",
+    "credit": {
+      "title": "Monstera Deliciosa Potted Mid-Century plant",
+      "author": "Giora",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/monstera-deliciosa-potted-mid-century-plant-1ab9bf841df04c07b1819be596327629"
+    }
+  },
+  "models/neonPalm": {
+    "built": "9c5637a190a44c61363b7fcac6dd180766b08bca",
+    "credit": {
+      "title": "Neon Palm Tree Sign",
+      "author": "Kirkieb",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/neon-palm-tree-sign-f8366d37c75b4a92b784ffbb72f3900a"
+    }
+  },
+  "models/oldViking": {
+    "built": "3475be5a4407e88bb56c54871583faf43c0ee80d",
+    "credit": {
+      "title": "Village head",
+      "author": "Hipuff",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/village-head-600e821c90e74cc8ae1bb078609327f0"
+    }
+  },
+  "models/openSign": {
+    "built": "3a6f48ecb8630ca95eea9e80c595574f4784f593",
+    "credit": {
+      "title": "CC0 - Neon Sign Open",
+      "author": "plaggy",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/cc0-neon-sign-open-9a924db296cf4a1eb12991702ab48da5"
+    }
+  },
+  "models/pagoda": {
+    "built": "ce8ee397c47454f12cc920eea11469b52b617f85",
+    "credit": {
+      "title": "Pagoda low poly",
+      "author": "bygrasa",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/pagoda-low-poly-6e5c75e219db492e9578014bf43736fa"
+    }
+  },
+  "models/pan": {
+    "built": "d9a9236576bf1bd53ef14aa84fc227321425469a",
+    "credit": {
+      "title": "Brass Pan 01",
+      "author": "Rico Cilliers",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/brass_pan_01"
+    }
+  },
+  "models/parasol": {
+    "built": "7734128c8bf43fa5b17f34180a759ae1ee35ef76",
+    "credit": {
+      "title": "Parasol Clear",
+      "author": "Sungebob",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/parasol-clear-c97432ffbe97469694f2ee4364aabf30"
+    }
+  },
+  "models/partner": {
+    "built": "009d5463ee90a186954ee657cee48051d9d96ea2",
+    "credit": {
+      "title": "Realistic Female Character",
+      "author": "Realistic 3d",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/realistic-female-character-0c3439ce80f2423084d48bd352b81916"
+    }
+  },
+  "models/peasCarrot": {
+    "built": "31a5dbf4ea9926f5a241b0b9362071f54980911f",
+    "credit": {
+      "title": "Peas With Carrots",
+      "author": "eyes360vr",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/peas-with-carrots-635bdaa39ce44523823ccaf7a239d522"
+    }
+  },
+  "models/peasGreen": {
+    "built": "45aa58d2cf101cab9092c07dc1d5158cba9ff9f7",
+    "credit": {
+      "title": "grean peas",
+      "author": "eyes360vr",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/grean-peas-75d29ebba3824ce48b5c980b2d01aef1"
+    }
+  },
+  "models/pistol": {
+    "built": "995e6795c14d6659b196c05907c1424127905a5d",
+    "credit": {
+      "title": "G17 9mm Pistol",
+      "author": "3dvachevsky",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/g17-9mm-pistol-b4136758508c486cadcd96c74d7882b8"
+    }
+  },
+  "models/pizzaBox": {
+    "built": "e0f2ec3e357b7e5d66cf97f2901fb08b681368ea",
+    "credit": {
+      "title": "Pizza Box",
+      "author": "maypassamon",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/pizza-box-054be7a9dac340189ee29f3f15b4943e"
+    }
+  },
+  "models/plushBear": {
+    "built": "fa014cd21653aac6df71224142f1fd0b86da77af",
+    "credit": {
+      "title": "Plush toy",
+      "author": "yanix",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/plush-toy-304f877357de42a6a018b1d96fa571af"
+    }
+  },
+  "models/plushDino": {
+    "built": "1ded628328aed2b53a3242ac5c626afa3c6f45f1",
+    "credit": {
+      "title": "Dragon Plush",
+      "author": "scanmira",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/dragon-plush-ba528ba533d749a6b710b01b48fddac2"
+    }
+  },
+  "models/plushElephant": {
+    "built": "8722770d1c1f0dd1cdf9db25803bd0729f506a2d",
+    "credit": {
+      "title": "Thailand Elephant Plush Toy",
+      "author": "dawgt",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/thailand-elephant-plush-toy-5072de467d74471fbbc7d945514c5d27"
+    }
+  },
+  "models/plushRay": {
+    "built": "68785166a14b661d81ef93bd7a7fdaab610fa300",
+    "credit": {
+      "title": "Stingray plush toy",
+      "author": "redbloodpivot",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/stingray-plush-toy-ab8a4df5160f4dd8953beb9e485820b8"
+    }
+  },
+  "models/plushWhale": {
+    "built": "af6bb0fc7579ccf1c247025292ac3b343ed2a6d6",
+    "credit": {
+      "title": "Denim Whale Plush",
+      "author": "Mattyew",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/denim-whale-plush-e099fdc80c954e44b784d9b9127ec4fc"
+    }
+  },
+  "models/policeBadge": {
+    "built": "7bf8ea3e54646cce95cd723133d428c4bc709649",
+    "credit": {
+      "title": "Police Badge",
+      "author": "oparaskos",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/police-badge-283ad36c25c7438299922707fc17690e"
+    }
+  },
+  "models/poolTable": {
+    "built": "a1a4ac7296dbb7736bb945c82735d4f15fbc8129",
+    "credit": {
+      "title": "Pool Table",
+      "author": "Aditya Voxel",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/pool-table-468aa9e803d14e719eb97da28f9d5026"
+    }
+  },
+  "models/postcards": {
+    "built": "f588461658a10cc7e1742514a54e8d6b5c660fa1",
+    "credit": {
+      "title": "Postcard Set 01",
+      "author": "James Ray Cock, Jurita Burger",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/postcard_set_01"
+    }
+  },
+  "models/pottedPlant": {
+    "built": "36550e150965349efb5b11a96b99ae6672acb49c",
+    "credit": {
+      "title": "Potted Plant 02",
+      "author": "Rico Cilliers",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/potted_plant_02"
+    }
+  },
+  "models/pretzel": {
+    "built": "d8d4bee9341c05e0b7a8e90b7618c943e9a82517",
+    "credit": {
+      "title": "Pretzel",
+      "author": "timmy",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/pretzel-afebd0f2418a4daca865cca0e485726f"
+    }
+  },
+  "models/printDress": {
+    "built": "2dac55091b91435f0aebd6e2d35e9ab67a3c6f1b",
+    "credit": {
+      "title": "Feedsack Dress",
+      "author": "The Smithsonian Institution",
+      "license": "CC0",
+      "url": "https://sketchfab.com/3d-models/feedsack-dress-2612be461f424810ad1b1630d466b5ee"
+    }
+  },
+  "models/printDressFar": {
+    "built": "8e46a92b2f04a4222118e72510e491cf12eb35bd",
+    "credit": {
+      "title": "Feedsack Dress",
+      "author": "The Smithsonian Institution",
+      "license": "CC0",
+      "url": "https://sketchfab.com/3d-models/feedsack-dress-2612be461f424810ad1b1630d466b5ee"
+    }
+  },
+  "models/redHeels": {
+    "built": "cd76032953228134cfa039ed9cdb92ede6edbf1f",
+    "credit": {
+      "title": "Red High-Heel Shoes",
+      "author": "MartinMaH",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/red-high-heel-shoes-33805e7cc2804ea4bab58a5147b4badc"
+    }
+  },
+  "models/register": {
+    "built": "bd5a0bd425d5ad5c0193095e59af445bab9b18a0",
+    "credit": {
+      "title": "Cash Register 01",
+      "author": "Joe Seabuhr",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/CashRegister_01"
+    }
+  },
+  "models/rider": {
+    "built": "c1e19786c08d16345351861e7f3d030ef4b897ca",
+    "credit": {
+      "title": "Equestrian statue of Napoleon",
+      "author": "Loïc Norgeot",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/equestrian-statue-of-napoleon-ad3fe0536f4f40c5a2de5b5649b2e639"
+    }
+  },
+  "models/ringLamp": {
+    "built": "f9dc4f7b42f493ddd0559745fa42b9b47108c065",
+    "credit": {
+      "title": "Chandelier Black",
+      "author": "Pivoga",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/chandelier-black-c66c187d0ed44d759d2b6564fbc83a9c"
+    }
+  },
+  "models/rowingBoat": {
+    "built": "1f863d55112944468b75443f8e3409298ef15a11",
+    "credit": {
+      "title": "Fishing boat",
+      "author": "Pabooklas",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/fishing-boat-f4b38ccf5ffb46018aa7931c0e106654"
+    }
+  },
+  "models/rustyHut": {
+    "built": "1e20c846253bd6622b09e598c33ecede9c8b41ab",
+    "credit": {
+      "title": "Slum01",
+      "author": "Sula",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/slum01-3bd366a20d3b48a8b38cbdd0f56375ec"
+    }
+  },
+  "models/scentBlack": {
+    "built": "1a14686c9d3e9bc870052e002bb5c10ed91cb992",
+    "credit": {
+      "title": "Modernist perfume bottle",
+      "author": "Virtual Museums of Małopolska",
+      "license": "CC0",
+      "url": "https://sketchfab.com/3d-models/modernist-perfume-bottle-2823ee6696844645a7e3b588494963ed"
+    }
+  },
+  "models/scentWhite": {
+    "built": "cb2ad62beee1e5bbc7d054a2c539e6010edea819",
+    "credit": {
+      "title": "Porcelain perfume bottle",
+      "author": "Virtual Museums of Małopolska",
+      "license": "CC0",
+      "url": "https://sketchfab.com/3d-models/porcelain-perfume-bottle-a177d1813e67467bbe7262b81186de23"
+    }
+  },
+  "models/sedan": {
+    "built": "5034748450831ffd16ddbade500bbb7ee4e3fe1c",
+    "credit": {
+      "title": "1992 Smaland 150 Sedan",
+      "author": "Andrew Duong",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/1992-smaland-150-sedan-000b76f2b03e44e8ab44e1a1614be0f4"
+    }
+  },
+  "models/sedanFar": {
+    "built": "1cac518d599862fcfec8790b15497689d3584d58",
+    "credit": {
+      "title": "1992 Smaland 150 Sedan",
+      "author": "Andrew Duong",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/1992-smaland-150-sedan-000b76f2b03e44e8ab44e1a1614be0f4"
+    }
+  },
+  "models/shackRow": {
+    "built": "d3286de6ca244c58fb6d07a5d8e135b5d7fcc953",
+    "credit": {
+      "title": "Slum",
+      "author": "wawa",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/slum-42f42629a3a241968bc58c48426ad0c5"
+    }
+  },
+  "models/shirt": {
+    "built": "047e7200242c490c3d2ed322a3e76f5d81702c2c",
+    "credit": {
+      "title": "Short Sleeve Shirt",
+      "author": "Gammawolf",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/short-sleeve-shirt-c8d6912dc26340768dfaca1a83c4dd5e"
+    }
+  },
+  "models/shirtFar": {
+    "built": "d4cd36b5d12f82aca20c1facbcad78faf080c17c",
+    "credit": {
+      "title": "Short Sleeve Shirt",
+      "author": "Gammawolf",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/short-sleeve-shirt-c8d6912dc26340768dfaca1a83c4dd5e"
+    }
+  },
+  "models/shopDummy": {
+    "built": "948983f573aa3c96066802e90741bd2bb7de2936",
+    "credit": {
+      "title": "Store mannequin",
+      "author": "A-in Architecture",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/store-mannequin-a404eb4a7297442d8168004cae1568ee"
+    }
+  },
+  "models/skiff": {
+    "built": "841386e6ca7d12751d84021b67719979228fe3d0",
+    "credit": {
+      "title": "Wooden Boat",
+      "author": "sumitmangela",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/wooden-boat-800ba0d317de4b86b0e3646416c77193"
+    }
+  },
+  "models/slumHouse": {
+    "built": "eb4ab264decc0f7d7c85bcc6bbabe1aa8fb16291",
+    "credit": {
+      "title": "Slum house",
+      "author": "DESIGN BUREAU",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/slum-house-e902e0af80804d01924387da6af8eecf"
+    }
+  },
+  "models/snackTrio": {
+    "built": "28c035d2775eb1e6805e0304536361d011bbd970",
+    "credit": {
+      "title": "Package Low",
+      "author": "Bowen154",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/package-low-fb44add4533149ab9dc559ec34d1b96c"
+    }
+  },
+  "models/stainedLamp": {
+    "built": "4642169362ecf2a6d8a02c27a4edf76a6b2b0656",
+    "credit": {
+      "title": "Tiffany Lamp",
+      "author": "pepin",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/tiffany-lamp-a0782d3eadb84eaa9883fc8926782459"
+    }
+  },
+  "models/steamTug": {
+    "built": "85decd00153ccc758b69b0ae9a4bc33cd383af1d",
+    "credit": {
+      "title": "tugBoat_wip",
+      "author": "pisachoff",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/tugboat-wip-13f5a79025134018a59d1c3b945861e5"
+    }
+  },
+  "models/stool": {
+    "built": "d1f022446bd1568394f783027a5578b66bee00d2",
+    "credit": {
+      "title": "Metal Stool 01",
+      "author": "Ulan Cabanilla",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/metal_stool_01"
+    }
+  },
+  "models/storeShelves": {
+    "built": "37069934e97523c6656cc99868cac0c50b2128cf",
+    "credit": {
+      "title": "Store Shelves",
+      "author": "Peter_D",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/store-shelves-8406794ee19b4af49e0ccc02d1132915"
+    }
+  },
+  "models/streetBin": {
+    "built": "60fd443e48feaa714af1b7ee164118a226c4a5f5",
+    "credit": {
+      "title": "Green City Trash Can",
+      "author": "Raphael Escamilla",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/green-city-trash-can-c5d23e21daef4fc2a62704149f5f9af6"
+    }
+  },
+  "models/streetLamp": {
+    "built": "7f874bbed23725e9ccbf2721084fec562597059a",
+    "credit": {
+      "title": "NYC Park Streetlight,",
+      "author": "Anticipateants",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/nyc-park-streetlight-4efdeb23f30e49aab10fac0c3064443d"
+    }
+  },
+  "models/suitcaseBlue": {
+    "built": "ea320c2f5961c560c25c463d4852282f411ff267",
+    "credit": {
+      "title": "Suitcase",
+      "author": "Moon_Studio",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/suitcase-16a80a9f0375413e9f752e493ff24341"
+    }
+  },
+  "models/suitcaseRed": {
+    "built": "e871c76c009213d1e6c7b77537fff58b93c6df6b",
+    "credit": {
+      "title": "Travel suitcase",
+      "author": "Pavka",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/travel-suitcase-c2c0504dfff248c8ac5c30afc0abaee7"
+    }
+  },
+  "models/suitJacket": {
+    "built": "4089e20da988d8dc03c8555ec8476fa82e3caa69",
+    "credit": {
+      "title": "Suit Jacket",
+      "author": "ExposedLeaf",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/suit-jacket-8aa66be29de94480bb28e42330dd6d80"
+    }
+  },
+  "models/tankard": {
+    "built": "68f874d2fe012350421ee121bc81010f8096b3f3",
+    "credit": {
+      "title": "Medieval Wooden Tankard",
+      "author": "Kigha",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/medieval-wooden-tankard-222e119436654a498913c10250cc1328"
+    }
+  },
+  "models/taxi": {
+    "built": "b96804a39fa4b4721f31b1679e2e3f85c8040429",
+    "credit": {
+      "title": "2001 Crown Victoria Taxi Game Prop",
+      "author": "8sianDude",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/2001-crown-victoria-taxi-game-prop-2429a825ff1646568e8e6e1453f9c501"
+    }
+  },
+  "models/taxiFar": {
+    "built": "73fa2c152a30a32367693baeed9b38a9845b61d0",
+    "credit": {
+      "title": "2001 Crown Victoria Taxi Game Prop",
+      "author": "8sianDude",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/2001-crown-victoria-taxi-game-prop-2429a825ff1646568e8e6e1453f9c501"
+    }
+  },
+  "models/tinShack": {
+    "built": "d61f638422a9ed7e6c8a7d3f14916769ad0fb241",
+    "credit": {
+      "title": "Old Shack",
+      "author": "Myjato",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/old-shack-4698d6d9b2c444dca5cc78637e0dfd90"
+    }
+  },
+  "models/torii": {
+    "built": "4fe484c95fcc1bb54ae6fe5ffe7a76ecf53b8f96",
+    "credit": {
+      "title": "Torii Souvenir",
+      "author": "Premadness",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/torii-souvenir-83f8f7fd06094cea86b0065a4412976f"
+    }
+  },
+  "models/trashBag": {
+    "built": "3db4b6497724367cb606e6268c08197ab8b3ba4f",
+    "credit": {
+      "title": "Garbage Bag",
+      "author": "IMNT",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/garbage-bag-e0e9fb929170400c87c03c49a50ce315"
+    }
+  },
+  "models/trawler": {
+    "built": "8867fd2c355828641ec52a35016d2507c9684294",
+    "credit": {
+      "title": "Trawler",
+      "author": "JasperTobias",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/trawler-421f3239115c44539686fcb62835f115"
+    }
+  },
+  "models/urn": {
+    "built": "cf17e041e9d77fd2625805b653a19cce0241b48a",
+    "credit": {
+      "title": "Garden Urn",
+      "author": "Lyskilde",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/garden-urn-c0c7f5fa24704a23b0f3cbdd689b8176"
+    }
+  },
+  "models/vinePot": {
+    "built": "0f2ea8dc3f375f2c38b1145afb121bb52daacd9a",
+    "credit": {
+      "title": "Potted Plant 01",
+      "author": "Rico Cilliers",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/potted_plant_01"
+    }
+  },
+  "models/wetFloor": {
+    "built": "666f6e7b4a6a93d105d2e5f4e8ebf32c19b58f7b",
+    "credit": {
+      "title": "Wet Floor Sign 01",
+      "author": "Fran Calvente",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/WetFloorSign_01"
+    }
+  },
+  "models/whiteVase": {
+    "built": "05a447c5316dde659fee0de37ec90efe68ba076c",
+    "credit": {
+      "title": "Ceramic Vase 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/ceramic_vase_01"
+    }
+  },
+  "models/wineBottle": {
+    "built": "c066dc722480e525af22e7cf3b09d1b2b6e1e476",
+    "credit": {
+      "title": "Wine Bottle",
+      "author": "aya.albayati",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/wine-bottle-f2593afa7d63416a8acf4abe8fcbfcf7"
+    }
+  },
+  "models/wineGlass": {
+    "built": "8067a8e5565071ec2dafe373ecf66c5591499b9c",
+    "credit": {
+      "title": "Wine Glass",
+      "author": "Andy Carrington-Chappell",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/wine-glass-a47ae444076342ccbcb3670598a4fcf2"
+    }
+  },
+  "models/woman": {
+    "built": "74d753042b2f0162707afc9e48a71981a84a8233",
+    "credit": {
+      "title": "Man Woman Walk",
+      "author": "Iko Nia",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/man-woman-walk-bbaa566445074509a32ef5059a9d0bc2"
+    }
+  },
+  "models/woodenBowl": {
+    "built": "d9e311e5b276104ce796f8a6023c717877da9ab4",
+    "credit": {
+      "title": "Plain wooden bowl",
+      "author": "sgnmz",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/plain-wooden-bowl-0c84252f66b44ed5a1b48f65bc11b43c"
+    }
+  },
+  "models/woodenFork": {
+    "built": "5ae9c8bf56d5609d637a0c663284b01aec2c24a9",
+    "credit": {
+      "title": "Wooden Fork",
+      "author": "lord_hypersonic",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/wooden-fork-c181f252549e4da1a4c01fdadf4f77c7"
+    }
+  },
+  "models/youngPalm": {
+    "built": "67f862c2e18698f587425ea79cf9b51e318d173e",
+    "credit": {
+      "title": "Young Palm",
+      "author": "The_Structure_World",
+      "license": "CC-BY",
+      "url": "https://sketchfab.com/3d-models/young-palm-2517eb623aea48c4b4cc5e96e1e3f971"
+    }
+  },
+  "skies/autumn": {
+    "built": "cd768d005b3dbd22b3727bd7e2517d7494505e28",
+    "credit": {
+      "title": "Autumn Field (Pure Sky)",
+      "author": "Jarod Guest, Sergej Majboroda",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/autumn_field_puresky"
+    }
+  },
+  "skies/noon": {
+    "built": "76af3b0b8146897098c28bc8edc5f64f0fc76b9d",
+    "credit": {
+      "title": "Kloofendal 43d Clear (Pure Sky)",
+      "author": "Greg Zaal",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/kloofendal_43d_clear_puresky"
+    }
+  },
+  "skies/sunset": {
+    "built": "b22c9896ad3d21e0f1b3e21eb2490df5fd7c2d32",
+    "credit": {
+      "title": "Belfast Sunset (Pure Sky)",
+      "author": "Greg Zaal, Dimitrios Savva, Jarod Guest",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/belfast_sunset_puresky"
+    }
+  },
+  "sounds/barMurmur": {
+    "built": "768163dbcdb9f4cc1fa27fa32805bd7818a19e03",
+    "credit": {
+      "title": "Ambience_Bar_No_Music.wav",
+      "author": "Dokuta_Gerovv",
+      "license": "CC0",
+      "url": "https://freesound.org/s/661686/"
+    }
+  },
+  "sounds/blockHit": {
+    "built": "ced7ce66d221a01228ab07598a1c02e193345405",
+    "credit": {
+      "title": "wood_step_4.wav",
+      "author": "movingplaid",
+      "license": "CC-BY",
+      "url": "https://freesound.org/s/76186/"
+    }
+  },
+  "sounds/blueJay": {
+    "built": "9db1b0993b64e0e5071fb53470f988e1df537627",
+    "credit": {
+      "title": "Corvids - Blue Jay, Take 2",
+      "author": "TheKingOfGeeks360",
+      "license": "CC0",
+      "url": "https://freesound.org/s/848096/"
+    }
+  },
+  "sounds/bodyFalls": {
+    "built": "28bf218ccb0edb7b9247d04f7c85822ea5d5287f",
+    "credit": {
+      "title": "Limp Mass Hit Floor",
+      "author": "BewareOfTheElmo",
+      "license": "CC-BY",
+      "url": "https://freesound.org/s/739009/"
+    }
+  },
+  "sounds/bubbles": {
+    "built": "f65a550c8febd1a94c01102b9cc8a4b8d8925100",
+    "credit": {
+      "title": "Thick Liquid Bubble.wav",
+      "author": "Stevious42",
+      "license": "CC-BY",
+      "url": "https://freesound.org/s/259658/"
+    }
+  },
+  "sounds/car": {
+    "built": "a2cf0ce17a99ad6c7275edb2929fdb5058bb39f3",
+    "credit": {
+      "title": "passing car",
+      "author": "NachtmahrTV",
+      "license": "CC0",
+      "url": "https://freesound.org/s/553259/"
+    }
+  },
+  "sounds/cardinal": {
+    "built": "106bff0225c6c1005aa409a9952f6e5c620698b4",
+    "credit": {
+      "title": "Northern Cardinal Closeup",
+      "author": "itinerantmonk108",
+      "license": "CC0",
+      "url": "https://freesound.org/s/737543/"
+    }
+  },
+  "sounds/carHorn": {
+    "built": "170a7bb168f957ca4cb588b42531efa9d59702a1",
+    "credit": {
+      "title": "car horn 1.wav",
+      "author": "3863",
+      "license": "CC0",
+      "url": "https://freesound.org/s/235363/"
+    }
+  },
+  "sounds/churchBell": {
+    "built": "49c4bf213a20c1a19061faeb74655841c1deece1",
+    "credit": {
+      "title": "church bell.WAV",
+      "author": "DisasterServices",
+      "license": "CC0",
+      "url": "https://freesound.org/s/252789/"
+    }
+  },
+  "sounds/cityRoar": {
+    "built": "00eba06eda3249e02f7b5af9a142ccf07ef39ab6",
+    "credit": {
+      "title": "alley urban from 3rd floor balcony heavy skyline city roar and distant traffic Montreal, Canada.flac",
+      "author": "kyles",
+      "license": "CC0",
+      "url": "https://freesound.org/s/635473/"
+    }
+  },
+  "sounds/clatter": {
+    "built": "4cb46df10110ac16d33224b08a84ac57f6cd38c9",
+    "credit": {
+      "title": "hollow plastic box, dropped",
+      "author": "Lemato",
+      "license": "CC0",
+      "url": "https://freesound.org/s/697092/"
+    }
+  },
+  "sounds/crayonDrop": {
+    "built": "f4062bc56aef09898160d4840664022240248c8d",
+    "credit": {
+      "title": "crayon_falling.wav",
+      "author": "Ottomaani138",
+      "license": "CC0",
+      "url": "https://freesound.org/s/232900/"
+    }
+  },
+  "sounds/crayonRub": {
+    "built": "9f62f6e2767c4cea09c505d4028f061fe05572fa",
+    "credit": {
+      "title": "OBJWrite-Blue Snowball Microphone_Crayon, Writing, Drawing, Scribbling_Nicholas Judy_TDC",
+      "author": "designerschoice",
+      "license": "CC-BY",
+      "url": "https://freesound.org/s/810121/"
+    }
+  },
+  "sounds/doorClose": {
+    "built": "483bcdd2188467d7c73bc4aa999b5dec290d92c5",
+    "credit": {
+      "title": "Gate Latch",
+      "author": "mhtaylor67",
+      "license": "CC0",
+      "url": "https://freesound.org/s/126041/"
+    }
+  },
+  "sounds/doorFlung": {
+    "built": "65326a7af235e91df44e21e390d082ede9ce5375",
+    "credit": {
+      "title": "Bedroom Door Slam Open_medium hit.wav",
+      "author": "tlcolbe",
+      "license": "CC0",
+      "url": "https://freesound.org/s/406641/"
+    }
+  },
+  "sounds/doorOpen": {
+    "built": "f04a7b6a59203d266e7d510c323eadaf91b7c185",
+    "credit": {
+      "title": "Door - Creak.wav",
+      "author": "JarredGibb",
+      "license": "CC0",
+      "url": "https://freesound.org/s/219499/"
+    }
+  },
+  "sounds/farBattle": {
+    "built": "2b1bdf291452db36704d44cfc8946edbb13ebcbb",
+    "credit": {
+      "title": "Ambient battle noise: swords and shouting",
+      "author": "pfranzen",
+      "license": "CC-BY",
+      "url": "https://freesound.org/s/192072/"
+    }
+  },
+  "sounds/generator": {
+    "built": "64a982c9cefe4e8741b86468a4424de7e1209b10",
+    "credit": {
+      "title": "Generator",
+      "author": "freekit",
+      "license": "CC-BY",
+      "url": "https://freesound.org/s/846458/"
+    }
+  },
+  "sounds/gunshot": {
+    "built": "d38462cdffdae65a9d7b1121e6fd9003ba1a509c",
+    "credit": {
+      "title": "Glock 19X",
+      "author": "areniporgen",
+      "license": "CC0",
+      "url": "https://freesound.org/s/828786/"
+    }
+  },
+  "sounds/hearth": {
+    "built": "09f32193d908f7b16f1c6dc72711d1d189db3788",
+    "credit": {
+      "title": "Fire crackling in fireplace",
+      "author": "NomadApe",
+      "license": "CC0",
+      "url": "https://freesound.org/s/444920/"
+    }
+  },
+  "sounds/leaves": {
+    "built": "5fde5d8e06b30e53ffd3a6d31a3eb4fd6526164a",
+    "credit": {
+      "title": "Footsteps on dry leaves",
+      "author": "eqavox",
+      "license": "CC0",
+      "url": "https://freesound.org/s/683958/"
+    }
+  },
+  "sounds/lockedDoor": {
+    "built": "5ef95b75d66b6c71cee4af885cd6c0af64a382c9",
+    "credit": {
+      "title": "doorknob rattle",
+      "author": "DrFahrts",
+      "license": "CC0",
+      "url": "https://freesound.org/s/727791/"
+    }
+  },
+  "sounds/magazineIn": {
+    "built": "0ce065c66d4f074a07cc8d4f36731ccd3d984b69",
+    "credit": {
+      "title": "Handgun Glock 19 9x19mm Foley (Dry Firing, Mag Insertion/Ejection, Inspection, Slide Racking)",
+      "author": "hillosvg",
+      "license": "CC-BY",
+      "url": "https://freesound.org/s/867825/"
+    }
+  },
+  "sounds/magazineOut": {
+    "built": "d70f4c33717d9c4f849e28c4e603ef4fcfd77f25",
+    "credit": {
+      "title": "Pistol Ejecting Loaded Magazine",
+      "author": "DrinkingWindGames",
+      "license": "CC-BY",
+      "url": "https://freesound.org/s/844898/"
+    }
+  },
+  "sounds/moped": {
+    "built": "2a52bff8793431cfe5bde039101a889f82ca0868",
+    "credit": {
+      "title": "scooter pass by medium speed echo off building.flac",
+      "author": "kyles",
+      "license": "CC0",
+      "url": "https://freesound.org/s/450698/"
+    }
+  },
+  "sounds/neonBuzz": {
+    "built": "95dba91cfb2ab4485e701c7bc5bf96cdd7a4f928",
+    "credit": {
+      "title": "neon sign buzz hum frizzy mono3.flac",
+      "author": "kyles",
+      "license": "CC0",
+      "url": "https://freesound.org/s/637729/"
+    }
+  },
+  "sounds/oars": {
+    "built": "b9d1a14fd98575467505f75f06aaf3930fcab528",
+    "credit": {
+      "title": "G54-27-Oars Rowing.wav",
+      "author": "craigsmith",
+      "license": "CC0",
+      "url": "https://freesound.org/s/438846/"
+    }
+  },
+  "sounds/parisNight": {
+    "built": "73e53772d1c27dd33dba60c4414651af6b190b18",
+    "credit": {
+      "title": "paris night ambiance Edgar Quinet",
+      "author": "bruno.auzet",
+      "license": "CC0",
+      "url": "https://freesound.org/s/745894/"
+    }
+  },
+  "sounds/pistolBounces": {
+    "built": "a7a53aa7fe31da8fc20ae4322863b1dc2fc9098f",
+    "credit": {
+      "title": "Pistol or revolver dropped on floor 3x",
+      "author": "serøutōnin--deprivəd",
+      "license": "CC0",
+      "url": "https://freesound.org/s/677157/"
+    }
+  },
+  "sounds/pistolLands": {
+    "built": "01f4e1412012c1dc3cae45842990b99611198b4c",
+    "credit": {
+      "title": "Pistol or revolver dropped on floor 3x",
+      "author": "serøutōnin--deprivəd",
+      "license": "CC0",
+      "url": "https://freesound.org/s/677157/"
+    }
+  },
+  "sounds/pistolSettles": {
+    "built": "418b1da37f5f303cb6a72836879d51c291867a46",
+    "credit": {
+      "title": "Pistol or revolver dropped on floor 3x",
+      "author": "serøutōnin--deprivəd",
+      "license": "CC0",
+      "url": "https://freesound.org/s/677157/"
+    }
+  },
+  "sounds/pocket": {
+    "built": "4656d3cfe865bf47053b717630140d6360b4556a",
+    "credit": {
+      "title": "Clothing: Rustling 2 (Phone out of Pocket)",
+      "author": "Sheyvan",
+      "license": "CC0",
+      "url": "https://freesound.org/s/476804/"
+    }
+  },
+  "sounds/river": {
+    "built": "a02e3e2c61e286f4e348ddd2cbe655ad6643e544",
+    "credit": {
+      "title": "river lapping.wav",
+      "author": "bruno.auzet",
+      "license": "CC0",
+      "url": "https://freesound.org/s/689647/"
+    }
+  },
+  "sounds/shipHorn": {
+    "built": "2290e0cf9a76c92973c4b4ebf162bd33259abb6d",
+    "credit": {
+      "title": "Long Distant Foghorn.aiff",
+      "author": "Danjocross",
+      "license": "CC0",
+      "url": "https://freesound.org/s/507471/"
+    }
+  },
+  "sounds/simmer": {
+    "built": "3551d207d550697f252c02a2d6e4dcc2501ee3da",
+    "credit": {
+      "title": "Boiling Sauce.m4a",
+      "author": "FalloutShuffle",
+      "license": "CC0",
+      "url": "https://freesound.org/s/628595/"
+    }
+  },
+  "sounds/slideBack": {
+    "built": "cee07b01fb348ca7c456d0a85258a19f6c229697",
+    "credit": {
+      "title": "Glock 19 Handgun Pistol Slide Cocking Sounds",
+      "author": "jackthemurray",
+      "license": "CC0",
+      "url": "https://freesound.org/s/393734/"
+    }
+  },
+  "sounds/slideForward": {
+    "built": "f94840cc3dc28fd42c0feb173d7fcb6831627c65",
+    "credit": {
+      "title": "Glock 19 Handgun Pistol Slide Cocking Sounds",
+      "author": "jackthemurray",
+      "license": "CC0",
+      "url": "https://freesound.org/s/393734/"
+    }
+  },
+  "sounds/sparrow": {
+    "built": "d4eab6ee90fa17193fb1848c48e519589cbfb347",
+    "credit": {
+      "title": "Sparrow chirping close up",
+      "author": "George_Papargyris",
+      "license": "CC-BY",
+      "url": "https://freesound.org/s/831661/"
+    }
+  },
+  "sounds/targetRushes": {
+    "built": "de28451447f1a0d4f52c666a323fc047a9b1f713",
+    "credit": {
+      "title": "Chair or Wood - Dragged on the floor",
+      "author": "Vrymaa",
+      "license": "CC0",
+      "url": "https://freesound.org/s/802694/"
+    }
+  },
+  "sounds/targetTurns": {
+    "built": "09d06b2c80e35faee2bd2a4f160fa3c3ffca00bb",
+    "credit": {
+      "title": "Small Wood Piece Sound",
+      "author": "qubodup",
+      "license": "CC0",
+      "url": "https://freesound.org/s/822567/"
+    }
+  },
+  "sounds/trainArrives": {
+    "built": "e62ce6f211a8607fb8e123517f41ec2ef283d394",
+    "credit": {
+      "title": "Paris Métro Line 14 ride between two stations (II)",
+      "author": "Mxsmanic",
+      "license": "CC0",
+      "url": "https://freesound.org/s/141592/"
+    }
+  },
+  "sounds/trainRide": {
+    "built": "cc21fc17d491e6f7c6301ef42862ae263cbb4154",
+    "credit": {
+      "title": "London Underground Train, Interior, A.wav",
+      "author": "InspectorJ",
+      "license": "CC-BY",
+      "url": "https://freesound.org/s/416866/"
+    }
+  },
+  "sounds/ventilation": {
+    "built": "adb3dff12edfaa4d0e387949ca31950df956987b",
+    "credit": {
+      "title": "Roomtone Warehouse Fans Vents Large",
+      "author": "leonelmail",
+      "license": "CC0",
+      "url": "https://freesound.org/s/427861/"
+    }
+  },
+  "sounds/woodStep": {
+    "built": "c21c0bdb7b8980c08d34094a018ec89c5090af12",
+    "credit": {
+      "title": "wood_step_4.wav",
+      "author": "movingplaid",
+      "license": "CC-BY",
+      "url": "https://freesound.org/s/76186/"
+    }
+  }
+}

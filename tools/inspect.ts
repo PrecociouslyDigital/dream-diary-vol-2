@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises'
-import { textureCompress } from '@gltf-transform/functions'
+import { metalRough, textureCompress } from '@gltf-transform/functions'
 import sharp from 'sharp'
 import { openGame, finish, watch } from './browser.ts'
 import { io, read } from './gltf.ts'
@@ -21,7 +21,7 @@ const inspect = async (ref: string): Promise<string[]> => {
   const { files, credit } = await fetchModel(sourceOf(ref))
   const doc = await read(files)
   // Some models have so many big textures that they crash the browser.
-  await doc.transform(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024] }))
+  await doc.transform(metalRough(), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024] }))
   const glb = Buffer.from(await io.writeBinary(doc))
   const root = doc.getRoot()
   console.log([

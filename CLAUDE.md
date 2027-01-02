@@ -24,7 +24,7 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 
 - `npm run search -- <model|material|sky> <query>...` searches Poly Haven, ambientCG and Objaverse. It saves a numbered contact sheet to `.cache/search/`.
 - `npm run inspect -- <ref>...` takes a model that `search` found, by its Objaverse uid or Poly Haven id. It saves pictures of it from four sides to `.cache/inspect/`, and lists its size, skeleton, animations and materials. Run it before adding a model to the manifest.
-- `npm run assets` downloads and shrinks everything in `assets.manifest.ts`, and writes `CREDITS.md`.
+- `npm run assets` downloads and shrinks whatever is new or changed in `assets.manifest.ts`, and writes `CREDITS.md`. It keeps track in `assets.lock.json`, so commit that too.
 - `npm run shoot -- <scene>...` saves a picture of each scene's shot to `shots/`. Add a time, as in `shop-clerk@2.4`, to see that many seconds in. Add a spot, as in `mall:-12,0,1.2,0,-25,64,2`, to take a picture from there. The numbers are x, y, z, yaw, pitch, fov and seconds, and several spots in one scene load it once. `npm run shoot -- gallery` draws every model with its name and size, and `gallery=gondola,skiff` draws only those.
 - `npm run check` type-checks and runs the tests. The tests walk through each place with the real physics, so run them after moving anything solid.
 - `npm run play -- <scene> <keys> <seconds>` plays the game in a real browser. It reports errors, how long frames took in each scene, and how many triangles each scene drew in a frame, at most and usually. `npm run play -- 'street&at=0,10.2,1.3' KeyW 30` starts at a chosen spot.

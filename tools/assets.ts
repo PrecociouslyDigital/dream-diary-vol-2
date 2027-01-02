@@ -1,6 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { getBounds, type Document, type Mesh } from '@gltf-transform/core'
 import { dedup, dequantize, flatten, join, metalRough, prune, simplify, textureCompress, transformMesh, unpartition, weld } from '@gltf-transform/functions'
@@ -57,29 +56,36 @@ const standUp = (doc: Document, turn: readonly [number, number, number], height:
 
 /** `standUp` for models with a skeleton. It measures the joints and scales a parent node, leaving the skeleton alone. */
 const scaleWhole = (doc: Document, height: number | undefined) => {
+  if (height === undefined) return
   const scene = doc.getRoot().listScenes()[0]!
   const joints = doc.getRoot().listSkins().flatMap(s => s.listJoints()).filter(j => /(HeadTop_End|Foot)_\d+$/.test(j.getName())).map(j => j.getWorldTranslation())
   const heights = joints.map(j => j[1])
   const [low, high] = [Math.min(...heights), Math.max(...heights)]
-  const scale = height === undefined ? 1 : height / (high - low)
+  const scale = height / (high - low)
   const [x, , z] = joints[0]!
   const parent = doc.createNode('whole').setScale([scale, scale, scale]).setTranslation([-x * scale, -low * scale, -z * scale])
   for (const child of scene.listChildren()) parent.addChild(child)
   scene.addChild(parent)
 }
 
+type Lock = Record<string, { built: string; credit: Credit }>
+const LOCK = 'assets.lock.json'
+/** What each committed asset was built from, so that a fresh clone only builds what has changed. */
+const lock = JSON.parse(await readFile(LOCK, 'utf8')) as Lock
+
 const cached = async (kind: string, name: string, entry: unknown, build: () => Promise<Credit>): Promise<Credit> => {
-  const stamp = `.cache/built/${kind}-${name}-${createHash('sha1').update(BUILD + JSON.stringify(entry)).digest('hex')}.json`
-  if (existsSync(stamp) && (await readdir(`${OUT}/${kind}`)).some(f => f.startsWith(`${name}.`))) {
-    return JSON.parse(await readFile(stamp, 'utf8')) as Credit
-  }
-  for (const f of await readdir(`${OUT}/${kind}`)) if (f.startsWith(`${name}.`)) await rm(`${OUT}/${kind}/${f}`)
+  const key = `${kind}/${name}`
+  const built = createHash('sha1').update(BUILD + JSON.stringify(entry)).digest('hex')
+  const files = (await readdir(`${OUT}/${kind}`)).filter(f => f.startsWith(`${name}.`))
+  const known = lock[key]
+  if (known?.built === built && files.length > 0) return known.credit
+  for (const f of files) await rm(`${OUT}/${kind}/${f}`)
   const credit = await build()
-  await writeFile(stamp, JSON.stringify(credit))
+  lock[key] = { built, credit }
   return credit
 }
 
-for (const dir of [`${OUT}/models`, `${OUT}/materials`, `${OUT}/skies`, `${OUT}/sounds`, '.cache/built']) await mkdir(dir, { recursive: true })
+for (const dir of [`${OUT}/models`, `${OUT}/materials`, `${OUT}/skies`, `${OUT}/sounds`, '.cache']) await mkdir(dir, { recursive: true })
 await MeshoptSimplifier.ready
 
 for (const kind of ['models', 'materials', 'skies', 'sounds'] as const) for (const file of await readdir(`${OUT}/${kind}`)) {
@@ -199,6 +205,9 @@ for (const file of (await readdir(`${OUT}/materials`)).sort()) {
   if (name && map) materialMaps[name]?.push(map)
 }
 await writeFile('src/engine/material-maps.json', JSON.stringify(materialMaps, null, 2) + '\n')
+
+const isWanted = (key: string) => { const [kind, name] = key.split('/') as [keyof typeof manifest, string]; return name in manifest[kind] }
+await writeFile(LOCK, JSON.stringify(Object.fromEntries(Object.entries(lock).filter(([key]) => isWanted(key)).toSorted(([a], [b]) => a.localeCompare(b))), null, 2) + '\n')
 
 await writeFile('src/credits.json', JSON.stringify(credits.toSorted((a, b) => a.title.localeCompare(b.title)), null, 2) + '\n')
 
