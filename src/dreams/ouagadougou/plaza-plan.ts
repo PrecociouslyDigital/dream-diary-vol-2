@@ -1,6 +1,6 @@
 import type { Metres } from '../../engine/dream.ts'
 import type { Mound, Solid } from '../../engine/physics.ts'
-import { planStairwell, stairwellBelow, STAIRS } from './stairwell.ts'
+import { OPENS_AT, planStairwell, stairwellBelow, STAIRS } from './stairwell.ts'
 import { PLAZA_HEIGHT } from './valley.ts'
 
 /** The café's lower terrace is at the front, by the balustrade. Steps at the right spread out on three sides as they lead down to it from the upper one, which ends in a low stone bench. */
@@ -15,7 +15,7 @@ export const PERGOLA = { left: -13.8, right: -3.9, front: -5, back: 7, up: 2.9 }
 /** The stairs from the mall come up through a hole in the upper terrace, towards the view. */
 const ARRIVAL = { x: 2, z: 5.5 } as const
 export const FROM_MALL = stairwellBelow([ARRIVAL.x, HIGH, ARRIVAL.z], 180)
-export const HOLE = { left: ARRIVAL.x - STAIRS.wide / 2, right: ARRIVAL.x + STAIRS.wide / 2, front: ARRIVAL.z, back: ARRIVAL.z + STAIRS.run * STAIRS.head / STAIRS.rise } as const
+export const HOLE = { left: ARRIVAL.x - STAIRS.wide / 2, right: ARRIVAL.x + STAIRS.wide / 2, front: ARRIVAL.z, back: ARRIVAL.z + STAIRS.run - OPENS_AT } as const
 
 export type Run = { from: readonly [x: number, z: number]; to: readonly [x: number, z: number]; y: number }
 /** Stretches of balustrade. All of them run along x or z. */

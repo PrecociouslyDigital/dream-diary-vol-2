@@ -43,9 +43,9 @@ const FOOT = -46
 export const HOUSE = { left: middle - BAY * 12 - 4, right: middle + BAY * 12.2 + 4, front: TERRACE.back, deep: 15 } as const
 
 type Materials = { ashlar: Material; trim: Material; wood: Material }
-const [WALL, PIER, TRIM, WOOD, BARE, CURTAIN] = [new Color('#d9c8ae'), new Color('#b9ab97'), new Color('#e6dcc9'), new Color('#34493f'), new Color('#000000'), new Color('#ffffff')]
+const [WALL, PIER, TRIM, WOOD, BARE, WHITE] = [new Color('#d9c8ae'), new Color('#b9ab97'), new Color('#e6dcc9'), new Color('#34493f'), new Color('#000000'), new Color('#ffffff')]
 
-/** Window glass with a warm room behind it. The room is a flat picture set further back, so it shifts against the frames as you walk past. Windows with white vertex colours have a curtain across their lower half. */
+/** Window glass with a warm room behind it. The room is a flat picture set further back, so it shifts against the frames as you walk past. A pane with curtains across its lower half has their measurements as its vertex colour: the height of the sill, the middle of the window along x, and half its width. Black means no curtains. */
 const roomBehindGlass = (): MeshStandardMaterial => {
   const [WIDE, TALL, METRES] = [1024, 512, BAY * 2] as const
   const pen = Object.assign(document.createElement('canvas'), { width: WIDE, height: TALL }).getContext('2d')!
@@ -91,10 +91,37 @@ const roomBehindGlass = (): MeshStandardMaterial => {
 		// Upstairs has the same room again.
 		beyond.y = mod( beyond.y, 5.0 );
 		vec3 seen = texture2D( room, beyond / vec2( ${METRES.toFixed(2)}, ${(TALL / metre).toFixed(2)} ) ).rgb;
-		float folds = 0.72 + 0.28 * sin( at.x * 62.0 + sin( at.x * 17.0 ) * 1.5 );
-		float isCurtain = vColor.r * step( mod( up, 5.0 ), 2.12 );
-		diffuseColor.rgb = mix( vec3( 0.02 ), vec3( 0.62, 0.56, 0.46 ) * folds, isCurtain );
-		totalEmissiveRadiance += mix( seen * 0.85, vec3( 0.34, 0.22, 0.11 ) * folds * 0.5, isCurtain );
+		vec3 lit = seen * 0.85, cloth = vec3( 0.02 );
+		float half_ = vColor.b;
+		if ( half_ > 0.0 ) {
+			// Where the eye meets the curtains, which hang a little behind the glass. Measured from the middle of the sill.
+			vec2 hung = vec2( at.x - vColor.g, up - vColor.r ) + way.xy / max( 0.2, way.z ) * 0.12;
+			const float ROD = 1.14;
+			float side = sign( hung.x ), which = vColor.g * 1.7 + side * 3.1;
+			float fallen = clamp( ( ROD - hung.y ) / ROD, 0.0, 1.0 );
+			// A pair of them, which part towards the bottom.
+			float inner = half_ * ( 0.03 + 0.2 * pow( fallen, 1.4 ) + 0.015 * sin( hung.y * 7.0 + which ) );
+			float across = ( abs( hung.x ) - inner ) / ( half_ - inner );
+			float uneven = across + 0.045 * sin( across * 8.0 + which ) * fallen + 0.012 * sin( hung.y * 5.0 + across * 14.0 + which ) * fallen;
+			const float PLEATS = 6.0;
+			float pleat = uneven * PLEATS;
+			// Tight under the rings, and looser further down.
+			float fold = 0.5 + 0.5 * cos( 6.2832 * pleat );
+			fold = mix( pow( fold, 3.0 ), 0.7 * fold + 0.3 * ( 0.5 + 0.5 * sin( 6.2832 * pleat * 0.53 + which ) ), smoothstep( 0.0, 0.4, fallen ) );
+			float soft = fwidth( hung.y ) + 0.002;
+			float top = ROD - 0.032 - 0.022 * ( 1.0 - abs( cos( 3.1416 * pleat ) ) );
+			float hem = 0.035 + 0.02 * fold + 0.014 * sin( across * 5.0 + which );
+			float isCloth = smoothstep( hem - soft, hem + soft, hung.y ) * ( 1.0 - smoothstep( top - soft, top + soft, hung.y ) ) * smoothstep( -0.01, 0.01, across );
+			float shade = ( 0.34 + 0.66 * fold ) * ( 1.0 - 0.25 * smoothstep( 0.016, 0.0, abs( hung.y - hem - 0.05 ) ) );
+			lit = mix( lit, seen * 0.12 + vec3( 0.3, 0.2, 0.105 ) * shade, isCloth );
+			cloth = mix( cloth, vec3( 0.6, 0.54, 0.44 ) * shade, isCloth );
+			vec2 fromRing = vec2( ( fract( pleat + 0.5 ) - 0.5 ) / PLEATS * ( half_ - inner ), hung.y - ROD + 0.012 );
+			float isBrass = max( 1.0 - smoothstep( 0.009, 0.009 + soft, abs( hung.y - ROD ) ), step( 0.0, across ) * ( 1.0 - smoothstep( 0.004, 0.004 + soft, abs( length( fromRing ) - 0.02 ) ) ) );
+			lit = mix( lit, vec3( 0.1, 0.06, 0.02 ), isBrass );
+			cloth = mix( cloth, vec3( 0.5, 0.34, 0.14 ), isBrass );
+		}
+		diffuseColor.rgb = cloth;
+		totalEmissiveRadiance += lit;
 	}`)
   })
   return glass
@@ -102,7 +129,7 @@ const roomBehindGlass = (): MeshStandardMaterial => {
 
 const DEEP = 0.34
 /** A window or a glass door, set back into the wall. */
-const buildLancet = ({ quad, wall, slab, box }: Spot, { trim, wood }: Materials, glass: Material, x: number, lancet: Lancet, isDoor: boolean) => {
+const buildLancet = ({ quad, wall, slab, box, world }: Spot, { trim, wood }: Materials, glass: Material, x: number, lancet: Lancet, isDoor: boolean) => {
   const { middle, half, sill, spring } = lancet
   const arch = archOf(lancet).map(([at, y]) => [at + x, y] as const)
   const [l, r] = [middle + x - half, middle + x + half]
@@ -121,10 +148,11 @@ const buildLancet = ({ quad, wall, slab, box }: Spot, { trim, wood }: Materials,
   }
   for (const side of [l - 0.11, r + 0.11]) slab(trim, TRIM, [side, spring - 0.5, 0.07], [0.22, 0.16, 0.16])
 
+  const curtains = isDoor ? BARE : new Color(sill, world([middle + x, 0, 0]).x, half)
   const [pane, frame] = [-DEEP + 0.06, -DEEP + 0.13]
   for (const [i, [ax, ay]] of arch.slice(0, -1).entries()) {
     const [bx, by] = arch[i + 1]!
-    wall(glass, isDoor ? BARE : CURTAIN, [ax, sill, pane], [bx, sill, pane], [bx, by, pane], [ax, ay, pane])
+    wall(glass, curtains, [ax, sill, pane], [bx, sill, pane], [bx, by, pane], [ax, ay, pane])
   }
   const bar = (at: number, y: number, wide: number, tall: number, deep = 0.07) => slab(wood, WOOD, [at, y, frame], [wide, tall, deep])
   const edge = archOf(lancet, -0.09).map(([at, y]) => [at + x, y] as const)
@@ -224,7 +252,7 @@ export const buildCafeHouse = (quads: Quads, materials: Materials, leaves: Tuft[
       if (isDoor) for (const side of [-1, 1]) {
         const at = x + side * 1.85
         box(materials.wood, WOOD, [at, 2.28, 0.1], [0.05, 0.05, 0.2])
-        box(lantern, CURTAIN, [at, 1.98, 0.2], [0.13, 0.26, 0.13])
+        box(lantern, WHITE, [at, 1.98, 0.2], [0.13, 0.26, 0.13])
         box(materials.wood, WOOD, [at, 2.24, 0.2], [0.2, 0.05, 0.2])
       }
     }

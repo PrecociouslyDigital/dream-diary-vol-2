@@ -5,7 +5,7 @@ import { wrapped } from '../../engine/light.ts'
 import { Painted, type Curve } from '../../engine/painted.ts'
 import type { Balance } from '../../engine/stage.ts'
 import { glimpseMaterial, type Glimpse } from './glimpse.ts'
-import { LOWER, STAIRS, surfacesAt, UPPER, VAULT, type Stairwell } from './stairwell.ts'
+import { LOWER, OPENS_AT, STAIRS, UPPER, VAULT, type Stairwell } from './stairwell.ts'
 
 const { wide, wall, run, rise, steps, head } = STAIRS
 const SIDE = wall / 2 + wide
@@ -55,11 +55,10 @@ export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: 
   const sheet = (surface: MeshBasicMaterial, tint: Color, a: Corner, b: Corner, c: Corner, d: Corner, facing: Corner, every = 0.45) => painted.sheet(surface, tint, [a, b, c, d], facing, every)
   const [grey, steel] = [new Color('#b4c8e6'), new Color('#3c4044')]
   const springing = VAULT[0]![1]
-  /** How far along a flight its ceiling goes at `up` metres over the steps. */
-  const roofedTo = (sink: 1 | -1, up: number) => sink > 0 && isOpen ? surfacesAt(up) : run
+  const roofedTo = (sink: 1 | -1) => sink > 0 && isOpen ? OPENS_AT : run
   const wallAlong = (x: number, facing: 1 | -1, sink: 1 | -1) => {
     const level = (z: number) => sink * z / run * rise
-    const roofed = roofedTo(sink, springing)
+    const roofed = roofedTo(sink)
     sheet(concrete, grey, [x, level(0) - 0.3, 0], [x, level(roofed) - 0.3, roofed], [x, level(roofed) + springing, roofed], [x, level(0) + springing, 0], [facing, 0, 0])
     if (roofed < run) sheet(concrete, grey, [x, level(roofed) - 0.3, roofed], [x, level(run) - 0.3, run], [x, rise, run], [x, rise, roofed], [facing, 0, 0])
   }
@@ -96,9 +95,11 @@ export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: 
     const [l, r] = [x - wide / 2, x + wide / 2]
     for (const [i, [across, up]] of VAULT.slice(0, -1).entries()) {
       const [nextAcross, nextUp] = VAULT[i + 1]!
-      const [end, nextEnd] = [roofedTo(sink, up), roofedTo(sink, nextUp)]
+      const end = roofedTo(sink)
       const at = (across: number, up: number, z: number): Corner => [x + across, up + sink * z / run * rise, z]
-      painted.sheet(concrete, grey, [at(across, up, 0), at(across, up, end), at(nextAcross, nextUp, nextEnd), at(nextAcross, nextUp, 0)], [-across - nextAcross, -1, 0], 0.45, [[across, up], [across, up], [nextAcross, nextUp], [nextAcross, nextUp]].map(spot => [...inwards(spot as [number, number]), 0]) as unknown as Curve)
+      painted.sheet(concrete, grey, [at(across, up, 0), at(across, up, end), at(nextAcross, nextUp, end), at(nextAcross, nextUp, 0)], [-across - nextAcross, -1, 0], 0.45, [[across, up], [across, up], [nextAcross, nextUp], [nextAcross, nextUp]].map(spot => [...inwards(spot as [number, number]), 0]) as unknown as Curve)
+      // Closes off the space between the round ceiling and the square hole in the floor.
+      if (end < run) sheet(concrete, grey, at(across, up, end), at(nextAcross, nextUp, end), [x + nextAcross, rise, end], [x + across, rise, end], [0, 0, 1])
     }
     for (let i = 0; i < steps; i++) {
       const [z0, z1] = [i / steps * run, (i + 1) / steps * run]

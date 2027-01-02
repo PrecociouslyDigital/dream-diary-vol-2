@@ -35,7 +35,7 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 ### The courtyard
 
 - Its steps are made of the same brick as the floor. They spread out on three sides, like the steps of a courthouse, so there is no edge to fall off.
-- The café is in a long stone house with pointed windows, which runs on past both sides of the terrace. Its rooms are lit, and half of each window has a curtain. The wings and the tower are our own idea. They hide the end of the valley.
+- The café is in a long stone house with pointed windows, which runs on past both sides of the terrace. Its rooms are lit, and curtains hang from a brass rod across the lower half of each window. The hole for the stairs from the mall is a plain rectangle inside its railings. The wings and the tower are our own idea. They hide the end of the valley.
 - The granite railings are polished. The wooden chairs and tables are not shiny.
 
 ### The train and the station

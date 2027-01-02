@@ -6,7 +6,6 @@ import { Quads } from '../../engine/quads.ts'
 import { buildCafeHouse } from './cafe-house.ts'
 import { buildCypresses } from './cypress.ts'
 import { BENCH, benches, HIGH, HOLE, LOW, PERGOLA, pillars, RAIL, rails, STEPS, tables, TERRACE, type Run } from './plaza-plan.ts'
-import { STAIRS, surfacesAt, VAULT } from './stairwell.ts'
 
 type Materials = { brick: Material; ashlar: Material; stone: Material; polished: Material; plaster: Material; concrete: Material; wood: Material }
 
@@ -73,16 +72,6 @@ export const buildPlaza = async (materials: Materials): Promise<{ whole: Group; 
   floor(HOLE.right, right, edge, back, HIGH)
   floor(HOLE.left, HOLE.right, edge, HOLE.front, HIGH)
   floor(HOLE.left, HOLE.right, HOLE.back, back, HIGH)
-  // The stairs come out of a round vault, so the floor comes down to meet it at both sides.
-  const middle = (HOLE.left + HOLE.right) / 2
-  for (const [i, [across, up]] of VAULT.slice(0, -1).entries()) {
-    const [next, nextUp] = VAULT[i + 1]!
-    const opens = (up: number) => HOLE.front + STAIRS.run - surfacesAt(up)
-    const [a, b, c, d] = [[middle + across, HIGH, HOLE.back], [middle + next, HIGH, HOLE.back], [middle + next, HIGH, opens(nextUp)], [middle + across, HIGH, opens(up)]] as const
-    // At the top of the vault, one end is a point, and a piece can't start there.
-    if (across < 0) quad(brick, red, a, b, c, d)
-    else quad(brick, red, b, c, d, a)
-  }
   for (const [from, to] of benches) {
     box(ashlar, pale, [(from + to) / 2, LOW, edge + BENCH.deep / 2], [to - from, HIGH - LOW + BENCH.tall - 0.08, BENCH.deep])
     slab(polished, pale, [(from + to) / 2, HIGH + BENCH.tall - 0.08, edge + BENCH.deep / 2], [to - from, 0.08, BENCH.deep + 0.1])

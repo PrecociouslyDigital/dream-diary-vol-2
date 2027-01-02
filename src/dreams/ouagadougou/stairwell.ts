@@ -17,8 +17,10 @@ export const VAULT: readonly (readonly [across: number, up: number])[] = Array.f
   const angle = Math.PI * (1 - i / VAULT_PIECES)
   return [Math.cos(angle) * STAIRS.wide / 2, SPRINGING + Math.sin(angle) * STAIRS.wide / 2]
 })
-/** How far along a flight, from the landing, its ceiling has risen to the floor above. */
-export const surfacesAt = (up: number) => (STAIRS.rise - up) / STAIRS.rise * STAIRS.run
+/** Where the upper flight comes out through a floor, its ceiling ends at a flat wall. This is how tall that wall is at the top of the vault. */
+const LINTEL = 0.14
+/** How far that wall is along the flight, from the landing. Past it, the hole in the floor is as wide as the stairs. */
+export const OPENS_AT = (STAIRS.rise - LINTEL - STAIRS.head) / STAIRS.rise * STAIRS.run
 
 type Corner = Metres
 /** A raised frame around one of the arched openings. It starts `gap` metres out from the edge and is `broad` metres wide. `put` turns metres across from the middle, metres up, and metres out from the wall into a place. `draw` gets each piece, with the way it faces. */
