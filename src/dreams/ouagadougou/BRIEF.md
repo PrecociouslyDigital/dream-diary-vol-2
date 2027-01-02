@@ -47,6 +47,7 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 - Three cars fill the platform, so nobody can get onto the track. The doors slide along the outside of the car.
 - There are no ticket gates.
 - Some windows show the last stop, the one coming up and the one after it. The map is part of the glass, like a see-through LCD. A floating map of the whole line and a screen over the doors were both wrong. The rest of the glass is almost invisible. The city has no metro. The stops are real neighbourhoods, in the order you would reach them from the south.
+- Vinyl hand straps hang in the train. They shift at each clunk in the recording of the ride, and lean forward while the train brakes. The view itself holds still, because rocking it felt forced.
 
 ### The mall
 
@@ -57,7 +58,7 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 - The escalator works.
 - The railings have bronze panels with triangles cut out of them, after the painted houses of Tiébélé in the south of Burkina Faso. The pattern is our own idea.
 - The floor is clean apart from puddles. There are no leaves on it.
-- Over the railing there is a narrow bank of long grass, then a river, then a hill of lush emerald grass with no trees, and more hills in the distance. The near bank has real blades of grass, and the hill has small clumps on flat cards.
+- Over the railing there is a narrow bank of long grass, then a river, then a hill of lush, evenly emerald grass with no trees, and more hills in the distance. The near bank has real blades of grass, and the hill has small clumps on flat cards.
 
 ### How it ends
 

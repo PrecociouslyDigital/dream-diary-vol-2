@@ -290,9 +290,10 @@ export const loopSound = (id: SoundId, into: AudioNode = speakers('sfx')) => {
   const out = new GainNode(context, { gain: 0 })
   out.connect(into)
   let source: AudioBufferSourceNode | undefined
-  let isOver = false
+  let [isOver, began] = [false, 0]
   void recording(id).then(buffer => {
     if (isOver) return
+    began = context.currentTime
     source = new AudioBufferSourceNode(context, { buffer, loop: true })
     if (isBlended(id)) Object.assign(source, { loopStart: LOOP_MARGIN, loopEnd: buffer.duration - LOOP_MARGIN })
     source.connect(out)
@@ -301,6 +302,12 @@ export const loopSound = (id: SoundId, into: AudioNode = speakers('sfx')) => {
   return {
     setVolume(volume: number) { out.gain.setTargetAtTime(volume, context.currentTime, 0.15) },
     stop() { isOver = true; source?.stop() },
+    /** Seconds into the recording, or `undefined` before it starts playing. */
+    playedTo(): number | undefined {
+      if (!source?.buffer) return undefined
+      const [played, from, to] = [context.currentTime - began, source.loopStart, source.loopEnd || source.buffer.duration]
+      return played < to ? played : from + (played - from) % (to - from)
+    },
   }
 }
 

@@ -28,9 +28,9 @@ const SHADES = `
 	}
 	vec3 hillAt( vec2 at, float fade ) {
 		float fine = mix( 0.5, tufts( at / 5.0 ) * 0.6 + tufts( at / 1.9 ) * 0.4, fade );
-		float lush = clamp( height( at, fade ) / 8.6 * 0.5 + ( fine - 0.5 ) * 1.3 + 0.25, 0.0, 1.0 );
+		float lush = clamp( 0.5 + ( tufts( at / 38.0 ) - 0.5 ) * 0.3 + ( fine - 0.5 ) * 1.2, 0.0, 1.0 );
 		float gust = smoothstep( 0.55, 0.95, tufts( vec2( at.x / 46.0 - wind * 0.33, at.y / 95.0 + wind * 0.07 ) ) ) * fade;
-		return mix( mix( vec3( 0.0004, 0.014, 0.004 ), vec3( 0.004, 0.082, 0.016 ), lush ), vec3( 0.018, 0.125, 0.03 ), gust * 0.5 );
+		return mix( mix( vec3( 0.002, 0.048, 0.01 ), vec3( 0.004, 0.08, 0.016 ), lush ), vec3( 0.018, 0.125, 0.03 ), gust * 0.5 );
 	}`
 
 /** The grass painted on the ground. On the near bank it is only the dark gaps between the blades. */
@@ -51,7 +51,7 @@ export const growLawn = async (wind: Uniform<number>): Promise<MeshStandardMater
 		float here = height( at.xz, fade );
 		float reach = max( 0.5, away * 0.0015 );
 		vec2 slope = vec2( height( at.xz + vec2( reach, 0.0 ), fade ) - here, height( at.xz + vec2( 0.0, reach ), fade ) - here ) / reach;
-		normal = normalize( normal - ( viewMatrix * vec4( slope.x, 0.0, slope.y, 0.0 ) ).xyz * ( isNearBank ? 0.12 : 0.55 ) * ( 0.35 + 0.65 * fade ) );
+		normal = normalize( normal - ( viewMatrix * vec4( slope.x, 0.0, slope.y, 0.0 ) ).xyz * ( isNearBank ? 0.12 : 0.2 ) * ( 0.35 + 0.65 * fade ) );
 		float shade = luminance( diffuseColor.rgb ) * 5.0;
 		diffuseColor.rgb = isNearBank ? tipAt( at.xz ) * 0.3 : hillAt( at.xz, fade ) * mix( 1.0, shade, 0.3 * fade );
 		diffuseColor.rgb *= vColor.rgb;

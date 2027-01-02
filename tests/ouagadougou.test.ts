@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Vector3 } from 'three'
 import { carry, ESCALATOR, FROM_STATION, MALL, planMall, shops, TO_PLAZA, UPSTAIRS } from '../src/dreams/ouagadougou/mall-plan.ts'
-import { doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, TO_MALL } from '../src/dreams/ouagadougou/metro-plan.ts'
+import { clunkBetween, doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, TO_MALL } from '../src/dreams/ouagadougou/metro-plan.ts'
 import { planMegabuildings, type Mega } from '../src/dreams/ouagadougou/megabuildings-plan.ts'
 import { FROM_MALL, HIGH, isDownStairs, planPlaza, TERRACE } from '../src/dreams/ouagadougou/plaza-plan.ts'
 import { BEGINNING, isSettled, look, type Gaze, type Moment } from '../src/dreams/ouagadougou/settle.ts'
 import { canSeeDown, carryOver, frame, hasLeft, inStairwell, LOWER, STAIRS, UPPER, type Stairwell } from '../src/dreams/ouagadougou/stairwell.ts'
+import { hang, swing } from '../src/dreams/ouagadougou/strap-swing.ts'
 import { ARCH, archAlong, EXPRESSWAY, FREEWAY, fromRiver, ground, onBank, onRiver, planBuildings, PLAZA_HEIGHT, SUN_SLOPE } from '../src/dreams/ouagadougou/valley.ts'
+import { dice } from '../src/engine/kit.ts'
 import { Body, startPhysics, type Gate, type Mound, type Solid } from '../src/engine/physics.ts'
 import { walk, type Stop } from './walk.ts'
 
@@ -238,5 +240,27 @@ test('nobody can fall out of the mall', () => {
   for (const x of [-25, -13, 0, 12, 25]) {
     const { y, z } = stopIn(planMall(), [x, 0, 3.5], [x, -30])
     assert.ok(z > MALL.edge && y > -0.1, `${x}: ${y}, ${z}`)
+  }
+})
+
+test('hand straps lean forward as far as the braking makes them, and hang straight again once the train stands still', () => {
+  for (const braking of [0, 0.5, 1.5, 3]) for (const fps of [20, 60, 144]) {
+    const strap = hang(dice(7))
+    for (let t = 0; t < 8; t += 1 / fps) swing(strap, 1 / fps, { braking, jolt: 0, rumble: 0 })
+    assert.ok(Math.abs(strap.along.angle - Math.atan(braking / 9.81)) < 0.002, `${braking} at ${fps} frames a second`)
+    for (let t = 0; t < 8; t += 1 / fps) swing(strap, 1 / fps, { braking: 0, jolt: 0, rumble: 0 })
+    assert.ok(Math.abs(strap.along.angle) < 0.002 && Math.abs(strap.along.bend) < 0.002)
+  }
+})
+
+test('the straps feel every clunk in the recording once each time round', () => {
+  const LONG = 25.3
+  for (const frame of [1 / 144, 1 / 60, 0.1]) {
+    let [felt, at] = [0, 0]
+    for (let t = frame; t < LONG * 2; t += frame) {
+      if (clunkBetween(at, t % LONG) !== 0) felt++
+      at = t % LONG
+    }
+    assert.equal(felt, 23 * 2)
   }
 })

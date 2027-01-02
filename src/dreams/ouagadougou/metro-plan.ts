@@ -1,3 +1,4 @@
+import { MathUtils } from 'three'
 import type { Solid } from '../../engine/physics.ts'
 import { planStairwell, stairwellAbove, STAIRS } from './stairwell.ts'
 
@@ -22,6 +23,14 @@ export const leftToGo = (clock: number): number => {
   return SPEED ** 2 / (2 * BRAKING) + SPEED * (CRUISES - Math.min(clock, CRUISES)) - SPEED * braking + BRAKING * braking ** 2 / 2
 }
 export const speedAt = (clock: number): number => clock >= STOPS_AT ? 0 : SPEED - BRAKING * Math.max(0, clock - CRUISES)
+/** Braking as the hand straps feel it, in metres per second squared. It eases in, so it is not quite the slope of `speedAt`. */
+export const brakingAt = (clock: number): number => clock >= STOPS_AT ? 0 : BRAKING * MathUtils.smoothstep(clock, CRUISES, CRUISES + 1)
+/** Rail joints heard in the `trainRide` recording, as [seconds in, loudness]. */
+const CLUNKS = [[4.34, 2.4], [4.59, 2.2], [9.74, 3.7], [9.97, 3.7], [10.5, 2.1], [10.76, 2.1], [12.76, 2.7], [13.01, 3.8], [13.54, 3.3], [13.82, 2.9], [14.96, 2.3], [15.25, 2.3], [16.03, 2.7], [16.32, 2.8], [17.29, 3], [17.88, 3.4], [18.15, 2.9], [18.71, 2.1], [19.01, 2.2], [19.41, 2.9], [19.69, 4.8], [20.29, 4.2], [20.6, 2.3]] as const
+/** The total loudness of the clunks between two moments in the recording. The sign is the side the car is thrown to. The recording loops, so `to` can come before `from`. */
+export const clunkBetween = (from: number, to: number): number => CLUNKS
+  .filter(([at]) => from <= to ? at > from && at <= to : at > from || at <= to)
+  .reduce((sum, [at, loud]) => sum + loud * (Math.floor(at * 1.7) % 2 === 0 ? 1 : -1), 0)
 /** How far the doors are open, from 0 to 1. */
 export const doorsAt = (clock: number): number => Math.min(1, Math.max(0, (clock - DOORS.open) / DOORS.take))
 

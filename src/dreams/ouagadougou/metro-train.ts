@@ -2,8 +2,10 @@ import { type BufferGeometry, Color, Float32BufferAttribute, Group, MathUtils, M
 import { model } from '../../engine/assets.ts'
 import { Batch, block, matrix, piecesOf, sift } from '../../engine/kit.ts'
 import { patchOne } from '../../engine/light.ts'
+import { hangStraps } from './hand-straps.ts'
 import { buildDisplay } from './line-map.ts'
 import { CAR, cars, STATION } from './metro-plan.ts'
+import type { Push } from './strap-swing.ts'
 
 /** The doors move out first, and then slide along the outside of the car. */
 const DOORS = { out: 0.108, until: 0.3 } as const
@@ -68,7 +70,7 @@ const WALLS = `
 		diffuseColor.rgb = mix( diffuseColor.rgb, ${rgb('#b08a4c')}, line );`
 
 /** The train: three cars, clean and well kept, with the doors on the platform side cut free so that they can slide. */
-export const buildTrain = async (): Promise<{ train: Group; slide(open: number): void; move(left: number): void }> => {
+export const buildTrain = async (): Promise<{ train: Group; slide(open: number): void; move(left: number): void; sway(seconds: number, push: Push): void }> => {
   const [whole, { glass, move }] = await Promise.all([model('metroCar'), buildDisplay()])
   whole.applyMatrix4(matrix({ at: [0, -0.1, STATION.track], turn: [0, -90, 0] }))
   whole.updateMatrixWorld(true)
@@ -102,7 +104,9 @@ export const buildTrain = async (): Promise<{ train: Group; slide(open: number):
   })
   const isDoor = (z: number, name: string) => name === 'side_door' && z > STATION.track
   const displayAt = ({ x, z }: Vector3, name: string) => name === 'windows' && Math.abs(z - STATION.track) > 1.5 ? DISPLAYS.findIndex(middle => Math.abs(x - middle) < 0.72) : -1
-  const car = new Group().add(sift(whole, (middle, { name }) => name !== 'side_door' && name !== 'Advertisement_posters' && displayAt(middle, name) < 0))
+  // The hand straps replace the rigid hooks in the model, and the bar they hang from.
+  const isHook = ({ y, z }: Vector3, name: string) => name === 'rails' && y > 2.15 && Math.abs(z - STATION.track) < 0.3
+  const car = new Group().add(sift(whole, (middle, { name }) => !isHook(middle, name) && name !== 'side_door' && name !== 'Advertisement_posters' && displayAt(middle, name) < 0))
   for (const i of DISPLAYS.keys()) for (const side of [-1, 1]) {
     const pane = sift(whole, (middle, { name }) => displayAt(middle, name) === i && Math.sign(middle.z - STATION.track) === side).children[0] as Mesh
     fitPicture(pane)
@@ -134,9 +138,10 @@ export const buildTrain = async (): Promise<{ train: Group; slide(open: number):
     for (const edge of [-1, 1]) folds.add(rubber, block(0.11, top - 0.14, 0.14), { at: [x, top / 2, STATION.track + edge * (wide - 0.07)] })
     for (const y of [-0.07, top]) folds.add(rubber, block(0.11, 0.14, wide * 2), { at: [x, y, STATION.track] })
   }
+  const { straps, sway } = hangStraps(steel)
   const all = cars.map(x => { const copy = car.clone(); copy.position.x = x; return copy })
   return {
-    train: new Group().add(...all, folds.build()), move,
+    train: new Group().add(...all, folds.build(), straps), move, sway,
     slide(open) {
       const [out, along] = [MathUtils.smoothstep(open, 0, DOORS.until) * DOORS.out, MathUtils.smoothstep(open, DOORS.until * 0.8, 1) * CAR.leaf]
       for (const copy of all) for (const { place, way } of leaves) copy.children[place]!.position.set(way * along, 0, out)

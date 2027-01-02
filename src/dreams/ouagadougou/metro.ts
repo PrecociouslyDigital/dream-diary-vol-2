@@ -6,7 +6,7 @@ import { chime, footstep, listenFrom, loopSound, playExactly } from '../../engin
 import { buildStairwell, DAYLIGHT, UNDERGROUND } from './concrete-stairs.ts'
 import { FROM_STATION } from './mall-plan.ts'
 import { glimpses } from './glimpse.ts'
-import { cars, CRUISES, doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, TO_MALL } from './metro-plan.ts'
+import { brakingAt, cars, clunkBetween, CRUISES, doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, TO_MALL } from './metro-plan.ts'
 import { buildTrain } from './metro-train.ts'
 import { buildStation } from './metro-station.ts'
 import { buildReminder } from './reminder.ts'
@@ -15,6 +15,8 @@ import { carryOver, FOV, hasLeft } from './stairwell.ts'
 const FILM = { exposure: 1.3, balance: [0.94, 0.98, 1.1] } as const
 /** The recording starts a little before the train brakes. */
 const ARRIVAL = { from: CRUISES - 3.2, fade: 1.5 } as const
+/** The sideways speed a clunk gives the hand straps, in metres per second for each unit of loudness. */
+const JOLT = 0.035
 const DARK = new Color('#050506')
 
 /** You come round on a train, with a meeting to get to. */
@@ -32,7 +34,7 @@ export const metro: DreamScene = {
   async load(stage) {
     const scene = new Scene()
     scene.background = DARK
-    const [{ station, tunnel, passBy, floor }, stairs, { train, slide, move }, reminder] = await Promise.all([buildStation(), buildStairwell(TO_MALL, { below: UNDERGROUND, above: DAYLIGHT }, FILM, 'above'), buildTrain(), buildReminder()])
+    const [{ station, tunnel, passBy, floor }, stairs, { train, slide, move, sway }, reminder] = await Promise.all([buildStation(), buildStairwell(TO_MALL, { below: UNDERGROUND, above: DAYLIGHT }, FILM, 'above'), buildTrain(), buildReminder()])
     const sliding = new Group().add(station, stairs)
     const lights = cars.flatMap(middle => middle === 0 ? [-8, -2.7, 2.7, 8] : [middle - 7, middle, middle + 7]).map(x => {
       const light = new PointLight(new Color(1, 0.94, 0.84), 4.2, 9, 1.6)
@@ -57,7 +59,7 @@ export const metro: DreamScene = {
       begin(from) {
         // Someone who comes back from the mall finds the train already stopped.
         const hasArrived = from === 'after'
-        let [clock, stepped] = [hasArrived ? 60 : 0, 0]
+        let [clock, stepped, heard] = [hasArrived ? 60 : 0, 0, 0]
         let stopArriving: (() => void) | undefined
         let ride: ReturnType<typeof loopSound> | undefined
         reminder.reset(hasArrived)
@@ -74,9 +76,10 @@ export const metro: DreamScene = {
             sliding.position.x = leftToGo(clock)
             passBy(leftToGo(clock))
             move(leftToGo(clock) / leftToGo(0))
-            const rock = speedAt(clock) / 15
-            player.eye.position.y += Math.sin(clock * 9.1) * Math.sin(clock * 2.3) * 0.006 * rock
-            player.eye.rotateZ(MathUtils.degToRad(Math.sin(clock * 3.7) * Math.sin(clock * 1.3) * 0.35 * rock))
+            const rumble = speedAt(clock) / 15
+            const hears = ride?.playedTo() ?? heard
+            sway(seconds, { braking: brakingAt(clock), jolt: clunkBetween(heard, hears) * JOLT * rumble, rumble })
+            heard = hears
             const open = MathUtils.smootherstep(doorsAt(clock), 0, 1)
             slide(open)
             doors.isOpen = open > 0.8
