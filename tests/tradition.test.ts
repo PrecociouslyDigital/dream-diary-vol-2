@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { BufferAttribute, BufferGeometry, MeshStandardMaterial, Vector3 } from 'three'
+import { TABLE } from '../src/dreams/tradition/bar-plan.ts'
 import { FIELDS, MARGIN, PAPER, SHEETS, type Point, type Sheet } from '../src/dreams/tradition/form.ts'
+import { sitAt } from '../src/dreams/tradition/posture.ts'
 import { drag, isSigned, lift, press, UNSIGNED, wait, type Signature } from '../src/dreams/tradition/signature.ts'
+import { rig } from '../src/dreams/tradition/skeleton.ts'
+import { io } from '../tools/gltf.ts'
 
 test('fields stay inside the margins and never overlap', () => {
   for (const { box, number } of FIELDS) assert.ok(box.x >= MARGIN && box.x + box.width <= PAPER.width - MARGIN + 1e-6 && box.y + box.height <= PAPER.height - MARGIN, `field ${number}`)
@@ -45,4 +50,26 @@ test('nothing that begins outside the signature box signs the report', () => {
     assert.ok(!isSigned(wait(line(UNSIGNED, field.sheet, middle, inBox(0.5, 0.5)), 60)), `field ${field.number}`)
   }
   assert.ok(!isSigned(wait(line(UNSIGNED, 'facts', inBox(0.1, 0.5), inBox(0.9, 0.5)), 60)))
+})
+
+const partner = async () => {
+  const found = (await io.read('public/assets/models/partner.glb')).getRoot().listMeshes()[0]!.listPrimitives()[0]!
+  const standing = new BufferGeometry()
+  for (const [name, semantic] of [['position', 'POSITION'], ['normal', 'NORMAL']] as const) standing.setAttribute(name, new BufferAttribute(new Float32Array(found.getAttribute(semantic)!.getArray()!), 3))
+  return { standing, she: rig(standing.setIndex([...found.getIndices()!.getArray()!]), new MeshStandardMaterial()) }
+}
+
+test('her hands rest on the table without going through it, however she moves', async () => {
+  const { standing, she } = await partner()
+  const position = standing.getAttribute('position')
+  const arms = Array.from({ length: position.count }, (_, i) => i).filter(i => Math.abs(position.getX(i)) > 0.5)
+  for (const [time, reading] of [[0, 0], [2, 0], [5, 0.5], [9, 1], [14, 1], [31, 0]] as const) {
+    sitAt(she, time, reading)
+    for (const side of [-1, 1]) {
+      const heights = arms.filter(i => Math.sign(position.getX(i)) === side).map(i => she.body.getVertexPosition(i, new Vector3()).applyMatrix4(she.body.matrixWorld)).filter(({ z }) => z > TABLE.far).map(({ y }) => y - TABLE.top)
+      const lowest = Math.min(...heights)
+      assert.ok(lowest > 0, `a hand is ${(-lowest * 1000).toFixed(1)} mm into the table`)
+      assert.ok(lowest < 0.006, `a hand floats ${(lowest * 1000).toFixed(1)} mm above the table`)
+    }
+  }
 })

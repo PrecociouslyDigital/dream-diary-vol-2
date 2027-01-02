@@ -43,6 +43,8 @@ const LEAN_DIPS = 0.14
 /** How far down the player looks, in degrees. Something lying at 15 degrees to the ground then faces them. */
 const DOWN = -75
 const SECONDS_TO_LOOK = { down: 0.7, up: 1.5 }
+/** Where someone's eyes go when they lean in to look down at something. Angles are in degrees. */
+export type Lean = { eye: Vector3; pitch: number; fov: number; seconds: number }
 /** Someone still looking down as they come into a dream, with the field of view they had in the last one. */
 export type Waking = { fov: number }
 
@@ -59,6 +61,8 @@ export class Player {
   readonly #slid = { x: 0, y: 0 }
   /** Whether the player is looking down at something in front of them. The mouse then stops turning their head. */
   isLookingDown = false
+  /** Set this for a player who leans over what they look down at. Otherwise they only bend their head. */
+  lean: Lean | undefined
   /** How many degrees to take off the field of view. */
   narrowedBy = 0
   #glance = 0
@@ -75,6 +79,8 @@ export class Player {
   /** From -1 on the left to 1 on the right. */
   #lean = 0
   #yaw: number
+  /** The way the player faced when they arrived. */
+  readonly #ahead: number
   #pitch: number
   #walked = 0
   /** Steps taken, including a fraction of the current one. */
@@ -89,7 +95,7 @@ export class Player {
     this.#eyes = this.#gait.seat?.eyes ?? EYES
     this.#fov = shot.fov
     this.#body = new Body(place.solids, shot.feet, place.gates, place.loose)
-    this.#yaw = MathUtils.degToRad(shot.yaw)
+    this.#yaw = this.#ahead = MathUtils.degToRad(shot.yaw)
     this.#pitch = MathUtils.degToRad(shot.pitch)
     this.#glance = waking ? 1 : 0
     this.#glanceFov = waking?.fov ?? shot.fov
@@ -110,9 +116,8 @@ export class Player {
       // The ends of the slider are four times slower and faster than the middle.
       const radians = 0.0022 * 4 ** (settings.value['mouse sensitivity'] * 2 - 1)
       const turned = this.#yaw - e.movementX * radians
-      const ahead = MathUtils.degToRad(shot.yaw)
       const reach = MathUtils.degToRad(this.#gait.seat?.turns ?? Infinity)
-      this.#yaw = MathUtils.clamp(turned, ahead - reach, ahead + reach)
+      this.#yaw = MathUtils.clamp(turned, this.#ahead - reach, this.#ahead + reach)
       this.#pitch = MathUtils.clamp(this.#pitch - e.movementY * radians, -1.55, 1.55)
     }, { signal })
   }
@@ -175,7 +180,8 @@ export class Player {
 
   #look() {
     this.#camera.position.copy(this.feet).add(new Vector3(0, this.#eyes, 0))
-    this.#camera.rotation.set(MathUtils.lerp(this.#pitch, MathUtils.degToRad(DOWN), this.glance), this.#yaw, 0)
+    this.#camera.rotation.set(MathUtils.lerp(this.#pitch, MathUtils.degToRad(this.lean?.pitch ?? DOWN), this.glance), this.lean ? MathUtils.lerp(this.#yaw, this.#ahead, this.glance) : this.#yaw, 0)
+    if (this.lean) this.#camera.position.lerp(this.lean.eye, this.glance)
     if (this.#gait.bob === 'gentle') {
       this.#camera.position.y += -Math.cos(this.#paces * Math.PI * 2) * 0.022
       if (this.#gait.lean) this.#leanOver(this.#gait.lean)
@@ -206,9 +212,9 @@ export class Player {
     this.#eyes += ((this.isCreeping && creep ? creep.eyes : seat?.eyes ?? EYES) - this.#eyes) * ease
     this.#lean += (this.#axis('lean left', 'lean right') - this.#lean) * (1 - Math.exp(-11 * seconds))
     const isStretched = this.#gait.runBy === 'double tap' && this.isRunning
-    this.#glance = MathUtils.clamp(this.#glance + (this.isLookingDown ? seconds / SECONDS_TO_LOOK.down : -seconds / SECONDS_TO_LOOK.up), 0, 1)
+    this.#glance = MathUtils.clamp(this.#glance + (this.isLookingDown ? seconds / (this.lean?.seconds ?? SECONDS_TO_LOOK.down) : -seconds / (this.lean?.seconds ?? SECONDS_TO_LOOK.up)), 0, 1)
     this.#stretch += ((isStretched ? 1.12 : 1) - this.#stretch) * ease
-    this.#camera.fov = MathUtils.lerp(this.#fov * this.#stretch - this.narrowedBy, this.#glanceFov, this.glance)
+    this.#camera.fov = MathUtils.lerp(this.#fov * this.#stretch - this.narrowedBy, this.lean?.fov ?? this.#glanceFov, this.glance)
     this.#camera.updateProjectionMatrix()
     const wanted = new Vector3(this.#axis('left', 'right'), 0, this.#axis('forwards', 'backwards'))
       .clampLength(0, 1)

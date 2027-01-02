@@ -159,5 +159,20 @@
     "color",
     "normal",
     "roughness"
+  ],
+  "hexTile": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "cedarPanel": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "darkPanel": [
+    "color",
+    "normal",
+    "roughness"
   ]
 }
