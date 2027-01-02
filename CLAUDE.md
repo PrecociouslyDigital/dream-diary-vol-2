@@ -52,8 +52,8 @@ This is a personal project, so work directly on `main`. Commit and push at each 
 - **A dream's details**: write them in `BRIEF.md` in the dream's folder. Include the dream in the dreamer's words, which shots are approved, and what they said about the full game.
 - **A prop the dreamer may want to move**: add it with `place`, which gives it a name.
 - **A prop that gets knocked over**: list it in the scene's `loose`. The wet floor sign in the shop is one.
-- **Something the player can do**: add it to `src/engine/actions.ts` with its usual key, and to each list in `TOGETHER` that it belongs to. Then call `player.take` or `player.isDoing`. The menu lists an action once the player has done it, so only ask about what the scene uses.
-- **A pistol**: use `loadPistol` from `src/engine/pistol/pistol.ts`. Its `update` returns what the pistol did that frame, and the dream decides what a shot means. Add `PISTOL_SOUNDS` to the dream's sounds.
+- **Something the player can do**: add it to `src/engine/actions.ts` with its usual key. Make the scene with `sceneWith`, which takes a list of its actions, and ask about them with `player.take` or `player.isDoing`. A scene that asks about anything else does not compile. Two actions in one scene can't share a key. Walking, leaning and so on come from the scene's `gait`.
+- **A pistol**: use `loadPistol` from `src/engine/pistol/pistol.ts`. Its `update` returns what the pistol did that frame, and the dream decides what a shot means. Add `PISTOL_SOUNDS` to the dream's sounds, and `PISTOL_ACTIONS` to the scene's actions.
 - **A sound that repeats**: cut it with `seconds` and `isLoop` in the manifest, which hides the join.
 
 Only use CC0 and CC-BY assets. Avoid models of characters and brands that belong to someone else. Freesound sometimes refuses searches, so leave gaps between them. Objaverse downloads come from Hugging Face, which limits anonymous requests, so the environment needs a Hugging Face token.

@@ -24,6 +24,7 @@ const seatAt = (along: number): Shot => {
 /** A ride down the river towards the arch. The passenger can look around, and stays in their seat. */
 export const ride: DreamScene = {
   name: 'ride',
+  gait: { walk: 0, run: 0, runBy: 'holding', bob: 'gentle' },
   shot: seatAt(RIDE.from),
   picturedAt: 0.05,
   closeUps: { oar: { shot: { ...seatAt(RIDE.from), yaw: seatAt(RIDE.from).yaw - 120, pitch: -18 }, picturedAt: 1 }, later: { shot: seatAt(RIDE.from), picturedAt: 60 } },
@@ -32,7 +33,6 @@ export const ride: DreamScene = {
     return {
       ...world,
       solids: [{ centre: [0, SEAT.feet - 0.5, seatAt(RIDE.from).feet[2]], size: [4000, 1, 4000] }],
-      gait: { walk: 0, run: 0, runBy: 'holding', bob: 'gentle' },
       begin() {
         gondola.visible = outside.visible = below.visible = true
         mirrorStill(false)

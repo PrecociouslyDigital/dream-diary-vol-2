@@ -1,6 +1,6 @@
 import { MathUtils, Matrix4, Vector3, type PerspectiveCamera, type Quaternion } from 'three'
 import type { Shot } from './dream.ts'
-import type { Action } from './actions.ts'
+import { walkingActions, type Action } from './actions.ts'
 import { keys, type Controls } from './controls.ts'
 import { settings } from './settings.ts'
 import { Body, type Gate, type Leap, type Loose, type Mound, type Solid, type Surface, type Tossed } from './physics.ts'
@@ -28,6 +28,9 @@ export type Gait = {
   lean?: { reach: number; tilt: number }
   bob: 'gentle' | 'blocky'
 }
+/** Someone in a scene where they can do `A`, as well as walk. A scene can't ask whether they are doing anything else. */
+export type PlayerFor<A extends Action = never> = Omit<Player, 'take' | 'isDoing'> & { readonly take: (action: A) => number; readonly isDoing: (action: A) => boolean }
+
 export const STROLL: Gait = { walk: 2.6, run: 5, runBy: 'holding', bob: 'gentle' }
 
 /** Someone sitting down, who can only look around. */
@@ -50,6 +53,7 @@ export class Player {
   readonly #listeners = new AbortController()
   readonly #velocity = new Vector3()
   readonly #gait: Gait
+  readonly #walking: ReadonlySet<Action>
   #fov: number
   readonly #glanceFov: number
   readonly #slid = { x: 0, y: 0 }
@@ -76,11 +80,12 @@ export class Player {
   /** Steps taken, including a fraction of the current one. */
   #paces = 0
 
-  constructor(camera: PerspectiveCamera, canvas: HTMLElement, place: { solids: readonly (Solid | Mound)[]; gates?: readonly Gate[]; loose?: readonly Loose[]; gait?: Gait }, shot: Shot, controls: Controls, waking?: Waking) {
+  constructor(camera: PerspectiveCamera, canvas: HTMLElement, place: { solids: readonly (Solid | Mound)[]; gates?: readonly Gate[]; loose?: readonly Loose[] }, gait: Gait, shot: Shot, controls: Controls, waking?: Waking) {
     this.#camera = camera
     this.#controls = controls
     controls.forget()
-    this.#gait = place.gait ?? STROLL
+    this.#gait = gait
+    this.#walking = new Set(walkingActions(gait))
     this.#eyes = this.#gait.seat?.eyes ?? EYES
     this.#fov = shot.fov
     this.#body = new Body(place.solids, shot.feet, place.gates, place.loose)
@@ -129,14 +134,13 @@ export class Player {
     return notches
   }
 
-  get isCreeping(): boolean { return this.#gait.creep !== undefined && this.isDoing('sneak') }
+  get isCreeping(): boolean { return this.#isMoving('sneak') }
   get isRunning(): boolean {
-    const { runBy, run, walk } = this.#gait
-    if (run === walk || this.isCreeping) return false
-    if (runBy === 'holding') return this.isDoing('run')
+    if (this.isCreeping) return false
+    if (this.#isMoving('run')) return true
     // Ctrl+W closes the tab, unless the game is full screen and the browser lets it keep the shortcut.
     const isSafe = document.fullscreenElement !== null || !keys.value.sprint.includes('Control')
-    return this.#isRunning || (isSafe && this.isDoing('sprint'))
+    return this.#isRunning || (isSafe && this.#isMoving('sprint'))
   }
 
   get feet(): Vector3 { return this.#body.feet }
@@ -152,7 +156,9 @@ export class Player {
   /** Whole steps taken. It goes up as a foot lands. */
   get steps(): number { return Math.floor(this.#paces) }
 
-  #axis(minus: Action, plus: Action) { return Number(this.isDoing(plus)) - Number(this.isDoing(minus)) }
+  /** Ignores what this gait can't do, so that the menu doesn't list it. */
+  #isMoving(action: Action) { return this.#walking.has(action) && this.isDoing(action) }
+  #axis(minus: Action, plus: Action) { return Number(this.#isMoving(plus)) - Number(this.#isMoving(minus)) }
 
   /** Moves the eyes to one side, as far as the walls allow. */
   #leanOver({ reach, tilt }: NonNullable<Gait['lean']>) {
@@ -187,8 +193,7 @@ export class Player {
 
   update(seconds: number) {
     if (this.#isSwept) return this.#body.rest(seconds)
-    const { walk, run, creep, leap, seat, lean } = this.#gait
-    const canWalk = walk > 0
+    const { walk, run, creep, leap, seat } = this.#gait
     this.#sinceTap += seconds
     if (this.#gait.runBy === 'double tap') {
       if (!this.isDoing('forwards')) this.#isRunning = false
@@ -199,19 +204,19 @@ export class Player {
     const pace = this.isCreeping && creep ? creep.speed : this.isRunning ? run : walk
     const ease = 1 - Math.exp(-14 * seconds)
     this.#eyes += ((this.isCreeping && creep ? creep.eyes : seat?.eyes ?? EYES) - this.#eyes) * ease
-    if (lean) this.#lean += (this.#axis('lean left', 'lean right') - this.#lean) * (1 - Math.exp(-11 * seconds))
+    this.#lean += (this.#axis('lean left', 'lean right') - this.#lean) * (1 - Math.exp(-11 * seconds))
     const isStretched = this.#gait.runBy === 'double tap' && this.isRunning
     this.#glance = MathUtils.clamp(this.#glance + (this.isLookingDown ? seconds / SECONDS_TO_LOOK.down : -seconds / SECONDS_TO_LOOK.up), 0, 1)
     this.#stretch += ((isStretched ? 1.12 : 1) - this.#stretch) * ease
     this.#camera.fov = MathUtils.lerp(this.#fov * this.#stretch - this.narrowedBy, this.#glanceFov, this.glance)
     this.#camera.updateProjectionMatrix()
-    const wanted = new Vector3(canWalk ? this.#axis('left', 'right') : 0, 0, canWalk ? this.#axis('forwards', 'backwards') : 0)
+    const wanted = new Vector3(this.#axis('left', 'right'), 0, this.#axis('forwards', 'backwards'))
       .clampLength(0, 1)
       .multiplyScalar(pace)
       .applyAxisAngle(new Vector3(0, 1, 0), this.#yaw)
     this.#velocity.lerp(wanted, 1 - Math.exp(-10 * seconds))
     const before = this.feet.clone()
-    this.#body.walk(this.#velocity, seconds, leap && this.isDoing('jump') ? leap : undefined)
+    this.#body.walk(this.#velocity, seconds, this.#isMoving('jump') ? leap : undefined)
     const moved = Math.hypot(this.feet.x - before.x, this.feet.z - before.z)
     this.#walked += moved
     if (this.#body.isGrounded) this.#paces += moved / (this.#gait.bob === 'blocky' ? BLOCKY_BOB.metresPerStep : this.isRunning ? GENTLE_STRIDE.run : GENTLE_STRIDE.walk)

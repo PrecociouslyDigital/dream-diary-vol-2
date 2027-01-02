@@ -2,7 +2,7 @@ import { AnimationMixer, BoxGeometry, Group, MathUtils, Mesh, MeshBasicMaterial,
 import { match } from 'ts-pattern'
 import { actor } from '../../engine/assets.ts'
 import { rest } from '../../engine/pace.ts'
-import type { Player } from '../../engine/player.ts'
+import type { PlayerFor } from '../../engine/player.ts'
 import { isBehindShelves } from './shop-plan.ts'
 
 type Doing =
@@ -158,7 +158,7 @@ export const cashier = async (counter: Vector3) => {
   woman.position.copy(counter)
   return {
     body: woman,
-    update(player: Player) {
+    update(player: PlayerFor) {
       stand()
       face(player.feet)
     },
@@ -205,7 +205,7 @@ export const panHolder = async (spots: { beside: Vector3; pan: Vector3; grip: ()
       tilt = 0
     },
     /** How far she has turned the pan, from 0 to 1. */
-    update(seconds: number, player: Player): number {
+    update(seconds: number, player: PlayerFor): number {
       const ahead = flat(player.looking).normalize()
       const toPan = flat(spots.pan.clone().sub(player.feet))
       const isLooking = toPan.length() < NEAR_PAN && toPan.normalize().dot(ahead) > 0.6

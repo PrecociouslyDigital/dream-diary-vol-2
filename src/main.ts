@@ -2,17 +2,18 @@ import { KEEPS_GROUND } from './engine/afterimage.ts'
 import { Box3, Vector3 } from 'three'
 import { match } from 'ts-pattern'
 import { namesUsedBy, watchDownloads } from './engine/assets.ts'
-import type { Carried, CloseUp, Dream, DreamScene, From, Shot, Visit, World } from './engine/dream.ts'
+import type { Carried, CloseUp, Dream, AnyScene, From, Shot, Visit, World } from './engine/dream.ts'
 import { startPhysics } from './engine/physics.ts'
-import { actionsFor, keyOf } from './engine/actions.ts'
+import { actionsFor, clash, keyOf, USUAL_KEYS, type Action } from './engine/actions.ts'
 import { keys, learn, NO_CONTROLS, watchControls, type Controls } from './engine/controls.ts'
-import { Player, type Waking } from './engine/player.ts'
+import { Player, STROLL, type Waking } from './engine/player.ts'
 import { lineUp, loadInTurn } from './engine/lineup.ts'
 import { loadingScreen } from './engine/loading-screen.ts'
 import { rest, setPace } from './engine/pace.ts'
 import { leave, nextDream, openingDream, readProgress } from './engine/progress.ts'
 import { load, save } from './engine/saved.ts'
 import { allowSound, loadSounds, pauseSound } from './engine/sound.ts'
+import { actionsIn } from './engine/scene.ts'
 import { Stage } from './engine/stage.ts'
 import { hush, tickSubtitles } from './engine/subtitles.ts'
 import { frameSeconds } from './engine/time.ts'
@@ -24,19 +25,23 @@ const STEP = 1 / 60
 const canvas = document.querySelector('canvas')!
 const query = new URLSearchParams(location.search)
 const stage = new Stage(canvas)
+const together = dreams.flatMap(({ scenes }) => scenes.map(actionsIn))
+if (import.meta.env.DEV) for (const scene of together) for (const a of scene) for (const b of scene) {
+  if (clash(together, a, b) && USUAL_KEYS[a].some(key => (USUAL_KEYS[b] as readonly string[]).includes(key))) throw new Error(`"${a}" and "${b}" usually share a key, but one scene has both`)
+}
 const controls = watchControls(() => document.pointerLockElement === canvas)
 
-const enter = (world: World, shot: Shot, { waking, from = 'before', by = controls }: { waking?: Waking | undefined; from?: From; by?: Controls } = {}): { player: Player; visit: Visit } => {
+const enter = ({ gait = STROLL }: AnyScene, world: World<Action>, shot: Shot, { waking, from = 'before', by = controls }: { waking?: Waking | undefined; from?: From; by?: Controls } = {}): { player: Player; visit: Visit<Action> } => {
   const visit = world.begin(from)
   stage.show(world)
-  const player = new Player(stage.camera, canvas, world, shot, by, waking)
+  const player = new Player(stage.camera, canvas, world, gait, shot, by, waking)
   visit.update(0, player)
   return { player, visit }
 }
 
-const takePicture = async (name: string, scene: DreamScene, { shot, picturedAt, taps = {} }: CloseUp) => {
+const takePicture = async (name: string, scene: AnyScene, { shot, picturedAt, taps = {} }: CloseUp) => {
   const world = await scene.load(stage)
-  const { player, visit } = enter(world, shot)
+  const { player, visit } = enter(scene, world, shot)
   stage.renderer.shadowMap.needsUpdate = true
   const due = Object.entries(taps).map(([second, action]) => ({ second: Number(second), action }))
   for (let t = 0; t < picturedAt; t += STEP) {
@@ -49,16 +54,16 @@ const takePicture = async (name: string, scene: DreamScene, { shot, picturedAt, 
   stage.render(STEP)
   stage.render(STEP)
   canvas.classList.add('awake')
-  if (import.meta.env.DEV) await letToolsLook(world)
+  if (import.meta.env.DEV) await letToolsLook(scene, world)
   document.documentElement.dataset['pictured'] = name
 }
 
 /** Lets `npm run shoot` move the camera, and `npm run overlaps` search the scene. */
-const letToolsLook = async (world: World) => {
+const letToolsLook = async (scene: AnyScene, world: World<Action>) => {
   const { findOverlaps } = await import('./engine/overlaps.ts')
   Object.assign(window, {
     lookFrom(x: number, y: number, z: number, yaw: number, pitch = 0, fov = 65, at = 0) {
-      const { player, visit } = enter(world, { feet: [x, y, z], yaw, pitch, fov })
+      const { player, visit } = enter(scene, world, { feet: [x, y, z], yaw, pitch, fov })
       for (let t = 0; t < at; t += STEP) visit.update(STEP, player)
       for (let i = 0; i < 2; i++) stage.render(STEP)
       player.dispose()
@@ -123,7 +128,7 @@ const letGo = () => {
   kept = undefined
   stage.afterimage = undefined
 }
-const look = (seconds: number, world: World, { glance }: Player) => {
+const look = (seconds: number, world: World<Action>, { glance }: Player) => {
   if (glance === 0) letGo()
   const carried = kept ?? world.carried
   carried?.update(seconds, glance)
@@ -131,7 +136,7 @@ const look = (seconds: number, world: World, { glance }: Player) => {
   stage.afterimage?.drawIn(glance)
 }
 
-const live = (world: World, visit: Visit, player: Player) => new Promise<Ending>(end => {
+const live = (world: World<Action>, visit: Visit<Action>, player: Player) => new Promise<Ending>(end => {
   let last: number | undefined
   const frame = (now: number) => {
     const seconds = frameSeconds(last ?? now, now)
@@ -155,7 +160,7 @@ const live = (world: World, visit: Visit, player: Player) => new Promise<Ending>
   frame(performance.now())
 })
 
-const listenForNudging = (world: World, signal: AbortSignal) => {
+const listenForNudging = (world: World<Action>, signal: AbortSignal) => {
   let stop: (() => void) | undefined
   if (import.meta.env.DEV) addEventListener('keydown', async e => {
     if (e.code !== 'Backquote') return
@@ -168,18 +173,18 @@ const listenForNudging = (world: World, signal: AbortSignal) => {
   }, { signal })
 }
 
-type Ready = { world: World; uses: ReadonlySet<string> }
+type Ready = { world: World<Action>; uses: ReadonlySet<string> }
 /** Another scene may be playing, so this one gets none of the player's keys. */
-const seeFrom = (world: World, shot: Shot) => enter(world, shot, { by: NO_CONTROLS }).player.dispose()
-const dreamOf = (scene: DreamScene) => dreams.find(d => d.scenes.includes(scene))!
-const loadedWith = (scene: DreamScene): readonly DreamScene[] => {
+const seeFrom = (scene: AnyScene, world: World<Action>, shot: Shot) => enter(scene, world, shot, { by: NO_CONTROLS }).player.dispose()
+const dreamOf = (scene: AnyScene) => dreams.find(d => d.scenes.includes(scene))!
+const loadedWith = (scene: AnyScene): readonly AnyScene[] => {
   const { isShared, scenes } = dreamOf(scene)
   return isShared ? scenes.toReversed() : [scene]
 }
 
 /** Loads a scene, and any that share with it, and draws them so that entering is instant. Another scene may be playing meanwhile. */
-const loadScene = async (wanted: DreamScene): Promise<ReadonlyMap<DreamScene, Ready>> => {
-  const worlds = new Map<DreamScene, World>()
+const loadScene = async (wanted: AnyScene): Promise<ReadonlyMap<AnyScene, Ready>> => {
+  const worlds = new Map<AnyScene, World<Action>>()
   const { sounds } = dreamOf(wanted)
   const uses = await namesUsedBy(async () => {
     const heard = loadSounds(sounds)
@@ -190,7 +195,7 @@ const loadScene = async (wanted: DreamScene): Promise<ReadonlyMap<DreamScene, Re
       loadingScreen.fill(scene, 0.5)
       await stage.send(world, done => loadingScreen.fill(scene, 0.5 + done * 0.4))
       stage.aside(() => {
-        seeFrom(world, scene.shot)
+        seeFrom(scene, world, scene.shot)
         stage.warm(world)
       })
       loadingScreen.fill(scene, 1)
@@ -203,7 +208,7 @@ const loadScene = async (wanted: DreamScene): Promise<ReadonlyMap<DreamScene, Re
 const loader = loadInTurn(loadScene)
 
 /** Returns the first scene once all are ready, showing the loading screen if it has to wait. */
-const arriveAt = async (...scenes: readonly [DreamScene, ...DreamScene[]]): Promise<Ready> => {
+const arriveAt = async (...scenes: readonly [AnyScene, ...AnyScene[]]): Promise<Ready> => {
   if (scenes.some(scene => !loader.get(scene))) {
     setPace('waiting')
     loadingScreen.show(scenes.flatMap(loadedWith))
@@ -223,7 +228,7 @@ const dreamThrough = async ({ scenes }: Dream, from: { scene: number; shot: Shot
     creditDream(uses)
     // Ignores skips made on the loading screen.
     wantsToSkip = false
-    const { player, visit } = enter(world, shot, { waking, from: came })
+    const { player, visit } = enter(scene, world, shot, { waking, from: came })
     if (waking) stage.afterimage?.lay(stage.camera, player.feet)
     waking = undefined
     stage.renderer.shadowMap.needsUpdate = true
@@ -275,10 +280,10 @@ const play = async () => {
   const chooseNext = () => called(nextDream(names, leave(names, progress, dream.name), Math.random()))
   let next = chooseNext()
   const lookAhead = () => lineUp(dreams, { dream, scene: from.scene, next })
-  const [first, second = first] = lookAhead() as [DreamScene, ...DreamScene[]]
+  const [first, second = first] = lookAhead() as [AnyScene, ...AnyScene[]]
   loader.expect(lookAhead())
   const { world } = await arriveAt(first, second)
-  seeFrom(world, from.shot)
+  seeFrom(first, world, from.shot)
   stage.renderer.shadowMap.needsUpdate = true
   stage.render(STEP)
   loadingScreen.hide()
@@ -289,6 +294,7 @@ const play = async () => {
   pauseWhenLeftAlone()
   canvas.addEventListener('click', () => { if (!isNudging) void canvas.requestPointerLock() })
   showOverlay({
+    together,
     resume: () => void resume(),
     skip() {
       wantsToSkip = true

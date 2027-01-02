@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { keepTrying } from '../src/engine/download.ts'
-import type { Dream, DreamScene } from '../src/engine/dream.ts'
+import type { Dream, AnyScene } from '../src/engine/dream.ts'
 import { lineUp, loadInTurn } from '../src/engine/lineup.ts'
 
-const scene = (name: string) => ({ name }) as DreamScene
+const scene = (name: string) => ({ name }) as AnyScene
 const dream = (name: string, first: string, ...rest: string[]): Dream => ({ name, scenes: [scene(first), ...rest.map(scene)], sounds: [] })
 const DREAMS = [dream('one', 'a'), dream('two', 'b', 'c'), dream('three', 'd', 'e', 'f')]
 

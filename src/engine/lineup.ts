@@ -1,7 +1,7 @@
-import type { Dream, DreamScene } from './dream.ts'
+import type { Dream, AnyScene } from './dream.ts'
 
 /** Every scene, starting with the ones the player will reach soonest. */
-export const lineUp = (dreams: readonly Dream[], { dream, scene, next }: { dream: Dream; scene: number; next: Dream }): DreamScene[] => [...new Set([
+export const lineUp = (dreams: readonly Dream[], { dream, scene, next }: { dream: Dream; scene: number; next: Dream }): AnyScene[] => [...new Set([
   ...dream.scenes.slice(scene), ...next.scenes, ...dreams.flatMap(d => d.scenes),
 ])]
 

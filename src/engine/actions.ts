@@ -1,3 +1,5 @@
+import type { Gait } from './player.ts'
+
 /**
  * Everything the player can do with a key or a mouse button, and its usual keys.
  * A key is named by its place on the keyboard, such as `KeyW`, or is `Mouse0` and so on. `Alt+KeyR` is R while Alt is down.
@@ -14,26 +16,28 @@ export type Action = keyof typeof USUAL_KEYS
 export const ACTIONS = Object.keys(USUAL_KEYS) as readonly Action[]
 export type Keys = Readonly<Record<Action, readonly string[]>>
 
-/** Actions in the same list come up together, so they can't share a key. */
-const TOGETHER: readonly (readonly Action[])[] = [
-  ['forwards', 'backwards', 'left', 'right', 'run', 'lean left', 'lean right', 'fire', 'aim', 'magazine', 'press check', 'pause'],
-  ['forwards', 'backwards', 'left', 'right', 'sprint', 'sneak', 'jump', 'hit', 'use', 'pause'],
-  ['forwards', 'backwards', 'left', 'right', 'run', 'phone', 'touch', 'pause'],
-  ['forwards', 'backwards', 'left', 'right', 'run', 'phone', 'use', 'pause'],
+/** The ways someone can move in a scene need these. */
+export const walkingActions = ({ walk, run, runBy, creep, leap, lean }: Gait): Action[] => [
+  ...walk > 0 ? ['forwards', 'backwards', 'left', 'right'] as const : [],
+  ...run === walk ? [] : runBy === 'holding' ? ['run'] as const : ['sprint'] as const,
+  ...creep ? ['sneak'] as const : [], ...leap ? ['jump'] as const : [], ...lean ? ['lean left', 'lean right'] as const : [],
 ]
+
+/** What can be done in each scene. Actions in one scene each need a key of their own, and any others can share. */
+export type Together = readonly (readonly Action[])[]
 /** Whether two actions can't share a key. */
-export const clash = (a: Action, b: Action) => a !== b && TOGETHER.some(group => group.includes(a) && group.includes(b))
+export const clash = (together: Together, a: Action, b: Action) => a !== b && together.some(scene => scene.includes(a) && scene.includes(b))
 
 const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter => `Key${letter}`)
-const isFree = (keys: Keys, action: Action, key: string) => !ACTIONS.some(other => clash(action, other) && keys[other].includes(key))
+const isFree = (together: Together, keys: Keys, action: Action, key: string) => !ACTIONS.some(other => clash(together, action, other) && keys[other].includes(key))
 
 /** Gives an action one new key. Another action that needs the same key keeps its spare one, or gets the old key in return. */
-export const rebind = (keys: Keys, action: Action, key: string): Keys => {
-  const losers = ACTIONS.filter(other => clash(action, other) && keys[other].includes(key))
+export const rebind = (together: Together, keys: Keys, action: Action, key: string): Keys => {
+  const losers = ACTIONS.filter(other => clash(together, action, other) && keys[other].includes(key))
   return losers.reduce<Keys>((now, loser) => {
     const spare = now[loser].filter(k => k !== key)
     if (spare.length > 0) return { ...now, [loser]: spare }
-    const free = [...keys[action], ...USUAL_KEYS[loser], ...LETTERS].find(k => k !== key && isFree({ ...now, [loser]: [] }, loser, k))
+    const free = [...keys[action], ...USUAL_KEYS[loser], ...LETTERS].find(k => k !== key && isFree(together, { ...now, [loser]: [] }, loser, k))
     return { ...now, [loser]: [free ?? key] }
   }, { ...keys, [action]: [key] })
 }

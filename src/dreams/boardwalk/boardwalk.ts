@@ -2,7 +2,8 @@ import {
   BackSide, BoxGeometry, BufferAttribute, Color, DoubleSide, Fog, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SphereGeometry,
   type Texture,
 } from 'three'
-import type { DreamScene, Metres } from '../../engine/dream.ts'
+import type { Metres } from '../../engine/dream.ts'
+import { sceneWith } from '../../engine/scene.ts'
 import { dice } from '../../engine/kit.ts'
 import { rest } from '../../engine/pace.ts'
 import type { Gait } from '../../engine/player.ts'
@@ -184,7 +185,8 @@ const FOG_RANGE = { clear: [80, 188], thick: [20, 62] } as const
 const SECONDS_PER_HIT = 0.2
 const MINECRAFT: Gait = { walk: 4.317, run: 5.612, runBy: 'double tap', creep: { speed: 1.295, eyes: 1.27 }, leap: { speed: 8.4, gravity: -28 }, bob: 'blocky' }
 
-export const boardwalk: DreamScene = {
+export const boardwalk = sceneWith(['hit', 'use'], {
+  gait: MINECRAFT,
   name: 'boardwalk',
   shot: { feet: HOME, yaw: -3, pitch: -3, fov: 72 },
   picturedAt: 0,
@@ -227,7 +229,6 @@ export const boardwalk: DreamScene = {
       held: hand.scene,
       solids: planSolids(),
       gates: doors,
-      gait: MINECRAFT,
       look: { film: 'none' },
       begin() {
         let [time, stepped, sinceHit, farthest] = [0, 0, 1, 0]
@@ -277,4 +278,4 @@ export const boardwalk: DreamScene = {
       },
     }
   },
-}
+})

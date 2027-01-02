@@ -1,13 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ACTIONS, actionsFor, clash, keyOf, nameOf, readKeys, readKnown, rebind, USUAL_KEYS, type Keys } from '../src/engine/actions.ts'
+import { ACTIONS, actionsFor, clash, keyOf, nameOf, readKeys, readKnown, rebind, USUAL_KEYS, walkingActions, type Keys, type Together } from '../src/engine/actions.ts'
+import { sitting, STROLL } from '../src/engine/player.ts'
 import { dice } from '../src/engine/kit.ts'
 
 const USUAL = readKeys(null)
+/** Like the scenes in the game: one with a pistol, one to fight in, and one with a phone. */
+const TOGETHER: Together = [
+  [...walkingActions({ ...STROLL, lean: { reach: 1, tilt: 1 } }), 'fire', 'aim', 'magazine', 'press check', 'pause'],
+  [...walkingActions({ ...STROLL, runBy: 'double tap', creep: { speed: 1, eyes: 1 }, leap: { speed: 1, gravity: 1 } }), 'hit', 'use', 'pause'],
+  [...walkingActions(STROLL), 'phone', 'touch', 'use', 'pause'],
+]
 const SOME_KEYS = ['KeyQ', 'KeyR', 'Alt+KeyR', 'Shift', 'Mouse0', 'Mouse2', 'Tab', 'KeyZ', 'ArrowUp', 'Alt'] as const
 
 /** Pairs of actions that share a key they both need. */
-const clashes = (keys: Keys) => ACTIONS.flatMap(a => ACTIONS.filter(b => clash(a, b) && keys[a].some(key => keys[b].includes(key))).map(b => `${a} and ${b}`))
+const clashes = (keys: Keys) => ACTIONS.flatMap(a => ACTIONS.filter(b => clash(TOGETHER, a, b) && keys[a].some(key => keys[b].includes(key))).map(b => `${a} and ${b}`))
 
 test('however keys are changed, everything has one, and nothing clashes', () => {
   assert.deepEqual(clashes(USUAL), [])
@@ -16,7 +23,7 @@ test('however keys are changed, everything has one, and nothing clashes', () => 
     let keys = USUAL
     for (let n = 0; n < 12; n++) {
       const [action, key] = [ACTIONS[Math.floor(random.between(0, ACTIONS.length))]!, random.pick(SOME_KEYS)]
-      keys = rebind(keys, action, key)
+      keys = rebind(TOGETHER, keys, action, key)
       assert.deepEqual(keys[action], [key])
       assert.deepEqual(clashes(keys), [])
       assert.ok(ACTIONS.every(a => keys[a].length > 0))
@@ -26,9 +33,9 @@ test('however keys are changed, everything has one, and nothing clashes', () => 
 })
 
 test('actions that never come up together can share a key', () => {
-  assert.deepEqual(rebind(USUAL, 'fire', 'KeyF').hit, USUAL_KEYS.hit)
-  assert.deepEqual(rebind(USUAL, 'phone', 'KeyR').magazine, USUAL_KEYS.magazine)
-  const swapped = rebind(USUAL, 'lean left', 'KeyR')
+  assert.deepEqual(rebind(TOGETHER, USUAL, 'fire', 'KeyF').hit, USUAL_KEYS.hit)
+  assert.deepEqual(rebind(TOGETHER, USUAL, 'phone', 'KeyR').magazine, USUAL_KEYS.magazine)
+  const swapped = rebind(TOGETHER, USUAL, 'lean left', 'KeyR')
   assert.deepEqual([swapped['lean left'], swapped.magazine], [['KeyR'], ['KeyQ']])
 })
 
@@ -51,4 +58,9 @@ test('saved nonsense turns back into the usual keys', () => {
   for (const saved of [null, 3, 'x', [], { fire: 'KeyF', aim: [], run: [4], jump: null }]) assert.deepEqual(readKeys(saved), USUAL)
   assert.deepEqual(readKnown(['fire', 'fly', 3]), new Set(['fire']))
   assert.deepEqual(readKnown({}), new Set())
+})
+
+test('someone who can only sit has nothing to press', () => {
+  assert.deepEqual(walkingActions(sitting({ eyes: 1, turns: 90 })), [])
+  assert.deepEqual(walkingActions(STROLL), ['forwards', 'backwards', 'left', 'right', 'run'])
 })

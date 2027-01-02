@@ -4,7 +4,7 @@ import {
 } from 'three'
 import type { Metres } from '../../engine/dream.ts'
 import { dice } from '../../engine/kit.ts'
-import type { Player } from '../../engine/player.ts'
+import type { PlayerFor } from '../../engine/player.ts'
 
 export type Box = { from: Metres; to: Metres }
 const REACH = 4.5
@@ -130,7 +130,7 @@ export const buildHand = () => {
   return {
     scene,
     swing() { swing = startSwing(swing) },
-    update(seconds: number, player: Player) {
+    update(seconds: number, player: PlayerFor) {
       for (sinceTick += seconds; sinceTick >= TICK; sinceTick -= TICK) swing = tickSwing(swing)
       const { yaw, pitch } = player.pose
       lag ??= { yaw, pitch }

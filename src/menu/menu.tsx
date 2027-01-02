@@ -2,6 +2,7 @@ import { signal } from '@preact/signals'
 import { render } from 'preact'
 import { match } from 'ts-pattern'
 import credits from '../credits.json'
+import type { Together } from '../engine/actions.ts'
 import { fillScreen } from '../engine/fullscreen.ts'
 import { settings, type Setting } from '../engine/settings.ts'
 import { subtitle } from '../engine/subtitles.ts'
@@ -51,8 +52,8 @@ const Credits = () => {
   )
 }
 
-type Actions = { resume(): void; skip(): void }
-const Menu = ({ resume, skip }: Actions) => {
+type Actions = { resume(): void; skip(): void; together: Together }
+const Menu = ({ resume, skip, together }: Actions) => {
   const open = (wanted: Page) => () => { page.value = page.value === wanted ? 'menu' : wanted }
   return (
     <div class="menu" onClick={e => { if (e.target === e.currentTarget) resume() }}>
@@ -68,7 +69,7 @@ const Menu = ({ resume, skip }: Actions) => {
         </div>}
         <button onClick={open('credits')}>credits</button>
       </nav>
-      {page.value === 'options' && <Keys />}
+      {page.value === 'options' && <Keys together={together} />}
       {page.value === 'credits' && <Credits />}
     </div>
   )

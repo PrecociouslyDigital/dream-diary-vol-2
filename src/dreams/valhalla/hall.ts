@@ -125,6 +125,7 @@ const AT_HIM = { ...START, yaw: -42, pitch: -4 } as const
 
 export const meadHall: DreamScene = {
   name: 'meadhall',
+  gait: sitting(PLAYER),
   shot: START,
   picturedAt: 1,
   closeUps: {
@@ -170,7 +171,6 @@ export const meadHall: DreamScene = {
     return {
       scene,
       solids: [{ centre: [PLAYER.x, FLOOR - 0.5, PLAYER.z], size: [4, 1, 4] }],
-      gait: sitting(PLAYER),
       beams: { sun, colour: new Color(1, 0.7, 0.38).multiplyScalar(1.6), density: 0.03, steps: 64, sky: new Color(1, 1, 1), period: 60, corner: -30 },
       look: { film: 'video', exposure: 1.1, bloom: 0.35, grain: 0.06, vignette: 0.4, saturation: 0.12, contrast: 0.12, fringe: 0.0005 },
       begin() {

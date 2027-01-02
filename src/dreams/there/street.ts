@@ -1,6 +1,6 @@
 import { BackSide, Color, CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Fog, Group, HemisphereLight, InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Scene, Shape, Vector2, Vector3, type Object3D, type Texture } from 'three'
 import { material, model, sky } from '../../engine/assets.ts'
-import type { DreamScene } from '../../engine/dream.ts'
+import { sceneWith } from '../../engine/scene.ts'
 import { Batch, block, dice, matrix, scatter, within, type Placement } from '../../engine/kit.ts'
 import { castOnce, reflectionsAt, shareShadows } from '../../engine/light.ts'
 import { rest } from '../../engine/pace.ts'
@@ -165,7 +165,7 @@ const RATTLE = 0.8
 
 const START = { feet: [-31.4, 0, -7], yaw: -88, pitch: 4, fov: 74 } as const
 
-export const brownstones: DreamScene = {
+export const brownstones = sceneWith(['phone', 'touch', 'use'], {
   name: 'brownstones',
   shot: START,
   picturedAt: 0,
@@ -313,4 +313,4 @@ export const brownstones: DreamScene = {
       },
     }
   },
-}
+})

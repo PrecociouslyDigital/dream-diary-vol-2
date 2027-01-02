@@ -1,8 +1,9 @@
 import { Euler, Group, MathUtils, PointLight, Quaternion, Vector3, type Object3D } from 'three'
 import { match } from 'ts-pattern'
 import type { SoundId } from '../../../assets.manifest.ts'
+import type { Action } from '../actions.ts'
 import type { Solid } from '../physics.ts'
-import type { Player } from '../player.ts'
+import type { PlayerFor } from '../player.ts'
 import { playAt, playSound } from '../sound.ts'
 import { IDLE, loaded, operate, slideAt, type Handling, type Pistol, type PistolEvent } from './action.ts'
 import { buildBlast } from './blast.ts'
@@ -12,6 +13,9 @@ import { goesOff } from './mishap.ts'
 import { FULL, MAGAZINE_BOXES, MUZZLE, PISTOL_BOXES, PORT } from './measure.ts'
 import { loadPistolModel } from './model.ts'
 
+/** Pass these to `sceneWith` for any scene with a pistol in it. */
+export const PISTOL_ACTIONS = ['fire', 'aim', 'magazine', 'press check'] as const satisfies readonly Action[]
+type PistolAction = (typeof PISTOL_ACTIONS)[number]
 /** List these in the `sounds` of any dream with a pistol in it. */
 export const PISTOL_SOUNDS = ['gunshot', 'slideBack', 'slideForward', 'magazineOut', 'magazineIn', 'pistolLands', 'pistolBounces', 'pistolSettles'] as const satisfies readonly SoundId[]
 
@@ -60,7 +64,7 @@ const spring = (stiffness: number, damping: number) => {
   }
 }
 
-const listen = (player: Player): Handling & { isAiming: boolean } => ({
+const listen = (player: PlayerFor<PistolAction>): Handling & { isAiming: boolean } => ({
   isFiring: player.take('fire') > 0, isAiming: player.isDoing('aim'),
   isSwapping: player.take('magazine') > 0, isChecking: player.take('press check') > 0, isHolding: player.isDoing('press check'),
 })
@@ -105,7 +109,7 @@ export const loadPistol = async () => {
   const display = () => show({ slide: slideAt(now.pistol), trigger: now.trigger, rounds: now.pistol.magazine.rounds, isLoaded: now.pistol.isLoaded })
 
   /** The pistol has weight. It hangs back when the player turns or sets off, and swings past when they stop. */
-  const trail = (player: Player, seconds: number) => {
+  const trail = (player: PlayerFor, seconds: number) => {
     const { yaw, pitch } = player.pose
     const { sway, last } = now
     const feet = player.feet.clone()
@@ -121,7 +125,7 @@ export const loadPistol = async () => {
     for (const swing of [sway.yaw, sway.pitch, sway.side, sway.rise, now.kick.up, now.kick.back]) swing.settle(seconds)
   }
 
-  const floating = (player: Player): Pose => {
+  const floating = (player: PlayerFor): Pose => {
     const { aim, pistol, sway, kick, clock } = now
     const steadiness = 1 - aim * 0.7
     const held = holdAt({ aim, out: pistol.magazine.out, peek: slideAt(pistol).peek })
@@ -138,7 +142,7 @@ export const loadPistol = async () => {
     return { at: held.at.add(drift), turn: swing.multiply(held.turn) }
   }
 
-  const shoot = (player: Player, at: Pose) => {
+  const shoot = (player: PlayerFor, at: Pose) => {
     const [muzzle, way] = [within(at, { at: MUZZLE, turn: new Quaternion() }).at, new Vector3(0, 0, -1).applyQuaternion(at.turn)]
     // Starts at the grip, in case the muzzle is touching something.
     blast.fire(muzzle, way, player.surfaceAlong(at.at, way, RANGE))
@@ -152,7 +156,7 @@ export const loadPistol = async () => {
   }
 
   /** `update` for a dropped pistol, which can still fire. */
-  const tumble = (seconds: number, player: Player, dropped: NonNullable<typeof now.dropped>): PistolEvent[] => {
+  const tumble = (seconds: number, player: PlayerFor, dropped: NonNullable<typeof now.dropped>): PistolEvent[] => {
     dropped.sinceKnock += seconds
     const { pistol, events } = operate(now.pistol, seconds, { ...IDLE, isFiring: dropped.isGoingOff })
     dropped.isGoingOff = false
@@ -186,7 +190,7 @@ export const loadPistol = async () => {
     /** Puts a pistol back in the player's hands. It is full, loaded and ready unless you pass another. */
     reset,
     /** Takes the player's clicks and key taps, and returns what the pistol did this frame. */
-    update(seconds: number, player: Player): PistolEvent[] {
+    update(seconds: number, player: PlayerFor<PistolAction>): PistolEvent[] {
       const { eye } = player
       const surfaceAlong = player.surfaceAlong.bind(player)
       now.clock += seconds
@@ -224,7 +228,7 @@ export const loadPistol = async () => {
       return events
     },
     /** Knocks the pistol out of the player's hands, until `reset`. `way` is the level direction of the blow. It lands differently each time, and now and then it goes off. */
-    drop(way: Vector3, player: Player) {
+    drop(way: Vector3, player: PlayerFor) {
       const isSeated = now.pistol.magazine.out === 0
       if (isSeated) body.attach(magazine)
       else now.pistol = { ...now.pistol, magazine: { ...now.pistol.magazine, out: 1, towards: 'eye' } }

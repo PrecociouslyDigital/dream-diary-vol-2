@@ -4,11 +4,12 @@ import { dice } from '../../engine/kit.ts'
 import { captureReflections } from '../../engine/light.ts'
 import { footstep, listenFrom, loopSound, playSound, soundFrom } from '../../engine/sound.ts'
 import { hush, say } from '../../engine/subtitles.ts'
-import type { DreamScene, Moment } from '../../engine/dream.ts'
-import { STROLL, type Player } from '../../engine/player.ts'
+import { sceneWith } from '../../engine/scene.ts'
+import type { Moment } from '../../engine/dream.ts'
+import { STROLL, type PlayerFor } from '../../engine/player.ts'
 import { midCheck } from '../../engine/pistol/action.ts'
 import { FULL } from '../../engine/pistol/measure.ts'
-import { loadPistol } from '../../engine/pistol/pistol.ts'
+import { loadPistol, PISTOL_ACTIONS } from '../../engine/pistol/pistol.ts'
 import { buildRoom, lampOf, loadLumber, switchLamp, tearDown } from './build.ts'
 import { ARRIVED, clear } from './clearing.ts'
 import { fallen, FALL, LANDS, turnBetween, yawTo, type Tackle } from './fall.ts'
@@ -47,8 +48,9 @@ const layFloor = async () => {
 /** How the dream is ending, and for how long it has been. */
 type Ending = { kind: 'shot'; for: number } | { kind: 'tackled'; for: number; tackle: Tackle }
 
-export const rooms: DreamScene = {
+export const rooms = sceneWith(PISTOL_ACTIONS, {
   name: 'killhouse',
+  gait: { ...STROLL, lean: { reach: 0.42, tilt: 13 } },
   shot: { feet: [0, 0, -1], yaw: 0, pitch: -2, fov: 64 },
   picturedAt: 0.3,
   closeUps: {
@@ -129,7 +131,7 @@ export const rooms: DreamScene = {
     await captureReflections(stage, scene, [0, 1.5, -2.4], 0.75)
     pistol.group.position.y = 0
 
-    const tackled = (player: Player, door: Maze['doors'][number], from: Flank): Tackle => {
+    const tackled = (player: PlayerFor, door: Maze['doors'][number], from: Flank): Tackle => {
       const { eye, pose } = player
       const right = rightOf(door.way)
       const push = new Vector3(right.x, 0, right.z).multiplyScalar(from === 'left' ? 1 : -1)
@@ -141,7 +143,6 @@ export const rooms: DreamScene = {
     return {
       scene,
       get solids() { return solids },
-      gait: { ...STROLL, lean: { reach: 0.42, tilt: 13 } },
       look: { film: 'video', exposure: 1.15, bloom: 0.3, grain: 0.07, vignette: 0.45, saturation: -0.04, contrast: 0.12, fringe: 0.0006 },
       begin() {
         startOver()
@@ -152,7 +153,7 @@ export const rooms: DreamScene = {
         let steps = 0
         let hasSpoken = false
         let generator: ReturnType<typeof loopSound> | undefined
-        const end = (seconds: number, player: Player): Moment => {
+        const end = (seconds: number, player: PlayerFor): Moment => {
           if (!ending) return 'staying'
           const hasLanded = ending.for >= LANDS
           ending.for += seconds
@@ -222,4 +223,4 @@ export const rooms: DreamScene = {
       },
     }
   },
-}
+})
