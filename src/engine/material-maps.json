@@ -135,6 +135,16 @@
     "normal",
     "roughness"
   ],
+  "plywood": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "lumber": [
+    "color",
+    "normal",
+    "roughness"
+  ],
   "tinSheet": [
     "color",
     "normal",

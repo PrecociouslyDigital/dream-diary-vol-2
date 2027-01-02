@@ -12,6 +12,8 @@ type Model = {
   textureSize?: 256 | 512 | 1024 | 2048
   /** Materials whose shapes are left out. */
   without?: readonly string[]
+  /** Keeps only these meshes, each as an object of its own with the same name, so that code can move them apart. */
+  parts?: readonly string[]
   /** Keeps the animations, and the one skeleton with this index. */
   animated?: { skin: number }
 }
@@ -177,6 +179,21 @@ export const manifest = define({
     whiteVase: { source: polyhaven('ceramic_vase_01'), triangles: 900, textureSize: 256 },
     metroCar: { source: objaverse('abc21eee368448a4884376ef1fc444fa'), height: 2.7, textureSize: 1024 },
     vinePot: { source: polyhaven('potted_plant_01'), triangles: 9000, textureSize: 512 },
+
+    cagedBulb: { source: polyhaven('industrial_caged_sconce'), triangles: 4000, textureSize: 512, parts: ['Circle.014', 'Circle.002'] },
+    pistol: {
+      source: objaverse('b4136758508c486cadcd96c74d7882b8'), textureSize: 1024, parts: [
+        '01_Slide_low_07_Slide_2k_0', '11_Extractor_low_07_Slide_2k_0', '15_Slide_Cover_Plate_low_06_Slide_Cover_Plate_512_0',
+        '16_Sights_a_low_04_Sights_512_0', '16_Sights_b_low_04_Sights_512_0', '16_Sights_c_low_04_Sights_512_0', '05_Firing_Pin_low_02_Base_2k_0',
+        '02_Barrel_low_01_Barrel_1k_0', '03_Recoil_Spin_Guide_Rod_a_low_02_Base_2k_0', '03_Recoil_Spin_Guide_Rod_b_low_02_Base_2k_0',
+        '17_Frame_a_low_00_Frame_2k_0', '17_Frame_b_low_00_Frame_2k_0', '17_Frame_c_low_00_Frame_2k_0', '17_Frame_d_low_00_Frame_2k_0',
+        '19_Magazine_Catch_low_00_Frame_2k_0', '21_Slide_Lock_low_02_Base_2k_0', '22_Locking_Block_low_02_Base_2k_0', '35_Plug_low_05_Plug_512_0',
+        '23_Trigger_Mechanism_Housing_low_02_Base_2k_0', '23_Ejector_low_02_Base_2k_0', '26_Trigger_a_low_02_Base_2k_0', '26_Trigger_b_low_02_Base_2k_0', '26_Trigger_c_low_02_Base_2k_0',
+        '27_Slide_Stop_Lever_a_low_02_Base_2k_0', '28_Trigger_Pin_low_02_Base_2k_0', '29_Trigger_Housing_Pin_low_02_Base_2k_0', '34_Locking_Block_Pin_low_02_Base_2k_0',
+        '33_Magazite_Tube_low_03_Magazine_2k_0', '32_Magazine_Floorplate_a_low_03_Magazine_2k_0', '30_Follower_low_03_Magazine_2k_0',
+        '00_Cartridge_a_low_02_Base_2k_0', '00_Cartridge_b_low_02_Base_2k_0',
+      ],
+    },
   },
   materials: {
     granite: { source: ambientcg('Granite002B'), metres: 0.9 },
@@ -205,6 +222,8 @@ export const manifest = define({
     blackMarble: { source: ambientcg('Marble016'), metres: 1.8 },
     turf: { source: ambientcg('Grass004'), metres: 5 },
     terrazzo: { source: ambientcg('Terrazzo018'), metres: 0.7 },
+    plywood: { source: polyhaven('cherry_veneer'), metres: 1.3 },
+    lumber: { source: polyhaven('oak_veneer_02'), metres: 0.8, textureSize: 512 },
     tinSheet: { source: polyhaven('rusty_corrugated_iron'), metres: 2, textureSize: 512 },
   },
   skies: {
@@ -242,6 +261,13 @@ export const manifest = define({
     lockedDoor: { source: freesound(727791), from: 16.37, seconds: 0.95, above: 120 },
     hearth: { source: freesound(444920), from: 8, seconds: 40, above: 90, isLoop: true },
     farBattle: { source: freesound(192072), from: 20, seconds: 60, below: 900, above: 120, isLoop: true },
+    gunshot: { source: freesound(828786) },
+    slideBack: { source: freesound(393734), from: 5.75, seconds: 0.5 },
+    slideForward: { source: freesound(393734), from: 7.15, seconds: 0.5 },
+    magazineOut: { source: freesound(844898) },
+    magazineIn: { source: freesound(867825), from: 6.05, seconds: 0.7 },
+    bodyFalls: { source: freesound(739009) },
+    ventilation: { source: freesound(427861), from: 20, seconds: 50, isLoop: true },
   },
 })
 

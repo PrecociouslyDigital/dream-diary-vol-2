@@ -232,6 +232,14 @@
     "url": "https://sketchfab.com/3d-models/chandelier-black-c66c187d0ed44d759d2b6564fbc83a9c"
   },
   {
+    "kind": "materials",
+    "name": "plywood",
+    "title": "Cherry Veneer",
+    "author": "Jenelle van Heerden",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/cherry_veneer"
+  },
+  {
     "kind": "models",
     "name": "chipBag",
     "title": "CHIP BAG",
@@ -512,6 +520,14 @@
     "url": "https://sketchfab.com/3d-models/future-brutalism-c9043d3066954260aef09877526f5b16"
   },
   {
+    "kind": "models",
+    "name": "pistol",
+    "title": "G17 9mm Pistol",
+    "author": "3dvachevsky",
+    "license": "CC-BY",
+    "url": "https://sketchfab.com/3d-models/g17-9mm-pistol-b4136758508c486cadcd96c74d7882b8"
+  },
+  {
     "kind": "sounds",
     "name": "oars",
     "title": "G54-27-Oars Rowing.wav",
@@ -542,6 +558,30 @@
     "author": "mhtaylor67",
     "license": "CC0",
     "url": "https://freesound.org/s/126041/"
+  },
+  {
+    "kind": "sounds",
+    "name": "slideBack",
+    "title": "Glock 19 Handgun Pistol Slide Cocking Sounds",
+    "author": "jackthemurray",
+    "license": "CC0",
+    "url": "https://freesound.org/s/393734/"
+  },
+  {
+    "kind": "sounds",
+    "name": "slideForward",
+    "title": "Glock 19 Handgun Pistol Slide Cocking Sounds",
+    "author": "jackthemurray",
+    "license": "CC0",
+    "url": "https://freesound.org/s/393734/"
+  },
+  {
+    "kind": "sounds",
+    "name": "gunshot",
+    "title": "Glock 19X",
+    "author": "areniporgen",
+    "license": "CC0",
+    "url": "https://freesound.org/s/828786/"
   },
   {
     "kind": "models",
@@ -592,6 +632,14 @@
     "url": "https://sketchfab.com/3d-models/green-city-trash-can-c5d23e21daef4fc2a62704149f5f9af6"
   },
   {
+    "kind": "sounds",
+    "name": "magazineIn",
+    "title": "Handgun Glock 19 9x19mm Foley (Dry Firing, Mag Insertion/Ejection, Inspection, Slide Racking)",
+    "author": "hillosvg",
+    "license": "CC-BY",
+    "url": "https://freesound.org/s/867825/"
+  },
+  {
     "kind": "materials",
     "name": "curtain",
     "title": "Hessian 230",
@@ -608,6 +656,14 @@
     "url": "https://freesound.org/s/697092/"
   },
   {
+    "kind": "models",
+    "name": "cagedBulb",
+    "title": "Industrial Caged Sconce",
+    "author": "Ulan Cabanilla",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/industrial_caged_sconce"
+  },
+  {
     "kind": "skies",
     "name": "noon",
     "title": "Kloofendal 43d Clear (Pure Sky)",
@@ -622,6 +678,14 @@
     "author": "Xios",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/lechuga-8c1485f88cbe48688a2d14c793a632ca"
+  },
+  {
+    "kind": "sounds",
+    "name": "bodyFalls",
+    "title": "Limp Mass Hit Floor",
+    "author": "BewareOfTheElmo",
+    "license": "CC-BY",
+    "url": "https://freesound.org/s/739009/"
   },
   {
     "kind": "models",
@@ -809,6 +873,14 @@
   },
   {
     "kind": "materials",
+    "name": "lumber",
+    "title": "Oak Veneer 02",
+    "author": "Jenelle van Heerden",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/oak_veneer_02"
+  },
+  {
+    "kind": "materials",
     "name": "ceilingTile",
     "title": "OfficeCeiling001",
     "author": "ambientCG",
@@ -912,6 +984,14 @@
     "url": "https://sketchfab.com/3d-models/piroga-pirogue-36b2e4c732834705880f44e3981f5ed8"
   },
   {
+    "kind": "sounds",
+    "name": "magazineOut",
+    "title": "Pistol Ejecting Loaded Magazine",
+    "author": "DrinkingWindGames",
+    "license": "CC-BY",
+    "url": "https://freesound.org/s/844898/"
+  },
+  {
     "kind": "models",
     "name": "woodenBowl",
     "title": "Plain wooden bowl",
@@ -1006,6 +1086,14 @@
     "author": "bruno.auzet",
     "license": "CC0",
     "url": "https://freesound.org/s/689647/"
+  },
+  {
+    "kind": "sounds",
+    "name": "ventilation",
+    "title": "Roomtone Warehouse Fans Vents Large",
+    "author": "leonelmail",
+    "license": "CC0",
+    "url": "https://freesound.org/s/427861/"
   },
   {
     "kind": "materials",

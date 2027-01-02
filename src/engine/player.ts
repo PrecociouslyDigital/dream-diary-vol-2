@@ -1,7 +1,7 @@
-import { MathUtils, Matrix4, Vector3, type PerspectiveCamera } from 'three'
+import { MathUtils, Matrix4, Vector3, type PerspectiveCamera, type Quaternion } from 'three'
 import type { Shot } from './dream.ts'
 import { settings } from './settings.ts'
-import { Body, type Gate, type Leap, type Loose, type Mound, type Solid } from './physics.ts'
+import { Body, type Gate, type Leap, type Loose, type Mound, type Solid, type Surface } from './physics.ts'
 
 const EYES = 1.62
 /** Metres per step. */
@@ -70,6 +70,7 @@ export class Player {
   #body: Body
   #eyes: number
   #isRunning = false
+  #isSwept = false
   #stretch = 1
   #lastTap = 0
   #yaw: number
@@ -97,15 +98,16 @@ export class Player {
     const { signal } = this.#listeners
     addEventListener('keydown', e => {
       if (document.pointerLockElement === canvas) {
-        // Tab would otherwise move to the browser's own buttons.
-        if (e.code === 'Tab') e.preventDefault()
-        if (!e.repeat) this.tap(e.code)
+        // Tab would otherwise move to the browser's own buttons, and Alt would open its menus.
+        if (e.code === 'Tab' || e.altKey) e.preventDefault()
+        if (!e.repeat) this.tap(e.altKey ? `Alt+${e.code}` : e.code)
       }
       if (e.code === 'KeyW' && !e.repeat) {
         if (e.timeStamp - this.#lastTap < DOUBLE_TAP) this.#isRunning = true
         this.#lastTap = e.timeStamp
       }
     }, { signal })
+    addEventListener('keyup', e => { if (e.key === 'Alt' && document.pointerLockElement === canvas) e.preventDefault() }, { signal })
     addEventListener('mousedown', e => {
       if (document.pointerLockElement !== canvas) return
       const click = e.button === 2 ? 'right' : 'left'
@@ -143,7 +145,7 @@ export class Player {
     return slid
   }
 
-  /** Presses a key, as if on the keyboard. */
+  /** Presses a key, as if on the keyboard. A key pressed along with Alt is written like `Alt+KeyR`. */
   tap(key: string) { this.#taps.push(key) }
   /** The keys pressed since this was last asked. */
   takeTaps(): string[] { return this.#taps.splice(0) }
@@ -154,6 +156,8 @@ export class Player {
     return notches
   }
 
+  /** Whether a key, such as `KeyR`, is down now. */
+  isHolding(key: string): boolean { return this.#isHeld(key) }
   isPressing(button: Click): boolean { return this.#pressed.has(button) }
 
   get isCreeping(): boolean { return this.#gait.creep !== undefined && this.#isHeld('ShiftLeft', 'ShiftRight') }
@@ -200,6 +204,7 @@ export class Player {
   }
 
   update(seconds: number) {
+    if (this.#isSwept) return
     if (!this.#isHeld('KeyW')) this.#isRunning = false
     const { walk, run, creep, leap, seat } = this.#gait
     const pace = this.isCreeping && creep ? creep.speed : this.isRunning ? run : walk
@@ -226,6 +231,18 @@ export class Player {
     }
     this.#look()
   }
+
+  /** Takes the camera away from the player, for the rest of the scene. Call it every frame to move their eyes. */
+  sweep(eye: Vector3, turn: Quaternion) {
+    this.#isSwept = true
+    this.#camera.position.copy(eye)
+    this.#camera.quaternion.copy(turn)
+  }
+
+  /** How many metres a ball can go from one spot straight towards another before it touches something solid. */
+  clearance(from: Vector3, to: Vector3, radius: number): number { return this.#body.clearance(from, to, radius) }
+  /** The first solid surface along a line, and which way it faces. `way` is a unit vector. Loose things do not count. */
+  surfaceAlong(from: Vector3, way: Vector3, metres: number): Surface | undefined { return this.#body.surfaceAlong(from, way, metres) }
 
   /** Moves the player without changing their velocity. */
   shift(by: Vector3) {

@@ -106,6 +106,13 @@ for (const [name, model] of Object.entries(manifest.models)) {
     for (const mesh of doc.getRoot().listMeshes()) for (const part of mesh.listPrimitives()) {
       if (model.without?.includes(part.getMaterial()?.getName() ?? '')) mesh.removePrimitive(part)
     }
+    const { parts } = model
+    if (parts) for (const node of doc.getRoot().listNodes()) {
+      const mesh = node.getMesh()
+      if (!mesh) continue
+      if (parts.includes(mesh.getName())) node.setName(mesh.getName())
+      else mesh.dispose()
+    }
     if (model.animated) {
       const { skin } = model.animated
       doc.getRoot().listSkins().forEach((s, i) => {
@@ -119,7 +126,7 @@ for (const [name, model] of Object.entries(manifest.models)) {
       unshare(doc)
       standUp(doc, model.turn ?? [0, 0, 0], model.height)
       if (model.isFlat) for (const mesh of doc.getRoot().listMeshes()) for (const part of mesh.listPrimitives()) part.setAttribute('NORMAL', null).setAttribute('TANGENT', null)
-      await doc.transform(join(), weld())
+      await doc.transform(...parts ? [] : [join()], weld())
     }
     const before = countTriangles(doc)
     const ratio = (model.triangles ?? Infinity) / before

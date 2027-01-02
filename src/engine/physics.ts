@@ -24,6 +24,7 @@ export type Loose = {
   /** Hears each knock, with how hard it was in metres a second. */
   onKnock(speed: number): void
 }
+export type Surface = { at: Vector3; facing: Vector3 }
 const QUIETEST_KNOCK = 0.35
 /** Walking into a loose thing also tips it, or it would only slide along. */
 const TRIP = 0.55
@@ -133,6 +134,22 @@ export class Body {
     const ground = this.#world.castRayAndGetNormal(down, FEET_TO_CENTRE + 0.5, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, this.#collider)
     if (!ground || ground.normal.y < 0.5) return 0
     return -(ground.normal.x * velocity.x + ground.normal.z * velocity.z) / ground.normal.y
+  }
+
+  /** How many metres a ball can go from one spot straight towards another before it touches something solid. */
+  clearance(from: Vector3, to: Vector3, radius: number): number {
+    const way = to.clone().sub(from)
+    const length = way.length()
+    if (length === 0) return 0
+    const hit = this.#world.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, way.divideScalar(length), new RAPIER.Ball(radius), 0, length, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, this.#collider)
+    return hit ? hit.time_of_impact : length
+  }
+
+  /** The first solid surface along a line, and which way it faces. `way` is a unit vector. Loose things do not count. */
+  surfaceAlong(from: Vector3, way: Vector3, metres: number): Surface | undefined {
+    const ray = new RAPIER.Ray(from, way)
+    const hit = this.#world.castRayAndGetNormal(ray, metres, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, this.#collider)
+    return hit ? { at: new Vector3().copy(ray.pointAt(hit.timeOfImpact)), facing: new Vector3().copy(hit.normal) } : undefined
   }
 
   moveTo(feet: Vector3) {
