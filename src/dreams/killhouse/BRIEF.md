@@ -36,7 +36,8 @@ The dreamer approved these states before it was built.
 - Alt+R is a press check, as in Tarkov. It also works with the magazine out.
 - The round in the chamber still fires with the magazine out.
 - A tackle knocks it out of their hands. It clatters about differently each time, and it can go off if it lands on its muzzle. The dreamer knows that a real Glock would not.
-- There is no reloading, and no racking the slide.
+- Shift+R racks the slide, which throws out the round in the chamber. If the slide is locked back, it releases it. The slide locks back on an empty magazine.
+- There is no reloading. Someone who racks every round away is out of luck.
 - It drifts a little when held still. It lags and swings more when the player turns or sets off.
 - The slide and barrel are metal, and the rest is plastic.
 

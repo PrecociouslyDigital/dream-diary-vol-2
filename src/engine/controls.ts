@@ -80,10 +80,10 @@ export const nextKey = () => new Promise<string | undefined>(resolve => {
   const hold = (e: Event) => { e.preventDefault(); e.stopImmediatePropagation() }
   addEventListener('keydown', e => {
     hold(e)
-    // Alt may be the start of a pair, so it only counts once it comes up alone.
-    if (e.key !== 'Alt') choose(e.code === 'Escape' ? undefined : keyOf(e))
+    // Alt or Shift may be the start of a pair, so they only count once they come up alone.
+    if (e.key !== 'Alt' && e.key !== 'Shift') choose(e.code === 'Escape' ? undefined : keyOf(e))
   }, options)
-  addEventListener('keyup', e => { if (e.key === 'Alt') { hold(e); choose('Alt') } }, options)
+  addEventListener('keyup', e => { if (e.key === 'Alt' || e.key === 'Shift') { hold(e); choose(e.key) } }, options)
   addEventListener('mousedown', e => {
     hold(e)
     const swallowing = new AbortController()

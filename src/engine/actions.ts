@@ -2,14 +2,15 @@ import type { Gait } from './player.ts'
 
 /**
  * Everything the player can do with a key or a mouse button, and its usual keys.
- * A key is named by its place on the keyboard, such as `KeyW`, or is `Mouse0` and so on. `Alt+KeyR` is R while Alt is down.
+ * A key is named by its place on the keyboard, such as `KeyW`, or is `Mouse0` and so on. `Alt+KeyR` is R while Alt is down, and `Shift+KeyR` is R while Shift is.
  */
 export const USUAL_KEYS = {
   forwards: ['KeyW', 'ArrowUp'], backwards: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   run: ['Shift'], sprint: ['Control'], sneak: ['Shift'], jump: ['Space'], 'lean left': ['KeyQ'], 'lean right': ['KeyE'],
   hit: ['Mouse0'], use: ['Mouse2'],
-  fire: ['Mouse0'], aim: ['Mouse2'], magazine: ['KeyR'], 'press check': ['Alt+KeyR'],
+  fire: ['Mouse0'], aim: ['Mouse2'], magazine: ['KeyR'], 'press check': ['Alt+KeyR'], 'work the slide': ['Shift+KeyR'],
   phone: ['Tab'], touch: ['Mouse0'],
+  'lean in': ['KeyW', 'ArrowUp'], 'sit back': ['KeyS', 'ArrowDown'], 'page left': ['KeyA', 'ArrowLeft'], 'page right': ['KeyD', 'ArrowRight'], draw: ['Mouse0'],
   pause: ['KeyP'],
 } as const satisfies Record<string, readonly string[]>
 export type Action = keyof typeof USUAL_KEYS
@@ -42,19 +43,23 @@ export const rebind = (together: Together, keys: Keys, action: Action, key: stri
   }, { ...keys, [action]: [key] })
 }
 
-const ALT = 'Alt+'
-/** What a key does. Alt and a key does what the key does alone, unless the two of them do something else. */
+/** Keys that change what another key does while they are down. */
+const MODIFIERS = ['Alt', 'Shift'] as const
+const modifierOf = (key: string) => MODIFIERS.find(modifier => key.startsWith(`${modifier}+`))
+const without = (key: string, modifier: string) => key.slice(modifier.length + 1)
+/** What a key does. Alt or Shift and a key does what the key does alone, unless the two of them do something else. */
 export const actionsFor = (keys: Keys, key: string): Action[] => {
   const exactly = ACTIONS.filter(action => keys[action].includes(key))
-  return exactly.length > 0 || !key.startsWith(ALT) ? exactly : actionsFor(keys, key.slice(ALT.length))
+  const modifier = modifierOf(key)
+  return exactly.length > 0 || !modifier ? exactly : actionsFor(keys, without(key, modifier))
 }
 
-type Pressed = { code: string; altKey: boolean } | { button: number }
+type Pressed = { code: string; altKey: boolean; shiftKey: boolean } | { button: number }
 /** Names the key or button in an event. Left and right Shift count as one key, and so do Control and Alt. */
 export const keyOf = (event: Pressed): string => {
   if ('button' in event) return `Mouse${event.button}`
   const code = event.code.replace(/^(Shift|Control|Alt|Meta)(Left|Right)$/, '$1')
-  return event.altKey && code !== 'Alt' ? ALT + code : code
+  return [...event.altKey && code !== 'Alt' ? ['Alt'] : [], ...event.shiftKey && code !== 'Shift' ? ['Shift'] : [], code].join('+')
 }
 
 const isAction = (name: unknown): name is Action => typeof name === 'string' && name in USUAL_KEYS
@@ -71,6 +76,6 @@ export const readKnown = (saved: unknown): ReadonlySet<Action> => new Set(Array.
 const MOUSE: Readonly<Record<string, string>> = { Mouse0: 'left click', Mouse1: 'middle click', Mouse2: 'right click', Mouse3: 'back button', Mouse4: 'forward button' }
 const ARROWS: Readonly<Record<string, string>> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }
 /** What to call a key on screen. `layout` is the player's own keyboard, for browsers that share it. */
-export const nameOf = (key: string, layout?: ReadonlyMap<string, string>): string => key.startsWith(ALT)
-  ? `alt + ${nameOf(key.slice(ALT.length), layout)}`
+export const nameOf = (key: string, layout?: ReadonlyMap<string, string>): string => modifierOf(key)
+  ? `${modifierOf(key)!.toLowerCase()} + ${nameOf(without(key, modifierOf(key)!), layout)}`
   : MOUSE[key] ?? ARROWS[key] ?? layout?.get(key) ?? key.replace(/^(Key|Digit)/, '').replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase()

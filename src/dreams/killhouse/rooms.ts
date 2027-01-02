@@ -9,14 +9,12 @@ import type { Moment } from '../../engine/dream.ts'
 import { STROLL, type PlayerFor } from '../../engine/player.ts'
 import { midCheck } from '../../engine/pistol/action.ts'
 import { FULL } from '../../engine/pistol/measure.ts'
-import { loadPistol, PISTOL_ACTIONS } from '../../engine/pistol/pistol.ts'
+import { AFTER_A_SHOT, loadPistol, PISTOL_ACTIONS } from '../../engine/pistol/pistol.ts'
 import { buildRoom, lampOf, loadLumber, tearDown } from './build.ts'
 import { ARRIVED, clear } from './clearing.ts'
 import { fallen, FALL, LANDS, turnBetween, yawTo, type Tackle } from './fall.ts'
 import { IN_SIGHT, isInside, planMaze, rightOf, solidsOf, type Flank, type Maze } from './plan.ts'
 
-/** Seconds between the first shot and the end of the dream. */
-const AFTER_A_SHOT = 0.25
 const LAMPLIGHT = new Color(1, 0.93, 0.82)
 const BRIGHTNESS = 9.5
 /** The dream starts halfway through a press check. This is how long the slide stays back, in seconds. */

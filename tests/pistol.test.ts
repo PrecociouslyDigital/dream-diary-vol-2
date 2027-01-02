@@ -22,13 +22,13 @@ const run = (pistol: Pistol, seconds: number, first: Partial<Handling> = {}, hel
   return { pistol, events }
 }
 
-test('whatever you do, rounds only leave by being fired, and it only fires a closed, loaded pistol', () => {
+test('whatever you do, rounds only leave by being fired or racked out, and it only fires a closed, loaded pistol', () => {
   const random = dice(3)
   for (let i = 0; i < 60; i++) {
     let pistol = loaded(5)
-    let fired = 0
+    let [fired, racked] = [0, 0]
     for (let n = 0; n < 1200; n++) {
-      const handling: Handling = { isFiring: random.chance(0.05), isSwapping: random.chance(0.02), isChecking: random.chance(0.03), isHolding: random.chance(0.5) }
+      const handling: Handling = { isFiring: random.chance(0.05), isSwapping: random.chance(0.02), isChecking: random.chance(0.03), isHolding: random.chance(0.5), isRacking: random.chance(0.01) }
       const before = pistol
       const step = operate(pistol, STEP, handling)
       pistol = step.pistol
@@ -36,7 +36,8 @@ test('whatever you do, rounds only leave by being fired, and it only fires a clo
         fired++
         assert.ok(before.isLoaded && before.slide.kind === 'closed')
       }
-      assert.equal(pistol.magazine.rounds + Number(pistol.isLoaded) + fired, 6)
+      if (step.events.includes('round out')) racked++
+      assert.equal(pistol.magazine.rounds + Number(pistol.isLoaded) + fired + racked, 6)
       const { peek, cycle } = slideAt(pistol)
       for (const share of [peek, cycle, pistol.magazine.out]) assert.ok(share >= 0 && share <= 1)
     }
@@ -52,6 +53,40 @@ test('with the magazine out it fires the round in the chamber, and then nothing'
   const shot = run(out, 0.5, { isFiring: true })
   assert.deepEqual(shot, { pistol: { ...out, isLoaded: false }, events: ['fired', 'case out'] })
   assert.deepEqual(run(shot.pistol, 0.5, { isFiring: true }).events, [])
+})
+
+const rack = (pistol: Pistol) => run(pistol, 0.5, { isRacking: true })
+test('racking the slide throws out the round in the chamber and loads the next one', () => {
+  assert.deepEqual(rack(loaded(5)), { pistol: loaded(4), events: ['slide back', 'round out', 'slide forward'] })
+})
+
+test('the slide locks back on an empty magazine, until the player releases it', () => {
+  const fired = run(loaded(0), 0.5, { isFiring: true }).pistol
+  const racked = rack(loaded(0)).pistol
+  for (const pistol of [fired, racked]) {
+    assert.deepEqual(pistol, { ...loaded(0), isLoaded: false, slide: { kind: 'locked' } })
+    assert.deepEqual(run(pistol, 0.5, { isFiring: true }).events, [])
+    const released = rack(pistol)
+    assert.deepEqual(released, { pistol: { ...loaded(0), isLoaded: false }, events: ['slide forward'] })
+  }
+})
+
+test('someone who racks every round away has nothing left to fire', () => {
+  let pistol = loaded(17)
+  let out = 0
+  for (let i = 0; i < 18; i++) {
+    const racked = rack(pistol)
+    pistol = racked.pistol
+    out += racked.events.filter(event => event === 'round out').length
+  }
+  assert.equal(out, 18)
+  for (const empty of [pistol, rack(pistol).pistol]) assert.deepEqual(run(empty, 1, { isFiring: true }).events, [])
+})
+
+test('with the magazine out, racking empties the chamber, and racking again after it goes back loads it', () => {
+  const out = rack(run(loaded(5), 1, { isSwapping: true }).pistol).pistol
+  assert.ok(!out.isLoaded && out.slide.kind === 'closed')
+  assert.deepEqual(rack(run(out, 1, { isSwapping: true }).pistol).pistol, loaded(4))
 })
 
 test('taking the magazine out and putting it back changes nothing', () => {

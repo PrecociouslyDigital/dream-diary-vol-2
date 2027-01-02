@@ -111,7 +111,7 @@ export const loadPistolModel = async () => {
   const body = new Group()
   body.add(groups.frame, groups.works, hinge, groups.barrel, slide, chambered)
   return {
-    body, magazine, spent,
+    body, magazine, spent, live,
     show({ slide: { peek, cycle }, trigger: pulled, rounds: left, isLoaded }: PistolParts) {
       const back = Math.max(peek * PEEK, cycle * TRAVEL)
       slide.position.z = back
