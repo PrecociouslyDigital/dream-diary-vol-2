@@ -175,7 +175,7 @@ export const rooms: DreamScene = {
               steps = player.steps
               footstep('stone', 0.7, steps % 2 === 0 ? 0.15 : -0.15)
             }
-            const outcome = ending ? undefined : clear(clearing, maze, { at: player.eye.position, looking: player.looking }, player.feet)
+            const outcome = ending ? undefined : clear(clearing, maze, { at: player.eye.position, looking: player.looking }, player.feet, Math.random())
             if (outcome?.kind === 'over') return 'leaving'
             if (outcome?.kind === 'clearing') clearing = outcome.clearing
             if (outcome?.kind === 'tackled') {
@@ -183,7 +183,6 @@ export const rooms: DreamScene = {
               ending = { kind: 'tackled', for: 0, tackle }
               pistol.drop(tackle.push, player)
               hush()
-              void playSound('bodyFalls', 0.45)
             }
             const moment = end(seconds, player)
 

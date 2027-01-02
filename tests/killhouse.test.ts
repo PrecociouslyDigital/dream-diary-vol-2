@@ -78,12 +78,12 @@ test('nobody can see the last room, or a room that has not been built', () => {
 })
 
 /** Goes through one doorway, after looking at some of what is beside it from a spot in front of it. */
-const goThrough = (maze: Maze, room: number, looksAt: readonly Flank[]) => {
+const goThrough = (maze: Maze, room: number, looksAt: readonly Flank[], luck = 0) => {
   const door = maze.doors[room]!
   let clearing: Clearing = { ...ARRIVED, room }
   const ahead = (past: number) => { const { x, z } = beyond(door, 5); return eyeAt(beyond(door, past), [x, EYES, z]) }
   const stand = (past: number, eye = ahead(past)) => {
-    const outcome = clear(clearing, maze, eye, beyond(door, past))
+    const outcome = clear(clearing, maze, eye, beyond(door, past), luck)
     if (outcome.kind === 'clearing') clearing = outcome.clearing
     return outcome
   }
@@ -98,7 +98,20 @@ test('you are safe if you look at both sides, and tackled from the side you miss
     assert.deepEqual(goThrough(maze, room, ['left', 'right']), { kind: 'clearing', clearing: { ...ARRIVED, room: room + 1 } })
     assert.deepEqual(goThrough(maze, room, ['left']), { kind: 'tackled', from: 'right', room: room + 1 })
     assert.deepEqual(goThrough(maze, room, ['right']), { kind: 'tackled', from: 'left', room: room + 1 })
-    assert.equal(goThrough(maze, room, []).kind, 'tackled')
+    for (const [luck, from] of [[0.2, 'left'], [0.8, 'right']] as const) assert.deepEqual(goThrough(maze, room, [], luck), { kind: 'tackled', from, room: room + 1 })
+  }
+})
+
+test('if you check neither side, you are tackled from the one you face away from, or a random one if you face straight on', () => {
+  const maze = mazes[0]!
+  for (let room = 0; room < 12; room++) for (const degrees of [-20, -3.5, -2.5, 0, 2.5, 3.5, 20]) for (const luck of [0, 0.3, 0.7, 0.99]) {
+    const door = maze.doors[room]!
+    const turned = degrees * Math.PI / 180
+    const eye = eyeAt(beyond(door, 0.5), [0, EYES, 0])
+    const { x, z } = beyond({ ...door, at: { x: 0, z: 0 } }, Math.cos(turned), Math.sin(turned))
+    const outcome = clear({ ...ARRIVED, room }, maze, { ...eye, looking: new Vector3(x, 0, z) }, beyond(door, 0.5), luck)
+    const from = Math.abs(degrees) < 3 ? luck < 0.5 ? 'left' : 'right' : degrees > 0 ? 'left' : 'right'
+    assert.deepEqual(outcome, { kind: 'tackled', from, room: room + 1 })
   }
 })
 
@@ -108,7 +121,7 @@ test('both sides of every doorway can be checked from outside it', () => {
     const standing = { west: west + 0.3, east: east - 0.3, north: north + 0.3, south: south - 0.3, seed: 0 }
     const spots = [-0.4, -0.6, -0.8, -1].flatMap(past => [-1.2, -0.9, -0.6, -0.4, 0.4, 0.6, 0.9, 1.2].map(aside => beyond(door, past, aside))).filter(spot => isInside(standing, spot))
     for (const flank of FLANKS) assert.ok(spots.some(spot => {
-      const outcome = clear({ ...ARRIVED, room }, maze, eyeAt(spot, waitingAt(door, flank)), spot)
+      const outcome = clear({ ...ARRIVED, room }, maze, eyeAt(spot, waitingAt(door, flank)), spot, 0)
       return outcome.kind === 'clearing' && outcome.clearing.seen[flank]
     }), `the ${flank} of doorway ${room} is hidden`)
   })
@@ -118,7 +131,7 @@ test('leaning lets someone check both sides of every doorway from straight in fr
   for (const maze of mazes) maze.doors.slice(0, LAST_ENTERED).forEach((door, room) => {
     for (const [flank, lean] of [['left', 0.4], ['right', -0.4]] as const) {
       const eye = beyond(door, -0.45, lean)
-      const outcome = clear({ ...ARRIVED, room }, maze, eyeAt(eye, waitingAt(door, flank)), beyond(door, -0.45))
+      const outcome = clear({ ...ARRIVED, room }, maze, eyeAt(eye, waitingAt(door, flank)), beyond(door, -0.45), 0)
       assert.ok(outcome.kind === 'clearing' && outcome.clearing.seen[flank], `the ${flank} of doorway ${room} is hidden`)
     }
   })
@@ -129,7 +142,7 @@ test('looking at the wall that hides someone does not count', () => {
     for (const [flank, side] of [['left', -1], ['right', 1]] as const) {
       const spot = beyond(door, -0.8, side * (DOOR.width / 2 + 0.1))
       if (!isInside(rooms[i]!, spot)) continue
-      const outcome = clear({ ...ARRIVED, room: i }, { doors, rooms }, eyeAt(spot, waitingAt(door, flank)), spot)
+      const outcome = clear({ ...ARRIVED, room: i }, { doors, rooms }, eyeAt(spot, waitingAt(door, flank)), spot, 0)
       assert.ok(outcome.kind === 'clearing' && !outcome.clearing.seen[flank])
     }
   })
@@ -138,7 +151,7 @@ test('looking at the wall that hides someone does not count', () => {
 test('the dream ends on the way into the third-to-last room, and going back is safe', () => {
   for (const maze of mazes) {
     assert.equal(goThrough(maze, LAST_ENTERED - 1, ['left', 'right']).kind, 'over')
-    const back = clear({ ...ARRIVED, room: 3 }, maze, eyeAt(beyond(maze.doors[1]!, 0), [0, EYES, 0]), beyond(maze.doors[1]!, 0.5))
+    const back = clear({ ...ARRIVED, room: 3 }, maze, eyeAt(beyond(maze.doors[1]!, 0), [0, EYES, 0]), beyond(maze.doors[1]!, 0.5), 0)
     assert.equal(back.kind, 'clearing')
   }
 })
@@ -173,6 +186,18 @@ test('the player lies there for a moment, and then starts to turn round', () => 
     const facing = (seconds: number) => new Vector3(0, 0, -1).applyQuaternion(fallen(tackle, seconds).turn).setY(0)
     assert.ok(TURNS > LANDS + 0.4 && facing(LANDS).angleTo(facing(TURNS)) < 0.01)
     assert.ok(facing(TURNS).angleTo(facing(FALL)) > 0.9, 'hardly turned')
+    const halfway = facing((TURNS + FALL) / 2)
+    assert.ok(facing(TURNS).angleTo(halfway) > halfway.angleTo(facing(FALL)) * 1.5, 'it does not slow down')
+  }
+})
+
+test('a tackle carries them sideways at one speed until they land, and their head goes over after the rest of them', () => {
+  for (const space of [0.6, 1.2, 4]) {
+    const tackle: Tackle = { eye: new Vector3(0, EYES, 0), yaw: 0, pitch: 0, roll: 0, push: new Vector3(1, 0, 0), space, halfView: 0.88 }
+    const speeds = [0.05, 0.15, 0.25, 0.32].map(t => (fallen(tackle, t + 0.01).eye.x - fallen(tackle, t).eye.x) / 0.01)
+    assert.ok(speeds.every(speed => speed > 0.5 && Math.abs(speed - speeds[0]!) < 1e-6), speeds.join())
+    const tilt = (seconds: number) => new Vector3(0, 1, 0).applyQuaternion(fallen(tackle, seconds).turn).x
+    assert.ok(tilt(LANDS) < 0.35 && tilt(TURNS) > tilt(LANDS) * 2, `${tilt(LANDS)} then ${tilt(TURNS)}`)
   }
 })
 

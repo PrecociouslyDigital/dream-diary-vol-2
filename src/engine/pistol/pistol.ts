@@ -231,7 +231,7 @@ export const loadPistol = async () => {
       const walking = (now.last?.velocity ?? new Vector3()).clone().applyAxisAngle(UP, MathUtils.degToRad(now.last?.yaw ?? 0))
       const toss = (prop: Object3D, boxes: readonly Solid[], kilograms: number, onKnock: (change: Vector3) => void) => player.toss({
         prop, boxes, kilograms, onKnock, spin: anyWay(13),
-        velocity: walking.clone().multiplyScalar(0.15).addScaledVector(way, between(2.8, 3.9)).add(anyWay(0.5)).add(new Vector3(0, between(0.6, 2), 0)),
+        velocity: walking.clone().multiplyScalar(0.15).addScaledVector(way, between(3.6, 4.8)).add(anyWay(0.5)).add(new Vector3(0, between(0.6, 2), 0)),
       })
       const dropped = now.dropped = {
         isGoingOff: false as boolean, sinceKnock: Infinity,

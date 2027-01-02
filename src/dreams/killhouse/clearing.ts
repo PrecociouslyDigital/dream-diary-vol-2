@@ -1,8 +1,10 @@
 import { Vector3 } from 'three'
-import { DOOR, FLANKS, isInside, LAST_ENTERED, through, waitingAt, WALL, type Flank, type Maze, type Spot } from './plan.ts'
+import { DOOR, FLANKS, isInside, LAST_ENTERED, rightOf, through, waitingAt, WALL, type Flank, type Maze, type Spot } from './plan.ts'
 
 /** How close to the middle of the view counts as looking at something, in radians. */
 const LOOKED = 0.6
+/** How far to either side still counts as facing straight through a doorway, in radians. */
+const STRAIGHT = 3 * Math.PI / 180
 /** Metres past the wall before someone is through a doorway. They can stop in it and look both ways. */
 const THROUGH = 0.3
 
@@ -23,10 +25,17 @@ const sees = ({ at, looking }: Eye, door: Maze['doors'][number], flank: Flank): 
   return looking.angleTo(spot.clone().sub(at)) < LOOKED && isOpenBetween(door, at, spot)
 }
 
+/** The side they are turned away from. If they face straight through the doorway, `luck` picks one. */
+const behindThem = ({ way }: Maze['doors'][number], { looking }: Eye, luck: number): Flank => {
+  const right = rightOf(way)
+  const turned = Math.atan2(looking.x * right.x + looking.z * right.z, looking.x * way.x + looking.z * way.z)
+  return (Math.abs(turned) < STRAIGHT ? luck < 0.5 : turned > 0) ? 'left' : 'right'
+}
+
 export type Outcome = { kind: 'clearing'; clearing: Clearing } | { kind: 'tackled'; from: Flank; room: number } | { kind: 'over' }
 
-/** Watches the player at the next doorway. Something tackles them if they go through without checking both sides of it. Call it every frame with the last `clearing`. */
-export const clear = ({ room, seen }: Clearing, { rooms, doors }: Maze, eye: Eye, feet: Spot): Outcome => {
+/** Watches the player at the next doorway. Something tackles them if they go through without checking both sides of it. Call it every frame with the last `clearing`. `luck` is from 0 up to 1. */
+export const clear = ({ room, seen }: Clearing, { rooms, doors }: Maze, eye: Eye, feet: Spot, luck: number): Outcome => {
   const door = doors[room]!
   const { past, aside } = through(door, feet)
   // Leaning can put their eyes in the doorway before their feet.
@@ -35,9 +44,7 @@ export const clear = ({ room, seen }: Clearing, { rooms, doors }: Maze, eye: Eye
   const isThrough = past > WALL / 2 + THROUGH && past < 2 && Math.abs(aside) < DOOR.width
   if (!isThrough) return { kind: 'clearing', clearing: { room, seen: now } }
   const missed = FLANKS.filter(flank => !now[flank])
-  const [from] = missed.toSorted((a, b) => angleTo(eye, waitingAt(door, b)) - angleTo(eye, waitingAt(door, a)))
+  const from = missed.length === 2 ? behindThem(door, eye, luck) : missed[0]
   if (from) return { kind: 'tackled', from, room: room + 1 }
   return room + 1 >= LAST_ENTERED ? { kind: 'over' } : { kind: 'clearing', clearing: { ...ARRIVED, room: room + 1 } }
 }
-
-const angleTo = ({ at, looking }: Eye, spot: readonly [number, number, number]) => looking.angleTo(new Vector3(...spot).sub(at))

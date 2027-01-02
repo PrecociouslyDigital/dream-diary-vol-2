@@ -271,7 +271,7 @@ export const manifest = define({
     pistolLands: { source: freesound(677157), seconds: 0.26 },
     pistolBounces: { source: freesound(677157), from: 6.1, seconds: 0.26 },
     pistolSettles: { source: freesound(677157), from: 3.28, seconds: 0.2 },
-    bodyFalls: { source: freesound(739009) },
+    bodyFalls: { source: freesound(739009), from: 0.16 },
     ventilation: { source: freesound(427861), from: 20, seconds: 50, isLoop: true },
   },
 })

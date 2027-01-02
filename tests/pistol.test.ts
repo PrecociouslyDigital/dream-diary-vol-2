@@ -131,7 +131,7 @@ test('a dropped pistol stays in the room, comes to rest on the floor, and goes o
     prop.position.set(0.1, 1.45, -0.3)
     let isOff = false
     body.toss({
-      prop, boxes: PISTOL_BOXES, kilograms: 0.9, velocity: new Vector3(random.between(2.2, 3.6), random.between(0.6, 2), 0).add(anyWay(0.6)), spin: anyWay(13),
+      prop, boxes: PISTOL_BOXES, kilograms: 0.9, velocity: new Vector3(random.between(3.6, 4.8), random.between(0.6, 2), 0).add(anyWay(0.5)), spin: anyWay(13),
       onKnock: change => { isOff ||= goesOff(change, new Vector3(0, 0, -1).applyQuaternion(prop.quaternion), random.roll()) },
     })
     for (let t = 0; t < 3; t += STEP) body.rest(STEP)
