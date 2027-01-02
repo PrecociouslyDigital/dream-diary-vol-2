@@ -18,7 +18,7 @@ const row = (oar: Object3D, clock: number) => {
 
 const seatAt = (along: number): Shot => {
   const { x, z, turn } = onRiver(along - SEAT.back, RIDE.aside)
-  return { feet: [x, SEAT.feet, z], yaw: turn + 180, pitch: 8, fov: 62 }
+  return { feet: [x, SEAT.feet, z], yaw: turn + 180, pitch: 8, fov: 50 }
 }
 
 /** A ride down the river towards the arch. The passenger can look around, and stays in their seat. */
