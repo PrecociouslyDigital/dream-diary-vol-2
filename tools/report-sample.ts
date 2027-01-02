@@ -95,5 +95,4 @@ export const fillIn = (report: Report) => {
   const { box: signature } = FIELDS.find(({ as }) => as === 'signature')!
   line('narrative', BLUE, Array.from({ length: 70 }, (_, i) => ({ x: signature.x + 26 + i * 2.9 + Math.sin(i * 0.9) * 7, y: signature.y + 27 + Math.cos(i * 0.9) * (12 - i * 0.12) })))
   answer('Date', 'TODAY', BLUE)
-  if (report.unanswered.length > 0) throw new Error(`left blank: ${report.unanswered.map(({ number, label }) => `${number} ${label}`).join(', ')}`)
 }

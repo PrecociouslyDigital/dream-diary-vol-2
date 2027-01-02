@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BLANK, FIELDS, mark, MARGIN, PAPER, SHEETS, unanswered, type Box, type Field, type Marks } from '../src/dreams/tradition/form.ts'
-
-const middle = ({ x, y, width, height }: Box) => ({ x: x + width / 2, y: y + height / 2 })
-const scribble = (marks: Marks, { sheet, box }: Field) => {
-  const { x, y } = middle(box)
-  return mark(marks, sheet, { x: x - box.width * 0.4, y }, { x: x + box.width * 0.4, y })
-}
+import { FIELDS, MARGIN, PAPER, SHEETS, type Point, type Sheet } from '../src/dreams/tradition/form.ts'
+import { drag, isSigned, lift, press, UNSIGNED, wait, type Signature } from '../src/dreams/tradition/signature.ts'
 
 test('fields stay inside the margins and never overlap', () => {
   for (const { box, number } of FIELDS) assert.ok(box.x >= MARGIN && box.x + box.width <= PAPER.width - MARGIN + 1e-6 && box.y + box.height <= PAPER.height - MARGIN, `field ${number}`)
@@ -20,19 +15,34 @@ test('fields stay inside the margins and never overlap', () => {
   }
 })
 
-test('a line inside one field fills in that field only', () => {
-  for (const field of FIELDS) assert.deepEqual(FIELDS.filter(other => !unanswered(scribble(BLANK, field)).includes(other)), [field])
+const SIGNATURE = FIELDS.find(({ as }) => as === 'signature')!
+const inBox = (x: number, y: number): Point => ({ x: SIGNATURE.box.x + x * SIGNATURE.box.width, y: SIGNATURE.box.y + y * SIGNATURE.box.height })
+const line = (signature: Signature, sheet: Sheet, from: Point, to: Point) => lift(drag(press(signature, sheet, from), from, to))
+
+test('a signature ends the dream 1.2 seconds after the crayon lifts', () => {
+  const signed = line(UNSIGNED, 'narrative', inBox(0.1, 0.5), inBox(0.6, 0.5))
+  assert.ok(!isSigned(wait(signed, 1.1)))
+  assert.ok(isSigned(wait(signed, 1.3)))
 })
 
-test('the report is finished once every field has crayon in it, in any order', () => {
-  for (const fields of [FIELDS, FIELDS.toReversed()]) {
-    const counts = fields.map((_, i) => unanswered(fields.slice(0, i + 1).reduce(scribble, BLANK)).length)
-    assert.deepEqual(counts, fields.map((_, i) => fields.length - i - 1))
+test('the dream never ends in the middle of a line', () => {
+  const first = wait(line(UNSIGNED, 'narrative', inBox(0.1, 0.5), inBox(0.4, 0.5)), 1.1)
+  const second = press(first, 'narrative', inBox(0.5, 0.5))
+  assert.ok(!isSigned(wait(second, 60)))
+  assert.ok(!isSigned(wait(lift(second), 1.1)))
+})
+
+test('a dot is not a signature, and an X is', () => {
+  assert.ok(!isSigned(wait(line(UNSIGNED, 'narrative', inBox(0.1, 0.5), inBox(0.11, 0.5)), 60)))
+  const cross = line(line(UNSIGNED, 'narrative', inBox(0.1, 0.3), inBox(0.16, 0.9)), 'narrative', inBox(0.16, 0.3), inBox(0.1, 0.9))
+  assert.ok(isSigned(wait(cross, 60)))
+})
+
+test('nothing that begins outside the signature box signs the report', () => {
+  for (const field of FIELDS) {
+    if (field === SIGNATURE) continue
+    const middle = { x: field.box.x + field.box.width / 2, y: field.box.y + field.box.height / 2 }
+    assert.ok(!isSigned(wait(line(UNSIGNED, field.sheet, middle, inBox(0.5, 0.5)), 60)), `field ${field.number}`)
   }
-})
-
-test('a dot is not a signature', () => {
-  const signature = FIELDS.find(({ as }) => as === 'signature')!
-  const { x, y } = middle(signature.box)
-  assert.ok(unanswered(mark(BLANK, signature.sheet, { x, y }, { x: x + 10, y })).includes(signature))
+  assert.ok(!isSigned(wait(line(UNSIGNED, 'facts', inBox(0.1, 0.5), inBox(0.9, 0.5)), 60)))
 })

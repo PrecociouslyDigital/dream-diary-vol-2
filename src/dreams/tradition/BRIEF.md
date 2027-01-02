@@ -1,6 +1,6 @@
 # Tradition
 
-It ends once every box on the report has crayon in it and the officer has signed.
+It ends 1.2 seconds after the officer signs the report. The other boxes can stay blank.
 
 Only the report is built so far.
 
@@ -26,7 +26,8 @@ Claude chose these.
 - The answers to tick come from the NYPD's public data. "Restraining blanket" is a real one.
 - The figures to mark with points of contact come from Connecticut's form.
 - It says "Print in black ink."
-- The boxes for official use are shaded, and can stay blank.
+- The boxes for official use are shaded.
+- An X counts as a signature. Only lines that begin in the signature box count, so a drawing in the narrative can run over it.
 
 ## The bar
 

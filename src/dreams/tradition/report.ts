@@ -7,7 +7,7 @@ import { use } from '../../engine/assets.ts'
 import type { Pen } from '../../engine/pen.ts'
 import { buildCrayon } from './crayon.ts'
 import { drawFigure } from './figure.ts'
-import { BARS, BLANK, CONTINUED, FIELDS, FOOT, HEADER, mark, MARGIN, OATH, OFFICE, PAPER, SHEETS, SIGN, SIGN_HERE, unanswered, type Box, type Field, type Point, type Sheet } from './form.ts'
+import { BARS, CONTINUED, FIELDS, FOOT, HEADER, MARGIN, OATH, OFFICE, PAPER, SHEETS, SIGN, SIGN_HERE, type Box, type Field, type Point, type Sheet } from './form.ts'
 
 /** Pixels to a point. */
 const SCALE = 3
@@ -195,18 +195,14 @@ const buildSheet = (sheet: Sheet) => {
 export const loadReport = async () => {
   await loadFaces()
   const sheets = { facts: buildSheet('facts'), narrative: buildSheet('narrative') } satisfies Record<Sheet, unknown>
-  let marks = BLANK
   return {
     canvases: { facts: sheets.facts.canvas, narrative: sheets.narrative.canvas },
-    get unanswered() { return unanswered(marks) },
-    /** Draws a straight line in points and counts it toward the fields. */
+    /** Draws a straight line, in points. */
     draw(sheet: Sheet, from: Point, to: Point, colour: string, pressure: number) {
-      marks = mark(marks, sheet, from, to)
       sheets[sheet].draw(from, to, colour, pressure)
     },
     /** Wipes off all the crayon. */
     reset() {
-      marks = BLANK
       for (const sheet of SHEETS) sheets[sheet].wipe()
     },
   }

@@ -135,20 +135,3 @@ export const FIELDS: readonly Field[] = [
   ...facts.asked.map(asked => ({ ...asked, sheet: 'facts' as const })),
   ...[...narrative.asked, ...signing].map(asked => ({ ...asked, sheet: 'narrative' as const })),
 ].map(({ question, box, sheet }, i) => ({ ...question, number: i + 1, box, sheet }))
-
-/** Length of crayon line that fills in a field */
-const needed = ({ as }: Field) => as === 'signature' ? 50 : 6
-
-/** Length of crayon line in each of `FIELDS`, in points */
-export type Marks = readonly number[]
-export const BLANK: Marks = FIELDS.map(() => 0)
-const isInside = ({ x, y }: Point, box: Box) => x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height
-/** Counts a straight line of crayon toward the fields it crosses. */
-export const mark = (marks: Marks, sheet: Sheet, from: Point, to: Point): Marks => {
-  const length = Math.hypot(to.x - from.x, to.y - from.y)
-  const steps = Math.max(1, Math.ceil(length))
-  const spots = Array.from({ length: steps }, (_, i) => ({ x: from.x + (to.x - from.x) * (i + 0.5) / steps, y: from.y + (to.y - from.y) * (i + 0.5) / steps }))
-  return FIELDS.map((field, i) => marks[i]! + (field.sheet === sheet ? spots.filter(spot => isInside(spot, field.box)).length * length / steps : 0))
-}
-/** The fields still to be filled in */
-export const unanswered = (marks: Marks): readonly Field[] => FIELDS.filter((field, i) => marks[i]! < needed(field))

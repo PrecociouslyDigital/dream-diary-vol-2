@@ -1,10 +1,9 @@
 // A page where someone can try filling in the report.
 import { CRAYONS, type Crayon } from '../src/dreams/tradition/crayon-box.ts'
-import { FIELDS, PAPER, SHEETS, type Point } from '../src/dreams/tradition/form.ts'
+import { PAPER, SHEETS, type Point } from '../src/dreams/tradition/form.ts'
+import { drag, isSigned, lift, press, UNSIGNED, wait } from '../src/dreams/tradition/signature.ts'
 import { loadReport } from '../src/dreams/tradition/report.ts'
 
-/** Seconds without drawing before a finished report ends the dream. */
-const REST = 2
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const table = document.querySelector('main')!
@@ -17,7 +16,7 @@ let current = 0
 let held: Crayon = 'red'
 let last: { at: Point; time: number } | undefined
 let startedAt: number | undefined
-let ending: ReturnType<typeof setTimeout> | undefined
+let signature = UNSIGNED
 /** How far down the table the mouse is, from 0 to 1. Scrolls a sheet that is taller than the table. */
 let down = 0
 
@@ -35,10 +34,6 @@ const arrange = () => {
     canvas.style.transform = `translate(${middle - PAPER.width * scale / 2}px, ${top}px) scale(${scale})`
   })
   table.classList.toggle('leaning', isLeaning)
-}
-const show = () => {
-  const blank = report.unanswered.length
-  find('left').textContent = blank > 0 ? `${FIELDS.length - blank} of ${FIELDS.length} filled in` : 'Finished'
 }
 const move = { w: () => { isLeaning = true }, s: () => { isLeaning = false }, a: () => { current = (current + SHEETS.length - 1) % SHEETS.length }, d: () => { current = (current + 1) % SHEETS.length } }
 const go = (key: keyof typeof move) => { last = undefined; table.classList.remove('following'); move[key](); arrange() }
@@ -64,12 +59,11 @@ canvases.forEach((canvas, i) => {
     if (!isLeaning) { current = i; go('w'); return }
     if (i !== current) { go(i > current ? 'd' : 'a'); return }
     canvas.setPointerCapture(e.pointerId)
-    clearTimeout(ending)
     startedAt ??= performance.now()
     const at = spot(canvas, e)
     report.draw(sheet, at, { x: at.x + 0.5, y: at.y }, CRAYONS[held], 0.8)
     last = { at, time: e.timeStamp }
-    show()
+    signature = press(signature, sheet, at)
   })
   canvas.addEventListener('pointermove', e => {
     if (!last) return
@@ -79,13 +73,13 @@ canvases.forEach((canvas, i) => {
     // A slow crayon presses harder.
     const speed = far / Math.max(1, e.timeStamp - last.time)
     report.draw(sheet, last.at, at, CRAYONS[held], e.pointerType === 'pen' ? e.pressure : 1 / (1 + speed * 2))
+    signature = drag(signature, last.at, at)
     last = { at, time: e.timeStamp }
   })
   for (const name of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(name, () => {
     if (!last) return
     last = undefined
-    show()
-    if (report.unanswered.length === 0) ending = setTimeout(finish, REST * 1000)
+    signature = lift(signature)
   })
 })
 table.addEventListener('pointermove', e => {
@@ -125,12 +119,20 @@ for (const name of ['pointerdown', 'pointermove'] as const) addEventListener(nam
 document.documentElement.addEventListener('pointerleave', () => { hand.hidden = true })
 find('again').addEventListener('click', () => {
   report.reset()
+  signature = UNSIGNED
   pickUp('red')
   startedAt = undefined
   isLeaning = false
   document.body.classList.remove('over')
   go('s')
-  show()
 })
 arrange()
-show()
+
+let before = performance.now()
+const tick = (now: number) => {
+  signature = wait(signature, (now - before) / 1000)
+  before = now
+  if (isSigned(signature) && !document.body.classList.contains('over')) finish()
+  requestAnimationFrame(tick)
+}
+requestAnimationFrame(tick)
