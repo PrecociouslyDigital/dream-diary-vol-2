@@ -1,8 +1,8 @@
 // A page where someone can try filling in the report.
+import { CRAYONS, type Crayon } from '../src/dreams/tradition/crayon-box.ts'
 import { FIELDS, PAPER, SHEETS, type Point } from '../src/dreams/tradition/form.ts'
 import { loadReport } from '../src/dreams/tradition/report.ts'
 
-const CRAYONS = { red: '#d3202c', blue: '#2456b8', green: '#2f8f3e', orange: '#ef7a1a' } as const
 /** Seconds without drawing before a finished report ends the dream. */
 const REST = 2
 
@@ -14,11 +14,11 @@ table.prepend(...canvases)
 
 let isLeaning = false
 let current = 0
-let colour: string = CRAYONS.red
+let held: Crayon = 'red'
 let last: { at: Point; time: number } | undefined
 let startedAt: number | undefined
 let ending: ReturnType<typeof setTimeout> | undefined
-/** How far down the table the mouse is, from 0 to 1. A sheet taller than the table slides to follow it. */
+/** How far down the table the mouse is, from 0 to 1. Scrolls a sheet that is taller than the table. */
 let down = 0
 
 const arrange = () => {
@@ -67,7 +67,7 @@ canvases.forEach((canvas, i) => {
     clearTimeout(ending)
     startedAt ??= performance.now()
     const at = spot(canvas, e)
-    report.draw(sheet, at, { x: at.x + 0.5, y: at.y }, colour, 0.8)
+    report.draw(sheet, at, { x: at.x + 0.5, y: at.y }, CRAYONS[held], 0.8)
     last = { at, time: e.timeStamp }
     show()
   })
@@ -78,7 +78,7 @@ canvases.forEach((canvas, i) => {
     if (far < 1) return
     // A slow crayon presses harder.
     const speed = far / Math.max(1, e.timeStamp - last.time)
-    report.draw(sheet, last.at, at, colour, e.pointerType === 'pen' ? e.pressure : 1 / (1 + speed * 2))
+    report.draw(sheet, last.at, at, CRAYONS[held], e.pointerType === 'pen' ? e.pressure : 1 / (1 + speed * 2))
     last = { at, time: e.timeStamp }
   })
   for (const name of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(name, () => {
@@ -91,26 +91,41 @@ canvases.forEach((canvas, i) => {
 table.addEventListener('pointermove', e => {
   if (!isLeaning || e.pointerType === 'touch') return
   follow(e)
-})
+  // Captures so that the sheet slides before the crayon draws on it.
+}, { capture: true })
 table.addEventListener('transitionend', () => { if (isLeaning) table.classList.add('following') })
 addEventListener('resize', arrange)
 
 const isKey = (key: string): key is keyof typeof move => key in move
 addEventListener('keydown', e => { const key = e.key.toLowerCase(); if (isKey(key) && !e.repeat) go(key) })
 for (const key of ['w', 's', 'a', 'd'] as const) find(key).addEventListener('click', () => go(key))
-for (const [name, wax] of Object.entries(CRAYONS)) {
-  const crayon = document.createElement('button')
-  crayon.ariaLabel = name
-  crayon.ariaPressed = `${wax === colour}`
-  crayon.style.setProperty('--wax', wax)
-  crayon.addEventListener('click', () => {
-    colour = wax
-    for (const other of find('crayons').children) other.ariaPressed = `${other === crayon}`
-  })
-  find('crayons').append(crayon)
+/** The tip is at the left. */
+const picture = (crayon: Crayon) => `<svg viewBox="0 0 110 16" width="110" height="16" style="color:${CRAYONS[crayon]}" aria-hidden="true">
+<path fill="currentColor" d="M0 8 1 6 14 3V1h94q2 0 2 2v10q0 2-2 2H14v-2L1 10z"/><path fill="#fff4" d="M20 1h82v14H20z"/><path fill="#0006" d="M26 1h3v14h-3zM93 1h3v14h-3z"/><path fill="#0003" d="M1 10 14 13v2h94q2 0 2-2v-2H14L2 8.6z"/></svg>`
+const hand = find('hand')
+const homes = (Object.keys(CRAYONS) as Crayon[]).map(crayon => {
+  const home = document.createElement('button')
+  home.ariaLabel = crayon
+  home.innerHTML = picture(crayon)
+  home.addEventListener('click', () => pickUp(crayon))
+  return { crayon, home }
+})
+find('crayons').append(...homes.map(({ home }) => home))
+/** The crayon that was in the hand goes back to its own place. */
+const pickUp = (wanted: Crayon) => {
+  held = wanted
+  hand.innerHTML = picture(held)
+  for (const { crayon, home } of homes) home.ariaPressed = `${crayon === held}`
 }
+pickUp(held)
+for (const name of ['pointerdown', 'pointermove'] as const) addEventListener(name, e => {
+  hand.style.translate = `${e.clientX}px ${e.clientY}px`
+  hand.hidden = false
+})
+document.documentElement.addEventListener('pointerleave', () => { hand.hidden = true })
 find('again').addEventListener('click', () => {
   report.reset()
+  pickUp('red')
   startedAt = undefined
   isLeaning = false
   document.body.classList.remove('over')

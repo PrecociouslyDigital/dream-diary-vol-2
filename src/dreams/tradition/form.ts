@@ -59,7 +59,7 @@ const FACTS: readonly Part[] = [
             [56, check('Type of force', '(check all that apply)', 3, ['Physical force', 'Pepper spray', 'Electrical weapon', 'Impact weapon', 'Firearm', 'Police canine', 'Restraining blanket', 'Verbal command', 'Other'])],
             [46, { across: [[33, write('Shots fired')], [33, write('Shots on target')], [34, write('Distance', '(feet)')]] }],
             [86, write('Steps taken to avoid the use of force')],
-            [50, write('Medical aid given', '(by whom, and when)')],
+            [50, write('Medical aid given')],
           ],
         }],
         [40, { label: 'Mark points of contact on the figures.', as: 'figures' }],

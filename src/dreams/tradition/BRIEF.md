@@ -35,3 +35,6 @@ The dreamer chose these controls.
 - W leans in over the sheets, and S sits back to face the partner.
 - A and D move between the sheets.
 - While the dreamer leans in, the mouse moves the crayon.
+- Several crayons lie on the table. Each colour has its own place. Clicking one picks it up, and the one in the dreamer's hand goes back to its place.
+
+Claude chose the colours: red, orange, yellow, green, blue and purple. There is no black one, because the report asks for black ink.
