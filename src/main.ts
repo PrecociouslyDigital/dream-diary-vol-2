@@ -95,7 +95,15 @@ const pauseWhenLeftAlone = () => {
     e.preventDefault()
     document.exitPointerLock()
   })
-  addEventListener('blur', () => { document.exitPointerLock(); stopPlaying() })
+  const leaveAlone = () => { document.exitPointerLock(); stopPlaying() }
+  addEventListener('blur', leaveAlone)
+  // On itch.io, Chrome leaves full screen on Esc. P pauses without leaving.
+  addEventListener('keydown', e => {
+    if (e.key.toLowerCase() !== 'p' || e.repeat) return
+    e.preventDefault()
+    if (isPaused()) void resume()
+    else leaveAlone()
+  })
 }
 
 type Ending = 'left' | 'returned' | 'skipped'
