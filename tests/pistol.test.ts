@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from 'three'
 import { planMaze, solidsOf } from '../src/dreams/killhouse/plan.ts'
 import { dice } from '../src/engine/kit.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
-import { CYCLE, IDLE, loaded, operate, slideAt, type Handling, type Pistol, type PistolEvent } from '../src/engine/pistol/action.ts'
+import { CYCLE, IDLE, loaded, midCheck, operate, slideAt, type Handling, type Pistol, type PistolEvent } from '../src/engine/pistol/action.ts'
 import { holdAt, lifted, makeRoom, within } from '../src/engine/pistol/hold.ts'
 import { MUZZLE } from '../src/engine/pistol/measure.ts'
 
@@ -74,6 +74,12 @@ test('a press check opens the slide for as long as the key is down, with the mag
     }
     assert.equal(Math.max(...peeks), 1)
   }
+})
+
+test('a pistol that starts out mid-check closes by itself, and is then ready', () => {
+  const start = midCheck(17, 0.5)
+  assert.equal(slideAt(start).peek, 1)
+  assert.deepEqual(run(start, 1), { pistol: loaded(17), events: ['slide forward'] })
 })
 
 test('the pistol never goes through a wall, wherever you stand and look', () => {

@@ -1,4 +1,4 @@
-import { Group, MathUtils, Matrix4, Mesh, Object3D, Vector3 } from 'three'
+import { Group, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Object3D, Vector3, type Material } from 'three'
 import { model } from '../assets.ts'
 import { FULL, MUZZLE, SEATED } from './measure.ts'
 
@@ -20,6 +20,22 @@ const PIECES: readonly (readonly [RegExp, Place])[] = [
   [/^(01_Slide_low|16_Sights)/, 'slide'], [/^(11_Extractor|15_Slide_Cover|05_Firing)/, 'breech'], [/^(02_Barrel|03_Recoil)/, 'barrel'],
   [/^(17_Frame|19_|21_|22_|35_)/, 'frame'], [/^(23_|26_|27_|28_|29_|34_)/, 'works'], [/^33_/, 'tube'], [/^3[02]_/, 'plate'], [/^00_Cartridge_a/, 'round'], [/^00_Cartridge_b/, 'spent'],
 ]
+
+/** The model is almost the same black all over, so these set the steel apart from the polymer. Metal reflects with its colour, so `bright` multiplies that. */
+const FINISHES = {
+  steel: { metalness: 1, roughness: 0.58, bright: 2.6 },
+  barrel: { metalness: 1, roughness: 0.4, bright: 4.5 },
+  polymer: { metalness: 0, roughness: 1.15, bright: 1 },
+} as const
+type Finish = keyof typeof FINISHES
+const FINISH: Partial<Record<Place, Finish>> = { slide: 'steel', breech: 'steel', barrel: 'barrel', frame: 'polymer', tube: 'polymer', plate: 'polymer' }
+const finished = (found: Material, finish: Finish): Material => {
+  if (!(found instanceof MeshStandardMaterial) || /Sights/.test(found.name)) return found
+  const { metalness, roughness, bright } = FINISHES[finish]
+  const copy = Object.assign(found.clone(), { metalness, roughness, metalnessMap: null })
+  copy.color.multiplyScalar(bright)
+  return copy
+}
 
 /** Turns the model's millimetres into metres from the grip, facing -z like the camera. */
 const FROM_GRIP = new Matrix4().makeScale(0.001, 0.001, 0.001)
@@ -59,6 +75,8 @@ export const loadPistolModel = async () => {
     mesh.quaternion.identity()
     mesh.scale.setScalar(1)
     mesh.castShadow = mesh.receiveShadow = true
+    const finish = FINISH[place]
+    if (finish) mesh.material = finished(mesh.material as Material, finish)
     ;(isTrigger ? trigger : groups[place]).add(mesh)
   }
   const centred = (round: Group) => {

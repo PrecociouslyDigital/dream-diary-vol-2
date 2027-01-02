@@ -10,7 +10,8 @@ const EJECTS = 0.35
 export type Slide =
   | { kind: 'closed' }
   | { kind: 'opening' | 'closing'; back: number }
-  | { kind: 'held open'; for: number }
+  /** It closes after `left` seconds, or once the player lets go if that is later. */
+  | { kind: 'held open'; left: number }
   | { kind: 'cycling'; for: number }
 export type Pistol = {
   /** A round is in the chamber. */
@@ -35,6 +36,8 @@ export type PistolEvent = 'fired' | 'case out' | 'slide back' | 'slide forward' 
 
 /** A pistol ready to fire. `rounds` are those in the magazine, on top of the one in the chamber. */
 export const loaded = (rounds: number): Pistol => ({ isLoaded: true, slide: { kind: 'closed' }, magazine: { rounds, out: 0, towards: 'grip' } })
+/** The same pistol partway through a press check, with the slide back. It closes after `left` seconds. */
+export const midCheck = (rounds: number, left: number): Pistol => ({ ...loaded(rounds), slide: { kind: 'held open', left } })
 
 const isIn = ({ magazine }: Pistol) => magazine.out === 0 && magazine.towards === 'grip'
 
@@ -63,11 +66,11 @@ const moveSlide = (pistol: Pistol, seconds: number, { isFiring, isChecking, isHo
       : become(pistol.slide))
     .with({ kind: 'opening' }, ({ back }) => {
       const further = back + seconds / CHECK.back
-      return become(further >= 1 ? { kind: 'held open', for: 0 } : { kind: 'opening', back: further })
+      return become(further >= 1 ? { kind: 'held open', left: CHECK.hold } : { kind: 'opening', back: further })
     })
-    .with({ kind: 'held open' }, slide => slide.for >= CHECK.hold && !isHolding
+    .with({ kind: 'held open' }, ({ left }) => left <= 0 && !isHolding
       ? become({ kind: 'closing', back: 1 }, 'slide forward')
-      : become({ kind: 'held open', for: slide.for + seconds }))
+      : become({ kind: 'held open', left: left - seconds }))
     .with({ kind: 'closing' }, ({ back }) => {
       const less = back - seconds / CHECK.front
       return become(less <= 0 ? { kind: 'closed' } : { kind: 'closing', back: less })
