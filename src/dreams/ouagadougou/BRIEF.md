@@ -52,7 +52,7 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 ### The mall
 
 - The station, the mall and the plaza are stacked on top of each other, with concrete stairs between them. The stairs run through round tunnels, like the London Underground, and the tunnel bends around at each landing. Bronze handrails follow the walls all the way up, on brackets.
-- The field of view is the same from the train to the café. The dreamer doesn't like it zooming.
+- The field of view stays the same from the train to the café. It only narrows at the very end, while the player looks at the arch.
 - It is a luxury mall full of stocked, lit shops, with no people anywhere.
 - One side is open to the weather. It is bright day there, with a blue sky and no clouds. The sun is behind the mall, so all of it is in shade.
 - The escalator works.
@@ -62,6 +62,6 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 
 ### How it ends
 
-- Standing still and looking at the view from the café for a few seconds ends the dream.
+- Standing still and looking at the arch from the café for a few seconds ends the dream. After one second the view starts to narrow, slowly at first and then faster. This shows the player the way on. The view opens again if they move.
 - So does leaving the courtyard by the stairs, or staying in it for three minutes.
 - Until someone steps into the courtyard, they can turn around and go back to the mall, and from there to the station. The train is still at the platform. The scene only changes halfway down the lower flight, so turning back earlier changes nothing. The mall seen through the arch at the bottom is drawn live. A still picture looked flat.

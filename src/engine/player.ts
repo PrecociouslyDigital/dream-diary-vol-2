@@ -61,6 +61,8 @@ export class Player {
   readonly #slid = { x: 0, y: 0 }
   /** Whether the player is looking down at something in front of them. The mouse then stops turning their head. */
   isLookingDown = false
+  /** How many degrees to take off the field of view. */
+  narrowedBy = 0
   #glance = 0
   #turned = 0
   readonly bob = new Matrix4()
@@ -206,7 +208,7 @@ export class Player {
     const isStretched = this.#gait.runBy === 'double tap' && this.isRunning
     this.#glance = MathUtils.clamp(this.#glance + (this.isLookingDown ? seconds / SECONDS_TO_LOOK.down : -seconds / SECONDS_TO_LOOK.up), 0, 1)
     this.#stretch += ((isStretched ? 1.12 : 1) - this.#stretch) * ease
-    this.#camera.fov = MathUtils.lerp(this.#fov * this.#stretch, this.#glanceFov, this.glance)
+    this.#camera.fov = MathUtils.lerp(this.#fov * this.#stretch - this.narrowedBy, this.#glanceFov, this.glance)
     this.#camera.updateProjectionMatrix()
     const wanted = new Vector3(this.#axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']), 0, this.#axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']))
       .clampLength(0, 1)

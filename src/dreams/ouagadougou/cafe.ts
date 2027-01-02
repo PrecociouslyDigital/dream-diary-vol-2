@@ -3,12 +3,15 @@ import type { DreamScene } from '../../engine/dream.ts'
 import { cityNoise, DOCKS, footstep, listenFrom } from '../../engine/sound.ts'
 import { TO_PLAZA } from './mall-plan.ts'
 import { FROM_MALL, HIGH, HOLE, isDownStairs, LOW, planPlaza } from './plaza-plan.ts'
-import { BEGINNING, isSettled, look, PATIENCE } from './settle.ts'
+import { BEGINNING, isSettled, look, narrowedBy, PATIENCE } from './settle.ts'
 import { carryOver, FOV, hasLeft, isOnLowerFlight, STAIRS } from './stairwell.ts'
-import { ARCH } from './valley.ts'
+import { ARCH, SUN_SLOPE } from './valley.ts'
 import { loadView } from './view.ts'
 
-const TO_ARCH = new Vector3(ARCH.x, 0, ARCH.z).normalize()
+/** The middle of the arch's opening, where the sun is. */
+const OPENING = new Vector3(ARCH.x, SUN_SLOPE * -ARCH.z, ARCH.z)
+/** How many seconds the view takes to open most of the way again. */
+const WIDENS = 0.3
 
 /** How far down the stairs someone goes before they have turned their back on the plaza. */
 const GONE = HIGH - STAIRS.rise * 0.45
@@ -58,8 +61,8 @@ export const plaza: DreamScene = {
             if (hasArrived) stayed += seconds
             if (stayed > PATIENCE) return 'leaving'
             if (hasArrived && y < GONE && y < LOW - 0.5) return 'leaving'
-            if (y < LOW - 0.5) return 'staying'
-            gaze = look(gaze, { seconds, speed, facing: player.looking.setY(0).normalize().dot(TO_ARCH) })
+            gaze = y < LOW - 0.5 ? BEGINNING : look(gaze, { seconds, speed, facing: player.looking.dot(OPENING.clone().sub(player.eye.position).normalize()) })
+            player.narrowedBy = Math.max(narrowedBy(gaze), player.narrowedBy * Math.exp(-seconds / WIDENS))
             return isSettled(gaze) ? 'leaving' : 'staying'
           },
           startSound() {

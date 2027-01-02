@@ -5,7 +5,7 @@ import { carry, ESCALATOR, FROM_STATION, MALL, planMall, shops, TO_PLAZA, UPSTAI
 import { clunkBetween, doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, TO_MALL } from '../src/dreams/ouagadougou/metro-plan.ts'
 import { planMegabuildings, type Mega } from '../src/dreams/ouagadougou/megabuildings-plan.ts'
 import { FROM_MALL, HIGH, isDownStairs, planPlaza, TERRACE } from '../src/dreams/ouagadougou/plaza-plan.ts'
-import { BEGINNING, isSettled, look, type Gaze, type Moment } from '../src/dreams/ouagadougou/settle.ts'
+import { BEGINNING, isSettled, look, narrowedBy, type Gaze, type Moment } from '../src/dreams/ouagadougou/settle.ts'
 import { canSeeDown, carryOver, frame, hasLeft, inStairwell, LOWER, STAIRS, UPPER, type Stairwell } from '../src/dreams/ouagadougou/stairwell.ts'
 import { hang, swing } from '../src/dreams/ouagadougou/strap-swing.ts'
 import { ARCH, archAlong, EXPRESSWAY, FREEWAY, fromRiver, ground, onBank, onRiver, planBuildings, PLAZA_HEIGHT, SUN_SLOPE } from '../src/dreams/ouagadougou/valley.ts'
@@ -19,6 +19,13 @@ const gaze = (seconds: number, moment: Partial<Moment>, from: Gaze = BEGINNING) 
   for (let t = 0; t < seconds; t += 1 / 60) from = look(from, { seconds: 1 / 60, speed: 0, facing: 1, ...moment })
   return from
 }
+
+test('the view narrows after a second of looking at the arch, faster and faster, and opens again when someone moves', () => {
+  assert.equal(narrowedBy(gaze(0.9, {})), 0)
+  const steps = [1, 2, 3, 4, 5, 6].map(t => narrowedBy(t + 1) - narrowedBy(t))
+  steps.forEach((step, i) => assert.ok(step > (steps[i - 1] ?? 0)))
+  assert.equal(narrowedBy(gaze(0.1, { speed: 2.6 }, gaze(5, {}))), 0)
+})
 
 test('the dream ends after a while of standing still and looking, and not before', () => {
   assert.ok(!isSettled(gaze(4, {})))
