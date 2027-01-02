@@ -6,7 +6,7 @@ import { normalsFrom, texture } from './surfaces.ts'
 type Pen = CanvasRenderingContext2D
 const penOf = (width: number, height: number): Pen => Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true })!
 
-/** Cast bronze that has gone dark, with green in places. */
+/** Dark cast bronze with patches of green. */
 const drawBronze = (colour: Pen, height: Pen, seed: number) => {
   const { width, height: tall } = colour.canvas
   const random = dice(seed)
@@ -14,7 +14,7 @@ const drawBronze = (colour: Pen, height: Pen, seed: number) => {
   colour.fillRect(0, 0, width, tall)
   height.fillStyle = '#808080'
   height.fillRect(0, 0, width, tall)
-  // Cloudy, with no direction to it, because streaks would look like wood.
+  // Cloudy, because streaks would look like wood.
   for (let i = 0; i < 620; i++) {
     const [x, y, size] = [random.between(0, width), random.between(0, tall), random.between(6, 80)]
     const cloud = colour.createRadialGradient(x, y, 0, x, y, size)
@@ -62,7 +62,6 @@ const cutouts = (): (readonly (readonly [number, number])[])[] => {
     const [x, y] = [(l + r) / 2, (top + low) / 2]
     cut([l, top], [r, top], [x, y])
     cut([l, low], [r, low], [x, y])
-    // The triangles at the sides meet the next cell's, and make a lozenge with a bar down its middle.
     cut([l, top], [l, low], [x, y])
     cut([r, top], [r, low], [x, y])
   }
@@ -76,7 +75,6 @@ const cutouts = (): (readonly (readonly [number, number])[])[] => {
   return holes
 }
 
-/** One sheet of bronze with a pattern cut out of it. */
 const cutBronze = (): MeshStandardMaterial => {
   const { wide, tall } = PANEL
   const [colour, height] = [penOf(wide, tall), penOf(wide, tall)]

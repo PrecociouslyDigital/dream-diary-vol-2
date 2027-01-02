@@ -10,8 +10,8 @@ export const ARCH = { x: 40, z: -AWAY, turn: 2, size: SIZE, thick: 62 * SIZE, ac
 /** How high the sun is, as a slope. From the plaza, it is in the middle of the opening. */
 export const SUN_SLOPE = (ARCH.high * 0.43) / AWAY
 
-/** The river's middle on the map. It comes in from the right of the view, winds down the valley, and runs straight through the arch towards the sun. Then it bends away to the right, so that land closes off the view. The water is at height 0. */
-const COURSE = new CatmullRomCurve3(([[860, 1100], [660, 700], [510, 420], [370, 100], [265, -150], [180, -400], [90, -750], [0, -1300], [-60, -2000], [-20, -3000], [50, -0.66 * AWAY], [45, -0.84 * AWAY], [40, -AWAY], [50, -AWAY - 900], [190, -AWAY - 1800], [800, -AWAY - 2700], [2100, -AWAY - 3250], [5600, -AWAY - 3600]] as const).map(([x, z]) => new Vector3(x, 0, z)))
+/** The river's middle on the map. It runs straight through the arch towards the sun. It bends away at both ends, so that land closes off the view. The water is at height 0. */
+const COURSE = new CatmullRomCurve3(([[3000, 1540], [2050, 1500], [1350, 1330], [900, 1040], [660, 700], [510, 420], [370, 100], [265, -150], [180, -400], [90, -750], [0, -1300], [-60, -2000], [-20, -3000], [50, -0.66 * AWAY], [45, -0.84 * AWAY], [40, -AWAY], [50, -AWAY - 900], [190, -AWAY - 1800], [800, -AWAY - 2700], [2100, -AWAY - 3250], [5600, -AWAY - 3600]] as const).map(([x, z]) => new Vector3(x, 0, z)))
 const PIECES = 1200
 COURSE.arcLengthDivisions = PIECES * 2
 const middle = COURSE.getSpacedPoints(PIECES)

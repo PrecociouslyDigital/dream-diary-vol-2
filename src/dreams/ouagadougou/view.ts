@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3, type Object3D } from 'three'
+import { type BufferGeometry, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3, type Object3D } from 'three'
 import { material, model, sky } from '../../engine/assets.ts'
 import type { World } from '../../engine/dream.ts'
 import { GROVE_TALL, photographTrees, pickPicture, standBillboards, type Billboard, type Picture } from '../../engine/billboards.ts'
@@ -13,9 +13,11 @@ import { buildArch } from './arch.ts'
 import { buildBoat } from './boat.ts'
 import { buildBuilding, type BuildingKit } from './buildings.ts'
 import { facadeMaterial } from './facade.ts'
+import { HOUSE } from './cafe-house.ts'
 import { buildStairwell, DAYLIGHT, SUNSET } from './concrete-stairs.ts'
 import { glimpses } from './glimpse.ts'
-import { FROM_MALL } from './plaza-plan.ts'
+import { FROM_MALL, HIGH } from './plaza-plan.ts'
+import { meadow } from './meadow.ts'
 import { buildMegabuilding, type MegaKit } from './megabuildings.ts'
 import { isUnderMega, planMegabuildings, type Mega } from './megabuildings-plan.ts'
 import { buildPlaza } from './plaza.ts'
@@ -30,37 +32,40 @@ const SUN_IN_PHOTO = { turn: 0.657, height: 2.1 } as const
 
 const FILM = { exposure: 1, balance: [0.95, 1, 1.07] } as const
 
-const MAP = { back: ARCH.z - 6000, front: 700, side: 4600 } as const
-/** The valley, from the plaza to the horizon. Its mesh is finest near the plaza. */
-const shapeLand = async () => {
-  const [ACROSS, DEEP] = [290, 330]
-  const land = new PlaneGeometry(2, 1, ACROSS, DEEP).rotateX(-Math.PI / 2)
+/** `bend` is where the coarse land behind the plaza starts. */
+const MAP = { back: ARCH.z - 6000, bend: 700, front: 2700, side: 4600 } as const
+/** `rowAt` gives each row's z, from 0 for the front row to 1 for the back one. */
+const shapeLand = async (deep: number, rowAt: (v: number) => number) => {
+  const land = new PlaneGeometry(2, 1, 290, deep).rotateX(-Math.PI / 2)
   const position = land.getAttribute('position')
-  const start = 0.2
   for (let i = 0; i < position.count; i++) {
-    const [u, v] = [position.getX(i), 0.5 - position.getZ(i)]
-    const x = MAP.side * (u * start + u ** 3 * (1 - start))
-    const z = MAP.front + (MAP.back - MAP.front) * (v * start + v ** 2 * (1 - start))
+    const [u, z] = [position.getX(i), rowAt(0.5 - position.getZ(i))]
+    const x = MAP.side * (u * 0.2 + u ** 3 * 0.8)
     const isPlaza = Math.abs(x) < 26 && z > -16 && z < 30
     position.setXYZ(i, x, isPlaza ? PLAZA_HEIGHT - 10 : ground(x, z), z)
     if (i % 400 === 0) await rest()
   }
   land.computeVertexNormals()
   const [normal, colours] = [land.getAttribute('normal'), [] as number[]]
-  const [rock, scrub] = [new Color('#3a3a34'), new Color('#26301c')]
+  const [rock, grass] = [new Color('#4d4b42'), new Color('#22370f')]
   for (let i = 0; i < position.count; i++) {
     const patchy = Math.sin(position.getX(i) * 0.05) * Math.sin(position.getZ(i) * 0.043) * 0.15
-    colours.push(...rock.clone().lerp(scrub, MathUtils.smoothstep(normal.getY(i) + patchy, 0.35, 0.75)).toArray())
+    colours.push(...rock.clone().lerp(grass, MathUtils.smoothstep(normal.getY(i) + patchy, 0.12, 0.5)).toArray())
   }
   land.setAttribute('color', new Float32BufferAttribute(colours, 3))
   return land
 }
+/** The valley, from behind the plaza to the horizon. It is finest near the plaza. */
+const shapeValley = (): Promise<BufferGeometry[]> => Promise.all([
+  shapeLand(330, v => MAP.bend + (MAP.back - MAP.bend) * (v * 0.2 + v ** 2 * 0.8)),
+  shapeLand(56, v => MAP.front + (MAP.bend - MAP.front) * v),
+])
 
 const loadMaterials = async () => {
-  const [plaster, boards, earth, tin, wood, brick, ashlar, stone] = await Promise.all([
+  const [plaster, boards, earth, tin, wood, brick, ashlar, stone, turf] = await Promise.all([
     material('plaster', { vertexColors: true, roughness: 0.95 }), material('concrete', { vertexColors: true, roughness: 0.95 }),
     material('rootySoil', { vertexColors: true, roughness: 1 }), material('tinSheet', { vertexColors: true, roughness: 0.75, metalness: 0.2 }), material('doorWood', { vertexColors: true, roughness: 0.9 }),
-    material('mossyBrick', { vertexColors: true, roughness: 0.95 }), material('ashlar', { vertexColors: true, roughness: 0.95 }), material('granite', { vertexColors: true, roughness: 0.85 }),
+    material('mossyBrick', { vertexColors: true, roughness: 0.95 }), material('ashlar', { vertexColors: true, roughness: 0.95 }), material('granite', { vertexColors: true, roughness: 0.85 }), material('turf'),
   ])
   const arch = boards.clone()
   Object.assign(arch, { vertexColors: false, color: new Color('#b6babc') })
@@ -72,9 +77,9 @@ const loadMaterials = async () => {
   const sheet = tin.clone()
   sheet.map = null
   return {
-    plaster, sheet, facade: facadeMaterial(), land: new MeshStandardMaterial({ normalMap: earth.normalMap, vertexColors: true, roughness: 1 }), earth, tin, wood, brick, ashlar, stone,
+    plaster, sheet, polished: Object.assign(stone.clone(), { roughness: 0.42, envMapIntensity: 1.3 }), facade: facadeMaterial(), land: meadow(turf.map!), earth, tin, wood, brick, ashlar, stone,
     concrete: weather(boards, 0.7), arch: weather(arch, 1.3, 12),
-    plain: new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: DoubleSide }), pane: new MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.5 }),
+    plain: new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: DoubleSide }),
     // `canopy` is seen from across the street, and `sprig` from across a table.
     canopy: leafMaterial({ growth: 'clump', leaves: 620, long: 21, seed: 5 }), sprig: leafMaterial({ growth: 'clump', leaves: 130, long: 44, seed: 8 }), trailing: leafMaterial({ growth: 'strands', leaves: 900, long: 13, seed: 6 }), blossom: leafMaterial({ growth: 'clump', leaves: 110, long: 44, seed: 9 }),
   }
@@ -95,10 +100,13 @@ const plantTrees = (buildings: readonly Building[], megas: readonly Mega[]): Bil
     return Math.hypot(Math.max(0, Math.abs(across) - wide / 2), Math.max(0, Math.abs(out) - deep / 2)) < reach
   })))
   const [BAND, SIDE] = [400, 2700]
-  for (let front = 100; front > ARCH.z - 4500; front -= BAND) {
+  const bands = (from: number, to: number) => Array.from({ length: Math.ceil((from - to) / BAND) }, (_, i) => from - i * BAND)
+  // The bands behind the plaza go last, so that they don't reshuffle the other trees.
+  for (const front of [...bands(100, ARCH.z - 4500), ...bands(2500, 100)]) {
+    const isBehind = front > 100
     // Trees get bigger with distance, and turn into groves, so that fewer of them still make a thick forest.
     const plan = (x: number, z: number): { size: number; picture: Picture; covers: number } => {
-      const size = MathUtils.clamp(fromPlayer(x, z) / 1100, 1, 2.6)
+      const size = MathUtils.clamp(fromPlayer(x, z) / 1100, isBehind ? 1.3 : 1, 2.6)
       return size > 1.25 ? { size, picture: 'grove', covers: size * 2.5 } : { size, picture: 'tree', covers: size }
     }
     const least = plan(0, front - BAND / 2).covers
@@ -110,6 +118,8 @@ const plantTrees = (buildings: readonly Building[], megas: readonly Mega[]): Bil
       if (isUnderMega(megas, x, z, covers * 3)) continue
       if (random.chance(1 - (least / covers) ** 2)) continue
       const height = ground(x, z)
+      // Nobody can see onto the plateau from below.
+      if (isBehind && height > 380 && ground(x * 0.9, z - 160) > 380) continue
       const steep = Math.hypot(ground(x + 4, z) - height, ground(x, z + 4) - height) / 4
       const isForest = height > 96 || steep > 0.6
       // Groves are too wide to stand among buildings.
@@ -130,7 +140,7 @@ const plantTrees = (buildings: readonly Building[], megas: readonly Mega[]): Bil
       }
     }
   }
-  return trees
+  return trees.filter(({ at: { x, z } }) => x < HOUSE.left || x > HOUSE.right || z < HOUSE.front - 4 || z > HOUSE.front + HOUSE.deep + 4)
 }
 
 const leafMesh = (tufts: readonly Tuft[], leafy: MeshStandardMaterial, seed: number) => {
@@ -145,8 +155,8 @@ export type View = {
   gondola: Object3D
   /** It turns about the rowlock that holds it. */
   oar: Object3D
-  /** Its reflection draws much of the valley a second time, so hide it from anyone who can't see it. */
-  river: Object3D
+  /** Chooses whether the river mirrors a still picture of the valley or the real thing. The real thing draws much of the valley a second time. */
+  mirrorStill(isStill: boolean): void
   /** Moves the river, the boats and the traffic on. */
   pass(seconds: number): void
 }
@@ -159,8 +169,8 @@ const build = async (stage: Stage): Promise<View> => {
   for (const rotation of [scene.backgroundRotation, scene.environmentRotation]) rotation.set(MathUtils.degToRad(SUN_IN_PHOTO.height) - Math.atan(SUN_SLOPE), SUN_IN_PHOTO.turn - Math.atan2(TO_SUN.z, TO_SUN.x), 0)
   scene.environmentIntensity = 0.75
 
-  const land = new Mesh(await shapeLand(), m.land)
-  land.receiveShadow = true
+  const land = new Group().add(...(await shapeValley()).map(shape => new Mesh(shape, m.land)))
+  for (const part of land.children) part.receiveShadow = true
   const quads = new Quads(400)
   const [plasterWall, concreteWall, roof] = await Promise.all([wornSurface(m.plaster, 'wall', 3), wornSurface(m.concrete, 'wall', 4), wornSurface(m.concrete, 'roof', 5)])
   const walls = { plaster: plasterWall, concrete: concreteWall }
@@ -188,12 +198,12 @@ const build = async (stage: Stage): Promise<View> => {
   skyline.scale.setScalar(40)
   skyline.position.set(430, 10, ARCH.z - 4600)
   const { gondola, oar } = await buildBoat(m.wood)
-  const plaza = await buildPlaza({ ...m, leafy: m.sprig, flower: m.blossom })
+  const plaza = await buildPlaza(m)
   const stairs = await buildStairwell(FROM_MALL, { below: DAYLIGHT, above: SUNSET }, FILM, glimpses.mall, true)
-  const nearby = [plaza.whole, stairs, leafMesh(plaza.leaves, m.sprig, 1), leafMesh(plaza.flowers, m.blossom, 2)]
+  const nearby = [plaza.whole, stairs, leafMesh(plaza.leaves, m.sprig, 1), leafMesh(plaza.flowers, m.blossom, 2), leafMesh(plaza.conifers, m.canopy, 3)]
   for (const part of nearby) part.traverse(piece => piece.layers.set(DRAWN_ONCE))
 
-  const { water, flow } = pourWater(scene, { width: MAP.side * 2, depth: MAP.front - MAP.back, sky: air, toSun: TO_SUN, sunlight: new Color(1, 0.55, 0.2).multiplyScalar(1.6), mud: new Color('#3c4230').multiplyScalar(0.5), haze: new Color('#7f86a6').multiplyScalar(0.7) })
+  const { water, still: mirror, flow } = pourWater(scene, { width: MAP.side * 2, depth: MAP.front - MAP.back, sky: air, toSun: TO_SUN, sunlight: new Color(1, 0.55, 0.2).multiplyScalar(1.6), mud: new Color('#3c4230').multiplyScalar(0.5), haze: new Color('#7f86a6').multiplyScalar(0.7) })
   water.position.set(0, 0, (MAP.front + MAP.back) / 2)
   scene.add(land, await quads.build(), leafMesh(kit.tufts, m.canopy, 4), leafMesh(megaKit.clumps, m.canopy, 5), leafMesh(megaKit.strands, m.trailing, 6), trees, buildLamps(), traffic.vehicles, buildArch(m.arch, m), still, skyline, ...sailing.map(s => s.boat), ...nearby, gondola, water)
 
@@ -219,9 +229,11 @@ const build = async (stage: Stage): Promise<View> => {
   }
   pass(0)
   for (const sun of suns) await castOnce(stage, scene, sun)
+  gondola.visible = false
+  mirror.take(stage.renderer, new Vector3(1, HIGH + 1.6, -1))
 
   return {
-    gondola, oar, river: water, pass,
+    gondola, oar, mirrorStill: mirror.use, pass,
     world: {
       scene,
       sight: { near: 0.25, far: 16000 },
@@ -232,5 +244,5 @@ const build = async (stage: Stage): Promise<View> => {
 }
 
 let built: Promise<View> | undefined
-/** Both dreams share one view, so each has to show or hide the gondola and the river when it begins. */
+/** Both dreams share one view, so each has to show or hide the gondola, and choose how the river mirrors, when it begins. */
 export const loadView = (stage: Stage): Promise<View> => built ??= build(stage)

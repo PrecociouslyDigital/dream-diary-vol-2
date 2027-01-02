@@ -28,13 +28,14 @@ export const ride: DreamScene = {
   picturedAt: 0.05,
   closeUps: { oar: { shot: { ...seatAt(RIDE.from), yaw: seatAt(RIDE.from).yaw - 120, pitch: -18 }, picturedAt: 1 }, later: { shot: seatAt(RIDE.from), picturedAt: 60 } },
   async load(stage) {
-    const { world, gondola, oar, river, pass } = await loadView(stage)
+    const { world, gondola, oar, mirrorStill, pass } = await loadView(stage)
     return {
       ...world,
       solids: [{ centre: [0, SEAT.feet - 0.5, seatAt(RIDE.from).feet[2]], size: [4000, 1, 4000] }],
       gait: { walk: 0, run: 0, runBy: 'shift', bob: 'gentle' },
       begin() {
-        gondola.visible = river.visible = true
+        gondola.visible = true
+        mirrorStill(false)
         let clock = 0
         let docks: ReturnType<typeof cityNoise> | undefined
         const seat = new Vector3(...seatAt(RIDE.from).feet)

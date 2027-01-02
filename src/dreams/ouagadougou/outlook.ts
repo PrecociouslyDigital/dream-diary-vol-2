@@ -54,9 +54,9 @@ const shapeLand = async (across: number, deep: number) => {
   return land
 }
 
-/** How tall the grass is on the near bank, in metres, and how much of the bank its picture covers. */
+/** The grass on the near bank, in metres. `across` is how much ground one copy of `drawBlades` covers. */
 const BLADES = { tall: 0.5, across: 3.2 } as const
-/** How high the grass stands at each spot, from above, in white on black. It repeats. Each streak is a blade that leans over, so it rises from root to tip. */
+/** A repeating height map of grass, seen from above. Each streak is a leaning blade, so it rises from root to tip. */
 const drawBlades = (): CanvasTexture => {
   const SIZE = 1024
   const pen = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }).getContext('2d')!
@@ -87,7 +87,7 @@ const drawBlades = (): CanvasTexture => {
   return blades
 }
 
-/** Long emerald grass. Its shade changes from tuft to tuft, and gusts of wind run over it in paler waves. On the bank below the mall, the shader follows each line of sight down through a layer of blades, so the ground there looks thickly planted without any extra shapes. */
+/** Long emerald grass. Its shade changes from tuft to tuft, and gusts of wind run over it in paler waves. On the bank below the mall, the shader follows each line of sight down through a layer of blades, which looks thick without any extra geometry. */
 const growGrass = async (): Promise<{ grass: MeshStandardMaterial; wind: { value: number } }> => {
   const turf = await material('turf')
   const grass = new MeshStandardMaterial({ map: turf.map, vertexColors: true, roughness: 1 })
@@ -104,10 +104,9 @@ const growGrass = async (): Promise<{ grass: MeshStandardMaterial; wind: { value
 		return mix( mix( tuft( cell ), tuft( cell + vec2( 1, 0 ) ), within.x ), mix( tuft( cell + vec2( 0, 1 ) ), tuft( cell + 1.0 ), within.x ), within.y );
 	}
 	float height( vec2 at, float fade ) { return tufts( at / 38.0 ) * 5.0 + tufts( at / 11.0 ) * 2.2 + ( tufts( at / 5.0 ) * 2.4 + tufts( at / 1.9 ) * 0.9 ) * fade; }
-	/** The colour of the grass where a line of sight along way enters it at at. */
+	/** The colour seen by a line of sight that enters the grass at the point at, heading along way. */
 	vec3 meadow( vec3 at, vec3 way ) {
 		vec2 dx = dFdx( at.xz ) / ${BLADES.across.toFixed(2)}, dy = dFdy( at.xz ) / ${BLADES.across.toFixed(2)};
-		// The blades bunch up here and there, and some of the bunches are taller.
 		float bunch = tufts( at.xz * 0.9 ) * 0.6 + tufts( at.xz * 2.7 ) * 0.4;
 		float blow = sin( wind * 1.7 - at.x * 0.11 + at.z * 0.05 + 3.0 * tufts( at.xz * 0.06 ) ) * 0.6 + sin( wind * 3.9 + at.x * 0.7 + at.z * 0.9 ) * 0.2;
 		vec2 across = way.xz / max( 0.24, - way.y ) * ${BLADES.tall.toFixed(2)};
@@ -146,7 +145,7 @@ const growGrass = async (): Promise<{ grass: MeshStandardMaterial; wind: { value
 		diffuseColor.rgb = isNearBank ? meadow( at, normalize( at - cameraPosition ) ) : green * mix( 1.0, shade, 0.3 * fade );
 		diffuseColor.rgb *= vColor.rgb;
 	}`)
-      // At a low angle, the sky would leave a pale sheen on it.
+      // Stops the sky leaving a pale sheen at low angles.
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\tif ( isNearBank ) { reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.1; }')
   })
   return { grass, wind }

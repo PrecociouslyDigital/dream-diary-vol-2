@@ -19,7 +19,7 @@ const cutAt = (surface: Plane, eye: Camera, { capabilities }: WebGLRenderer) => 
   here.copy(surface).applyMatrix4(eye.matrixWorldInverse)
   cut.set(here.normal.x, here.normal.y, here.normal.z, here.constant)
   const { elements } = eye.projectionMatrix
-  corner.set((Math.sign(cut.x) + elements[8]!) / elements[0]!, (Math.sign(cut.y) + elements[9]!) / elements[5]!, -1, 1 / (eye as PerspectiveCamera).far)
+  corner.set((Math.sign(cut.x * elements[0]!) + elements[8]!) / elements[0]!, (Math.sign(cut.y * elements[5]!) + elements[9]!) / elements[5]!, -1, 1 / (eye as PerspectiveCamera).far)
   cut.divideScalar(-cut.dot(corner))
   elements[2] = cut.x
   elements[6] = cut.y

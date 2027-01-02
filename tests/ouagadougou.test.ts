@@ -154,7 +154,7 @@ test('the way up from the mall comes out on the terrace', () => {
 })
 
 test('the scene only changes at the landing on the way up, and halfway down the lower flight on the way back', () => {
-  // Each stop is metres along a flight from the landing, and which flight: 1 is the lower one.
+  // Each stop is metres along a flight from the landing, and which flight: 1 is the lower one, and -1 the upper.
   const halfway = STAIRS.run / 2
   const up = [[6, 1], [0.3, 1], [-2, 0]] as const
   const routes = [

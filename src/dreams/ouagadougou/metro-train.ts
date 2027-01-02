@@ -7,7 +7,7 @@ import { CAR, cars, STATION } from './metro-plan.ts'
 
 /** The doors move out first, and then slide along the outside of the car. */
 const DOORS = { out: 0.108, until: 0.3 } as const
-/** The middles of the windows that show the line: one beside each pair of doors. */
+/** Where along the car the middle of each window with a map is. */
 const DISPLAYS = [-4.77, 0.76, 6.29] as const
 /** Puts one whole picture on each pane, the right way round for someone inside. */
 const fitPicture = (pane: Mesh) => {
@@ -66,7 +66,7 @@ export const buildTrain = async (): Promise<{ train: Group; slide(open: number):
     } else if (name.endsWith('_chair')) {
       Object.assign(material, { ...plain, roughness: 0.55 })
       // The texture tells the seats from their frames. Even where the seats are grimy, they are far redder than they are green.
-      repaint(material, 'chair', `vec3 soft = texture2D( map, vMapUv, 3.0 ).rgb;
+      repaint(material, 'chair', `vec3 soft = texture2D( map, vMapUv, 3.6 ).rgb;
 		diffuseColor.rgb = mix( ${rgb('#a88a5a')}, ${rgb('#7c2420')}, smoothstep( 2.6, 3.2, soft.r / max( soft.g, 0.002 ) ) );`)
     } else if (name === 'Body') {
       Object.assign(material, { ...plain, map: null })

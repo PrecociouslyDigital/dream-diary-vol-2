@@ -9,7 +9,7 @@ export const HIGH = PLAZA_HEIGHT + 2.4
 export const TERRACE = { left: -15, right: 17, front: -5.6, edge: 0.6, back: 13 } as const
 export const STEPS = { from: 7.6, to: 10.8, count: 15, deep: 0.29 } as const
 export const BENCH = { tall: 0.45, deep: 0.5 } as const
-export const RAIL = { tall: 1, thick: 0.42 } as const
+export const RAIL = { tall: 1, post: 0.56 } as const
 export const PERGOLA = { left: -13.8, right: -3.9, front: -5, back: 7, up: 2.9 } as const
 
 /** The stairs from the mall come up through a hole in the upper terrace, towards the view. */
@@ -21,11 +21,12 @@ export type Run = { from: readonly [x: number, z: number]; to: readonly [x: numb
 /** Stretches of balustrade. All of them run along x or z. */
 export const rails: readonly Run[] = [
   { from: [TERRACE.left, TERRACE.front], to: [TERRACE.right, TERRACE.front], y: LOW },
-  { from: [TERRACE.left, TERRACE.front], to: [TERRACE.left, TERRACE.edge], y: LOW }, { from: [TERRACE.right, TERRACE.front], to: [TERRACE.right, TERRACE.edge], y: LOW },
-  { from: [TERRACE.left, TERRACE.edge], to: [TERRACE.left, TERRACE.back], y: HIGH }, { from: [TERRACE.right, TERRACE.edge], to: [TERRACE.right, TERRACE.back], y: HIGH },
-  { from: [HOLE.left - 0.24, HOLE.front + 0.3], to: [HOLE.left - 0.24, HOLE.back + 0.24], y: HIGH }, { from: [HOLE.right + 0.24, HOLE.front + 0.3], to: [HOLE.right + 0.24, HOLE.back + 0.24], y: HIGH }, { from: [HOLE.left - 0.24, HOLE.back + 0.24], to: [HOLE.right + 0.24, HOLE.back + 0.24], y: HIGH },
+  { from: [TERRACE.left, TERRACE.front], to: [TERRACE.left, TERRACE.edge - RAIL.post / 2], y: LOW }, { from: [TERRACE.right, TERRACE.front], to: [TERRACE.right, TERRACE.edge - RAIL.post / 2], y: LOW },
+  // On the upper terrace, the first post stands at the end of the bench.
+  { from: [TERRACE.left, TERRACE.edge + RAIL.post / 2], to: [TERRACE.left, TERRACE.back], y: HIGH }, { from: [TERRACE.right, TERRACE.edge + RAIL.post / 2], to: [TERRACE.right, TERRACE.back], y: HIGH },
+  { from: [HOLE.left - 0.34, HOLE.front + 0.3], to: [HOLE.left - 0.34, HOLE.back + 0.34], y: HIGH }, { from: [HOLE.right + 0.34, HOLE.front + 0.3], to: [HOLE.right + 0.34, HOLE.back + 0.34], y: HIGH }, { from: [HOLE.left - 0.34, HOLE.back + 0.34], to: [HOLE.right + 0.34, HOLE.back + 0.34], y: HIGH },
 ]
-export const benches = [[TERRACE.left, STEPS.from], [STEPS.to, TERRACE.right]] as const
+export const benches = [[TERRACE.left + RAIL.post / 2, STEPS.from], [STEPS.to, TERRACE.right - RAIL.post / 2]] as const
 export const pillars = [PERGOLA.left, (PERGOLA.left + PERGOLA.right) / 2, PERGOLA.right].flatMap(x => [[x, PERGOLA.front, LOW], [x, PERGOLA.back, HIGH]] as const)
 
 export const tables: readonly { at: Metres; chairs: readonly (readonly [angle: number, out: number])[] }[] = [

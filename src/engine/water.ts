@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, Plane, PlaneGeometry, RepeatWrapping, RGBAFormat, type Color, type Scene, Vector3, type Texture } from 'three'
+import { CubeCamera, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Plane, PlaneGeometry, RepeatWrapping, RGBAFormat, Vector3, WebGLCubeRenderTarget, type Color, type Scene, type Texture, type WebGLRenderer } from 'three'
 import { Water } from 'three/addons/objects/Water.js'
 import { dice } from './kit.ts'
 import { drawMirrored } from './mirror.ts'
@@ -31,15 +31,27 @@ const drawRipples = (): DataTexture => {
 
 type River = { width: number; depth: number; sky: Texture; toSun: Vector3; sunlight: Color; mud: Color; haze: Color }
 
+type Still = {
+  /** Takes a picture of what the water mirrors around `eye`, in every direction. Call it once the scene is complete. */
+  take(renderer: WebGLRenderer, eye: Vector3): void
+  /** Chooses between that picture and a live reflection, which draws the scene a second time in every frame. The picture is good enough for someone who stays far above the water. */
+  use(isStill: boolean): void
+}
+
 /** Flat water at height 0 that mirrors the scene and the sky. It leaves out anything on the `DRAWN_ONCE` layer. */
-export const pourWater = (scene: Scene, { width, depth, sky, toSun, sunlight, mud, haze }: River): { water: Water; flow(seconds: number): void } => {
-  const water = new Water(new PlaneGeometry(width, depth), { textureWidth: 1024, textureHeight: 512, clipBias: 0.0003, waterNormals: drawRipples(), sunDirection: toSun, sunColor: sunlight, waterColor: mud })
+export const pourWater = (scene: Scene, { width, depth, sky, toSun, sunlight, mud, haze }: River): { water: Water; still: Still; flow(seconds: number): void } => {
+  // The plane is cut up because triangles that are kilometres long get their depth wrong up close, and show through things just above the water.
+  const [across, along] = [width, depth].map(metres => Math.ceil(metres / 100)) as [number, number]
+  const water = new Water(new PlaneGeometry(width, depth, across, along), { textureWidth: 1024, textureHeight: 512, clipBias: 0.0003, waterNormals: drawRipples(), sunDirection: toSun, sunColor: sunlight, waterColor: mud })
   water.rotation.x = -Math.PI / 2
-  Object.assign(water.material.uniforms, { haze: { value: haze } })
+  const [isStill, picture, takenFrom] = [{ value: false }, { value: null as Texture | null }, { value: new Vector3() }]
+  Object.assign(water.material.uniforms, { haze: { value: haze }, isStill, picture, takenFrom })
   water.material.fragmentShader = `
     uniform sampler2D mirrorSampler, normalSampler;
     uniform float time;
-    uniform vec3 sunColor, sunDirection, eye, waterColor, haze;
+    uniform vec3 sunColor, sunDirection, eye, waterColor, haze, takenFrom;
+    uniform bool isStill;
+    uniform samplerCube picture;
     varying vec4 mirrorCoord, worldPosition;
     vec2 slope(vec2 at) { return texture2D(normalSampler, at).xy * 2.0 - 1.0; }
     void main() {
@@ -58,7 +70,14 @@ export const pourWater = (scene: Scene, { width, depth, sky, toSun, sunlight, mu
       vec2 bent = straight - vec2(tilt.x * 0.012, abs(tilt.y) * 0.03) * room;
       // Ripples too small to see stretch a reflection downwards.
       vec3 mirrored = vec3(0.0);
-      for (int i = 0; i < 5; i++) mirrored += min(texture2D(mirrorSampler, bent - vec2(0.0, float(i) * 0.009 * room)).rgb, vec3(1.6)) / 5.0;
+      if (isStill) {
+        // Looks along the line from the mirrored eye, below the water. It assumes that mirrored things are twice as far off as the water.
+        vec3 under = vec3(eye.x, 2.0 * worldPosition.y - eye.y, eye.z);
+        vec3 way = normalize(under + (worldPosition.xyz - under) * 2.0 - takenFrom);
+        vec3 side = normalize(vec3(-way.z, 0.0, way.x));
+        way += side * tilt.x * 0.018 + vec3(0.0, abs(tilt.y) * 0.027, 0.0);
+        for (int i = 0; i < 5; i++) mirrored += min(textureCube(picture, way + vec3(0.0, float(i) * 0.008, 0.0)).rgb, vec3(1.6)) / 5.0;
+      } else for (int i = 0; i < 5; i++) mirrored += min(texture2D(mirrorSampler, bent - vec2(0.0, float(i) * 0.009 * room)).rgb, vec3(1.6)) / 5.0;
       float shine = 0.03 + 0.97 * pow(1.0 - max(dot(toEye, up), 0.0), 4.0);
       // Rough water never turns into a perfect mirror.
       shine = min(shine, 0.82);
@@ -67,8 +86,26 @@ export const pourWater = (scene: Scene, { width, depth, sky, toSun, sunlight, mu
       gl_FragColor = vec4(mix(waterColor, mirroredThroughAir, shine) + sunColor * glint, 1.0);
     }`
   const mirror = water.onBeforeRender
+  const surface = () => new Plane(new Vector3(0, 1, 0), -water.position.y)
   water.onBeforeRender = (...args) => {
-    drawMirrored(scene, { sky, surface: new Plane(new Vector3(0, 1, 0), -water.position.y) }, () => mirror.apply(water, args))
+    if (isStill.value) water.material.uniforms['eye']!.value.setFromMatrixPosition(args[2].matrixWorld)
+    else drawMirrored(scene, { sky, surface: surface() }, () => mirror.apply(water, args))
   }
-  return { water, flow(seconds) { water.material.uniforms['time']!.value += seconds } }
+  const still: Still = {
+    take(renderer, eye) {
+      const target = new WebGLCubeRenderTarget(1024, { type: HalfFloatType })
+      const around = new CubeCamera(1, 16000, target)
+      around.position.set(eye.x, 2 * water.position.y - eye.y, eye.z)
+      const { autoClear } = renderer
+      renderer.autoClear = true
+      water.visible = false
+      drawMirrored(scene, { sky, surface: surface() }, () => around.update(renderer, scene))
+      water.visible = true
+      renderer.autoClear = autoClear
+      picture.value = target.texture
+      takenFrom.value.copy(around.position)
+    },
+    use(wanted) { isStill.value = wanted },
+  }
+  return { water, still, flow(seconds) { water.material.uniforms['time']!.value += seconds } }
 }

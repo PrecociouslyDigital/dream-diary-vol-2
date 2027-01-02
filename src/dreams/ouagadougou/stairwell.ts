@@ -54,7 +54,7 @@ const stairwellBy = (flight: number, y: number, [x, z]: readonly [number, number
   return { at: [x - out.x, y, z - out.z], turn }
 }
 
-/** Turns a spot measured from a stairwell into one in its scene. */
+/** The transform from a stairwell's coordinates to its scene's. */
 export const frame = ({ at, turn }: Stairwell) => matrix({ at, turn: [0, turn, 0] })
 /** Where a spot is, measured from a stairwell. */
 export const inStairwell = (stairwell: Stairwell, { x, y, z }: { x: number; y: number; z: number }): Vector3 => new Vector3(x, y, z).applyMatrix4(frame(stairwell).invert())
@@ -65,7 +65,7 @@ export const carryOver = (shot: Shot, from: Stairwell, to: Stairwell): Shot => {
   return { ...shot, feet: inStairwell(from, { x, y, z }).applyMatrix4(frame(to)).toArray(), yaw: shot.yaw + to.turn - from.turn }
 }
 
-/** Whether someone has walked out of a scene on a stairwell. Both scenes have the whole stairwell. On the way up, the scenes change at the landing. On the way down, they change halfway down the lower flight. Someone who changes their mind in between stays where they are. */
+/** Whether someone has walked out of a scene by its stairwell. Both scenes have the whole stairwell. Going up, the scenes change at the landing. Going down, they change halfway down the lower flight, so turning back early changes nothing. */
 export const hasLeft = (stairwell: Stairwell, goes: 'up' | 'down', feet: { x: number; y: number; z: number }): boolean => {
   const { x, y, z } = inStairwell(stairwell, feet)
   if (goes === 'down') return x > 0 && x < SIDE + 1 && z > 0 && z < STAIRS.run + 1 && y < -STAIRS.rise / 2

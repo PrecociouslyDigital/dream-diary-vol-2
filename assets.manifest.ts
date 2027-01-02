@@ -153,7 +153,6 @@ export const manifest = define({
     rustyHut: { source: objaverse('3bd366a20d3b48a8b38cbdd0f56375ec'), height: 4 },
     dockCrane: { source: objaverse('5d20917b925d4d0dae63e56058af1d11'), height: 26, triangles: 4000 },
     brutalKit: { source: objaverse('c9043d3066954260aef09877526f5b16') },
-    pottedCypress: { source: objaverse('a81126aa966b4664bb6185134e53415b') },
     parasol: { source: objaverse('c97432ffbe97469694f2ee4364aabf30'), height: 2.7, triangles: 4000 },
     escalator: { source: objaverse('93fbc863638144e182946c4472c40230'), turn: [0, 45, 0] },
     shopDummy: { source: objaverse('a404eb4a7297442d8168004cae1568ee'), height: 1.75 },

@@ -25,24 +25,28 @@ export class Quads {
       squares.set(key, pile)
       return pile
     }
-    /** Corners go anticlockwise from the bottom left, as seen from the front. Repeat the last one for a triangle. */
-    const quad = (material: Material, colour: Color, ...corners: readonly [Corner, Corner, Corner, Corner]) => {
+    const add = (isJoined: boolean, material: Material, colour: Color, corners: readonly [Corner, Corner, Corner, Corner]) => {
       const pile = pileOf(material)
       const [a, b, , d] = corners.map(c => new Vector3(...c)) as [Vector3, Vector3, Vector3, Vector3]
       const flat = corners.map(c => new Vector3(...c))
       const along = b.clone().sub(a).normalize()
       const out = along.clone().cross(d.clone().sub(a)).normalize()
+      if (isJoined) along.set(0, 1, 0).cross(out).normalize()
       const up = out.clone().cross(along)
       const normal = out.transformDirection(placed)
       for (const i of [0, 1, 2, 0, 2, 3]) {
         const point = flat[i]!
-        const from = point.clone().sub(a)
+        const from = isJoined ? point : point.clone().sub(a)
         pile.uv.push(from.dot(along), from.dot(up))
         pile.position.push(...point.clone().applyMatrix4(placed).toArray())
         pile.normal.push(normal.x, normal.y, normal.z)
         pile.colour.push(colour.r, colour.g, colour.b)
       }
     }
+    /** Corners go anticlockwise from the bottom left, as seen from the front. Repeat the last one for a triangle. */
+    const quad = (material: Material, colour: Color, ...corners: readonly [Corner, Corner, Corner, Corner]) => add(false, material, colour, corners)
+    /** An upright piece of a wall, whose texture lines up with the pieces next to it. */
+    const wall = (material: Material, colour: Color, ...corners: readonly [Corner, Corner, Corner, Corner]) => add(true, material, colour, corners)
     /** An upright box standing on `y`, without its underside. */
     const box = (material: Material, colour: Color, [x, y, z]: Corner, [wide, tall, deep]: Corner) => {
       const [l, r, b, t, n, f] = [x - wide / 2, x + wide / 2, y, y + tall, z + deep / 2, z - deep / 2]
@@ -52,8 +56,14 @@ export class Quads {
       quad(material, colour, [r, b, n], [r, b, f], [r, t, f], [r, t, n])
       quad(material, colour, [l, t, n], [r, t, n], [r, t, f], [l, t, f])
     }
+    /** A `box` with its underside, for something that can be seen from below. */
+    const slab = (material: Material, colour: Color, [x, y, z]: Corner, [wide, tall, deep]: Corner) => {
+      box(material, colour, [x, y, z], [wide, tall, deep])
+      const [l, r, n, f] = [x - wide / 2, x + wide / 2, z + deep / 2, z - deep / 2]
+      quad(material, colour, [l, y, f], [r, y, f], [r, y, n], [l, y, n])
+    }
     return {
-      quad, box,
+      quad, wall, box, slab,
       /** Turns a point, or a direction, near this spot into one in the scene. */
       world: (point: Corner) => new Vector3(...point).applyMatrix4(placed),
       way: (direction: Corner) => new Vector3(...direction).transformDirection(placed),

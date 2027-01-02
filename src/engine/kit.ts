@@ -258,6 +258,19 @@ export const shiftPieces = (model: Object3D, move: (piece: Box3) => Vector3 | un
   return model
 }
 
+/** Takes separate pieces out of a model's meshes. `isGone` gets each piece's bounding box, in the mesh's own coordinates. */
+export const dropPieces = (model: Object3D, isGone: (piece: Box3) => boolean): Object3D => {
+  model.traverse(part => {
+    if (!(part instanceof Mesh)) return
+    const geometry = part.geometry.clone() as BufferGeometry
+    const position = geometry.getAttribute('position')
+    const gone = new Set(piecesOf(geometry).filter(corners => isGone(new Box3().setFromPoints(corners.map(i => new Vector3().fromBufferAttribute(position, i))))).flat())
+    const corners = geometry.index ? [...geometry.index.array] : Array.from({ length: position.count }, (_, i) => i)
+    part.geometry = geometry.setIndex(corners.filter(i => !gone.has(i)))
+  })
+  return model
+}
+
 /** Swaps the model's materials for flat ones that ignore light and shadow. */
 export const fullbright = (model: Object3D): Object3D => {
   const flattened = new Map<Material, Material>()

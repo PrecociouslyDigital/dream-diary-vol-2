@@ -1,6 +1,6 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry, Vector2, Vector3, type Object3D } from 'three'
+import { Box3, BufferGeometry, Color, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Raycaster, Shape, ShapeGeometry, Vector2, Vector3, type Object3D } from 'three'
 import { model } from '../../engine/assets.ts'
-import { block, dice } from '../../engine/kit.ts'
+import { block, dice, dropPieces, piecesOf, shiftPieces } from '../../engine/kit.ts'
 
 /** How high the water comes up the hull, in the model's own metres. */
 const WATERLINE = 0.16
@@ -20,7 +20,17 @@ const measureHull = (hull: Object3D): readonly (readonly [x: number, half: numbe
       widest.set(step, Math.max(widest.get(step) ?? 0, Math.abs(z)))
     }
   })
-  return [...widest].toSorted(([a], [b]) => a - b).map(([step, half]) => [step * EVERY, half] as const)
+  // Some steps only hold a rib, which is narrower than the hull. Keeping only the convex outline skips those.
+  const outline: (readonly [number, number])[] = []
+  for (const next of [...widest].toSorted(([a], [b]) => a - b).map(([step, half]) => [step * EVERY, half] as const)) {
+    for (;;) {
+      const [a, b] = outline.slice(-2)
+      if (!a || !b || (b[1] - a[1]) * (next[0] - a[0]) > (next[1] - a[1]) * (b[0] - a[0])) break
+      outline.pop()
+    }
+    outline.push(next)
+  }
+  return outline
 }
 
 /** An invisible lid that stops the river being drawn inside the boat. Everything in the boat has to be drawn before it. */
@@ -78,12 +88,53 @@ const shapeOar = (): BufferGeometry => {
   return shape
 }
 
+/** The model's two chairs. They are too wide for the hull, and stick out through it. */
+const CHAIRS = [new Box3(new Vector3(-0.37, 0, 0.1), new Vector3(0.16, 1, 0.59)), new Box3(new Vector3(1.05, 0, -0.56), new Vector3(1.64, 1, -0.02))] as const
+/** `seats` is where along the bench the cushions go. */
+const BENCH = { y: 0.3, thick: 0.04, seats: [0.15, 1.3] } as const
+/** Takes the chairs away, and leaves their cushions on the bench. */
+const clearChairs = (hull: Object3D) => {
+  const chairOf = (piece: Box3) => CHAIRS.findIndex(chair => chair.containsBox(piece))
+  const isCushion = ({ min, max }: Box3) => min.y > 0.435 && max.y < 0.56 && max.y - min.y > 0.06 || min.y > 0.49 && max.y < 0.53
+  dropPieces(hull, piece => chairOf(piece) >= 0 && !isCushion(piece))
+  shiftPieces(hull, piece => {
+    const i = chairOf(piece)
+    if (i < 0) return undefined
+    const middle = CHAIRS[i]!.getCenter(new Vector3())
+    return new Vector3(BENCH.seats[i]! - middle.x, BENCH.y + BENCH.thick / 2 - 0.445, -middle.z)
+  })
+}
+
+/** Lays the cloth on the stern over the deck, which it would otherwise cut through. */
+const drapeCloth = (hull: Object3D) => {
+  const parts: Mesh[] = []
+  hull.traverse(part => { if (part instanceof Mesh) parts.push(part) })
+  const isCloth = ({ min, max }: Box3) => max.x < -3.5 && min.y > 0.7 && max.x - min.x > 1
+  const down = new Raycaster()
+  for (const { geometry } of parts) {
+    const position = geometry.getAttribute('position')
+    const at = (i: number) => new Vector3().fromBufferAttribute(position, i)
+    const cloth = piecesOf(geometry).find(corners => isCloth(new Box3().setFromPoints(corners.map(at))))
+    if (!cloth) continue
+    const normal = geometry.getAttribute('normal')
+    for (const i of cloth) {
+      const { x, y, z } = at(i)
+      down.set(new Vector3(x, 3, z), new Vector3(0, -1, 0))
+      const deck = down.intersectObjects(parts.filter(part => part.geometry !== geometry))[0]?.point.y
+      if (deck !== undefined) position.setY(i, Math.max(y, deck + (normal.getY(i) > 0 ? 0.022 : 0.01)))
+    }
+    geometry.computeVertexNormals()
+  }
+}
+
 /** The gondola and its oar. The oar turns about the rowlock that holds it. */
 export const buildBoat = async (wood: MeshStandardMaterial): Promise<{ gondola: Group; oar: Object3D }> => {
   const hull = await model('gondola')
+  clearChairs(hull)
+  drapeCloth(hull)
   const lid = buildLid(hull)
-  const boards = new Mesh(block(6.4, 0.04, 0.78), Object.assign(wood.clone(), { vertexColors: false, color: new Color('#6a4a30') }))
-  boards.position.set(-0.4, 0.3, 0)
+  const boards = new Mesh(block(6.4, BENCH.thick, 0.78), Object.assign(wood.clone(), { vertexColors: false, color: new Color('#6a4a30') }))
+  boards.position.set(-0.4, BENCH.y, 0)
   const oar = new Group().add(new Mesh(shapeOar(), Object.assign(wood.clone(), { map: null, roughnessMap: null, metalnessMap: null, roughness: 1, metalness: 0, envMapIntensity: 0.25 })))
   oar.position.set(-2.7, 0.78, 0.62)
   const inside = new Group().add(hull, boards)

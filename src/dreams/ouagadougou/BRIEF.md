@@ -28,20 +28,25 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 - There are no sunbeams anywhere in this dream. The light is physical and realistic.
 - The dreamer sent photos for the stone and brick of the courtyard, for plants growing over concrete, and for the haze and the buildings.
 - We found no good free model of someone to row the gondola. Its oar rows by itself.
+- The gondola has no chairs, because they stuck out through its hull. Their cushions are on the bench down the middle.
+- Behind the plaza the valley bends away, so forest closes off the view back from the river and from the courtyard.
+- The ground between the trees is rough grass. Bare slopes looked like plastic.
 
 ### The courtyard
 
 - Its steps are made of the same brick as the floor. They spread out on three sides, like the steps of a courthouse, so there is no edge to fall off.
+- The café is in a long stone house with pointed windows, which runs on past both sides of the terrace. Its rooms are lit, and half of each window has a curtain. The wings and the tower are our own idea. They hide the end of the valley.
+- The granite railings are polished. The wooden chairs and tables are not shiny.
 
 ### The train and the station
 
-- The dream opens on a subway train. After about a second, a notification sounds and a calendar drops down in the corner. Once it has gone, there are about 25 seconds to look around before the train pulls in. It shows a flight to Ouagadougou that landed this morning, and "Mtg. with President" in an hour.
+- The dream opens on a subway train. After five seconds, a notification sounds and a calendar drops down in the corner. Once it has gone, there are about 25 seconds to look around before the train pulls in. It shows a flight to Ouagadougou that landed this morning, and "Mtg. with President" in an hour.
 - The calendar is flat and looks like a phone's, with the day running from top to bottom. The dreamer went through a cyberpunk wireframe and a plain HUD before choosing this.
 - The train and the station are clean and grand, as a showpiece of the utopia. A worn old subway car was wrong.
 - The mosaics and the vault are our own idea. One mosaic shows the arch, before the player has seen it. The dreamer didn't like a clock over the stairs.
 - Three cars fill the platform, so nobody can get onto the track. The doors slide along the outside of the car.
 - There are no ticket gates.
-- A screen over each door says "Next stop: Nemnin". Some windows have a map of the line on them, in fine glowing lines, like a see-through LCD. The rest of the glass is almost invisible. The city has no metro. The stops are real neighbourhoods, in the order you would reach them from the south.
+- Some windows show the last stop, the one coming up and the one after it. The map is part of the glass, like a see-through LCD. A floating map of the whole line and a screen over the doors were both wrong. The rest of the glass is almost invisible. The city has no metro. The stops are real neighbourhoods, in the order you would reach them from the south.
 
 ### The mall
 
@@ -49,11 +54,12 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 - It is a luxury mall full of stocked, lit shops, with no people anywhere.
 - One side is open to the weather. It is bright day there, with a blue sky and no clouds. The sun is behind the mall, so all of it is in shade.
 - The escalator works.
+- The railings have bronze panels with triangles cut out of them, after the painted houses of Tiébélé in the south of Burkina Faso. The pattern is our own idea.
 - The floor is clean apart from puddles. There are no leaves on it.
-- Over the railing there is a river, a bank of real grass on the near side, then a hill of lush emerald grass with no trees, and more hills in the distance.
+- Over the railing there is a river, a bank with an even layer of grass on the near side, then a hill of lush emerald grass with no trees, and more hills in the distance.
 
 ### How it ends
 
 - Standing still and looking at the view from the café for a few seconds ends the dream.
 - So does leaving the courtyard by the stairs, or staying in it for three minutes.
-- Until someone steps into the courtyard, they can turn around and go back to the mall, and from there to the station. The train is still at the platform.
+- Until someone steps into the courtyard, they can turn around and go back to the mall, and from there to the station. The train is still at the platform. The scene only changes halfway down the lower flight, so turning back earlier changes nothing.

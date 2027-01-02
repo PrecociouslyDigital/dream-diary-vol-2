@@ -32,14 +32,6 @@
     "url": "https://sketchfab.com/3d-models/2001-crown-victoria-taxi-game-prop-2429a825ff1646568e8e6e1453f9c501"
   },
   {
-    "kind": "models",
-    "name": "ticketGates",
-    "title": "3 Ticket Gates",
-    "author": "€r!c",
-    "license": "CC-BY",
-    "url": "https://sketchfab.com/3d-models/3-ticket-gates-150c6cd064db4d61aebf50e0e17c562e"
-  },
-  {
     "kind": "sounds",
     "name": "cityRoar",
     "title": "alley urban from 3rd floor balcony heavy skyline city roar and distant traffic Montreal, Canada.flac",
@@ -318,14 +310,6 @@
     "author": "Greg Zaal, Dario Barresi",
     "license": "CC0",
     "url": "https://polyhaven.com/a/croissant"
-  },
-  {
-    "kind": "models",
-    "name": "pottedCypress",
-    "title": "Cypress Tree",
-    "author": "Smaug",
-    "license": "CC-BY",
-    "url": "https://sketchfab.com/3d-models/cypress-tree-a81126aa966b4664bb6185134e53415b"
   },
   {
     "kind": "materials",

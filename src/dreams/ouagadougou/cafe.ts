@@ -26,12 +26,13 @@ export const plaza: DreamScene = {
     above: { shot: { feet: [0, 420, 260], yaw: 0, pitch: -32, fov: 60 }, picturedAt: 0 },
   },
   async load(stage) {
-    const { world, gondola, river, pass } = await loadView(stage)
+    const { world, gondola, mirrorStill, pass } = await loadView(stage)
     return {
       ...world,
       solids: planPlaza(),
       begin() {
         gondola.visible = false
+        mirrorStill(true)
         let docks: ReturnType<typeof cityNoise> | undefined
         let gaze = BEGINNING
         let stepped = 0
@@ -51,7 +52,6 @@ export const plaza: DreamScene = {
             walked = player.metresWalked
             const { y } = player.feet
             hasArrived ||= y > HIGH - 0.1 && player.feet.z < HOLE.front - 0.5
-            river.visible = y > LOW - 0.1 && (y > HIGH - 1.7 || player.feet.z < HOLE.front)
             // The view only narrows near the top, so that it holds still for someone who turns back.
             if (hasArrived || y > HIGH - 0.9) player.settleView(plaza.shot.fov, seconds)
             if (!hasArrived && hasLeft(FROM_MALL, 'down', player.feet)) return 'returning'

@@ -31,7 +31,7 @@ export const takeGlimpse = async (stage: Stage, scene: Scene, glimpse: Glimpse, 
   glimpse.isTaken.value = true
 }
 
-/** Shows a glimpse on a flat piece, whose corners are measured from the stairwell. It glows with `glow` until the picture has been taken. `undo` cancels what the scene multiplies its colours by. */
+/** Shows a glimpse on flat geometry, whose corners are measured from the stairwell. It glows with `glow` until the picture has been taken. `undo` cancels what the scene multiplies its colours by. */
 export const glimpseMaterial = ({ picture, toPicture, film, isTaken }: Glimpse, glow: Color, undo: Color): ShaderMaterial => new ShaderMaterial({
   uniforms: { picture, toPicture, film, isTaken, glow: { value: glow }, undo: { value: undo } },
   vertexShader: 'uniform mat4 toPicture;\nvarying vec4 onPicture;\nvoid main() {\n\tonPicture = toPicture * vec4( position, 1.0 );\n\tgl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n}',

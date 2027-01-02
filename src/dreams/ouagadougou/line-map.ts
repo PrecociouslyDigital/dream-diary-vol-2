@@ -2,7 +2,7 @@ import font from '@fontsource/share-tech-mono/files/share-tech-mono-latin-400-no
 import { CanvasTexture, Color, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three'
 import { use } from '../../engine/assets.ts'
 
-/** The last stop, the one the train is coming to, and the one after that. They are real neighbourhoods, in the order a train from the south would reach them. The city has no metro, so the line is made up. */
+/** Real neighbourhoods. The city has no metro, so the line is made up. */
 const [BEFORE, HERE, AFTER] = ['Paspanga', 'Nemnin', 'Larlé'] as const
 
 const FONT = 'Share Tech Mono'
@@ -22,7 +22,7 @@ const canvasOf = (width: number, height: number, draw: (pen: CanvasRenderingCont
   return picture
 }
 
-/** The picture's size in pixels. It has the shape of a window. */
+/** In pixels, in the shape of a window. */
 const PANE = { wide: 1340, tall: 812 } as const
 const LINE = { y: 612, before: 215, here: 670, after: 1125 } as const
 const [CREAM, RED, DIM] = ['#fff1d6', '#ff6a55', 'rgba(255,241,214,0.5)'] as const
@@ -31,7 +31,6 @@ const [CREAM, RED, DIM] = ['#fff1d6', '#ff6a55', 'rgba(255,241,214,0.5)'] as con
 const drawLine = (pen: CanvasRenderingContext2D, left: number) => {
   const { wide, tall } = PANE
   pen.clearRect(0, 0, wide, tall)
-  // The glass is a little darker behind the letters.
   const tint = pen.createLinearGradient(0, 330, 0, 520)
   tint.addColorStop(0, 'rgba(10,15,18,0.04)')
   tint.addColorStop(1, 'rgba(10,15,18,0.58)')
@@ -62,7 +61,6 @@ const drawLine = (pen: CanvasRenderingContext2D, left: number) => {
   pen.fill()
 }
 
-/** How many times the picture is redrawn on the way to the stop. */
 const REDRAWS = 120
 /** Window glass with the line printed in light on its lower half. Its UVs should cover one pane. `move` takes how much of the way to the next stop is left, from 1 to 0. */
 export const buildDisplay = async (): Promise<{ glass: MeshBasicMaterial; move(left: number): void }> => {

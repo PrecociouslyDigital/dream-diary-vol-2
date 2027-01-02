@@ -73,8 +73,9 @@ const buildShell = (quads: Quads, { concrete }: Materials) => {
     const [z0, z1] = [z - clear, z + clear]
     box(concrete, GREY, [0, -1.4, (z0 - 1) / 2], [0.5, ceiling + 3, z0 + 1])
     box(concrete, GREY, [0, 0, (z1 + back) / 2], [0.5, ceiling + 1, back - z1])
-    box(concrete, GREY, [0, STAIRS.head + 0.06, z], [0.5, ceiling - STAIRS.head + 1, clear * 2])
     const inwards = i === 0 ? 1 : -1
+    // Thin, because the tunnel's roof slopes up right behind it.
+    box(concrete, GREY, [inwards * 0.2, STAIRS.head + 0.06, z], [0.1, ceiling - STAIRS.head + 1, clear * 2])
     // Along the wall from left to right, as seen from the hall.
     const { quad } = quads.at({ at: [x, 0, z], turn: [0, inwards * 90, 0] })
     // The frame is an arch, so this fills in the corners above it.
@@ -116,7 +117,6 @@ const buildFloor = async ({ marble, black }: Materials): Promise<Object3D> => {
   return quads.build()
 }
 
-/** Bronze posts with cut-out panels between them, and two rails. */
 const buildRail = (quads: Quads, { bronze }: Materials, panels: Matrix4[], posts: Set<string>, from: readonly [x: number, z: number], to: readonly [x: number, z: number], y: number) => {
   const long = Math.hypot(to[0] - from[0], to[1] - from[1])
   const placement: Placement = { at: [from[0], y, from[1]], turn: [0, Math.atan2(from[1] - to[1], to[0] - from[0]) * 180 / Math.PI, 0] }
