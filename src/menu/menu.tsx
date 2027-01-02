@@ -2,6 +2,7 @@ import { signal } from '@preact/signals'
 import { render } from 'preact'
 import { match } from 'ts-pattern'
 import credits from '../credits.json'
+import { fillScreen } from '../engine/fullscreen.ts'
 import { settings, type Setting } from '../engine/settings.ts'
 import { subtitle } from '../engine/subtitles.ts'
 import './menu.css'
@@ -30,7 +31,7 @@ const Fullscreen = () => document.fullscreenEnabled ? (
   <label>
     fullscreen
     <input type="checkbox" checked={isFullscreen.value}
-      onChange={e => { void (e.currentTarget.checked ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => { isFullscreen.value = document.fullscreenElement !== null }) }} />
+      onChange={e => { void (e.currentTarget.checked ? fillScreen() : document.exitFullscreen()).catch(() => { isFullscreen.value = document.fullscreenElement !== null }) }} />
   </label>
 ) : null
 

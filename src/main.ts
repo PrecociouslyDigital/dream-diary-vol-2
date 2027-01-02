@@ -66,11 +66,6 @@ const letToolsLook = async (world: World) => {
 }
 
 const wait = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds))
-// In full screen, some browsers let a game keep shortcuts like Ctrl+W, and Esc can then pause without leaving full screen.
-type Keyboard = { lock?(codes: string[]): Promise<void> }
-addEventListener('fullscreenchange', () => {
-  if (document.fullscreenElement) void (navigator as { keyboard?: Keyboard }).keyboard?.lock?.(['KeyW', 'ControlLeft', 'Escape'])
-})
 
 let isNudging = false
 
@@ -94,7 +89,12 @@ const stopPlaying = () => {
 const pauseWhenLeftAlone = () => {
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) stopPlaying() })
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlaying() })
-  addEventListener('keydown', e => { if (e.code === 'Escape') document.exitPointerLock() })
+  addEventListener('keydown', e => {
+    if (e.code !== 'Escape') return
+    // Safari leaves full screen unless the game cancels Esc.
+    e.preventDefault()
+    document.exitPointerLock()
+  })
   addEventListener('blur', () => { document.exitPointerLock(); stopPlaying() })
 }
 
