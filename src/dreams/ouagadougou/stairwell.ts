@@ -3,6 +3,9 @@ import type { Metres, Shot } from '../../engine/dream.ts'
 import { matrix } from '../../engine/kit.ts'
 import type { Solid } from '../../engine/physics.ts'
 
+/** The field of view in the station, the mall and the plaza, so that walking between them never zooms. It was chosen for the view from the café. */
+export const FOV = 52
+
 /** Two flights of stairs side by side. Between them, the landing bends around in half a circle. Measured from the middle of that circle, with both flights running along +z. The lower one is at +x. */
 export const STAIRS = { wide: 3, wall: 0.3, run: 6.6, rise: 3.6, steps: 22, head: 2.9 } as const
 /** The middle of each flight along x. */

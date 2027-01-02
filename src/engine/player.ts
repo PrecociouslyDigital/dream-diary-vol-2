@@ -225,9 +225,6 @@ export class Player {
     this.#look()
   }
 
-  /** Eases the field of view towards `fov`, for a scene that the player walks into without a cut. */
-  settleView(fov: number, seconds: number) { this.#fov += (fov - this.#fov) * (1 - Math.exp(-seconds / 1.2)) }
-
   /** Moves the player without changing their velocity. */
   shift(by: Vector3) {
     this.#body.moveTo(this.feet.clone().add(by))

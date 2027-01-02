@@ -10,10 +10,11 @@ import { buildStairwell, DAYLIGHT, SUNSET, UNDERGROUND } from './concrete-stairs
 import { glimpses } from './glimpse.ts'
 import { buildHall, WINDOWS } from './mall-hall.ts'
 import { carry, FROM_STATION, MALL, planMall, TO_PLAZA } from './mall-plan.ts'
-import { buildOutlook, WATER } from './outlook.ts'
+import { WATER } from './land.ts'
+import { buildOutlook } from './outlook.ts'
 import { TO_MALL } from './metro-plan.ts'
 import { FROM_MALL } from './plaza-plan.ts'
-import { carryOver, hasLeft } from './stairwell.ts'
+import { carryOver, FOV, hasLeft } from './stairwell.ts'
 
 /** The sun's compass angle in the sky photo, in radians. */
 const SUN_IN_PHOTO = 0.629
@@ -35,7 +36,7 @@ const FILM = { exposure: 2.25, balance: [1.05, 1, 0.93] } as const
 /** An empty mall between the station and the plaza, with one side open to the river. */
 export const mall: DreamScene = {
   name: 'mall',
-  shot: { feet: [-12.6, 0, 6.3], yaw: 3, pitch: 2.5, fov: 64 },
+  shot: { feet: [-12.6, 0, 6.3], yaw: 3, pitch: 2.5, fov: FOV },
   picturedAt: 0,
   closeUps: {
     low: { shot: { feet: [-14, 0, 9.6], yaw: -60, pitch: 20, fov: 68 }, picturedAt: 0 },
@@ -50,7 +51,7 @@ export const mall: DreamScene = {
     scene.background = noon
     scene.backgroundRotation.set(0, turn, 0)
 
-    const [{ hall, floor, mirrors, windows, props, goods, panels, roll, details }, { outlook, rough, blow }, arrival, exit] = await Promise.all([buildHall(), buildOutlook(), buildStairwell(FROM_STATION, { below: UNDERGROUND, above: DAYLIGHT }, FILM, { glimpse: glimpses.station, main: stage.camera }), buildStairwell(TO_PLAZA, { below: DAYLIGHT, above: SUNSET }, FILM, 'above')])
+    const [{ hall, floor, mirrors, windows, props, goods, panels, roll, details }, { outlook, blades, rough, blow }, arrival, exit] = await Promise.all([buildHall(), buildOutlook(), buildStairwell(FROM_STATION, { below: UNDERGROUND, above: DAYLIGHT }, FILM, { glimpse: glimpses.station, main: stage.camera }), buildStairwell(TO_PLAZA, { below: DAYLIGHT, above: SUNSET }, FILM, 'above')])
     openToSky(outlook, noon, turn, 1)
     const { water, flow } = pourWater(scene, { width: 7000, depth: 260, sky: noon, toSun: TO_SUN, sunlight: new Color(1, 0.95, 0.85).multiplyScalar(0.5), mud: new Color('#1d4a5c').multiplyScalar(0.55), haze: new Color('#a8c4e0').multiplyScalar(0.8) })
     water.position.set(0, WATER.y, (WATER.near + WATER.far) / 2)
@@ -74,11 +75,11 @@ export const mall: DreamScene = {
     hall.traverse(part => part.layers.set(DRAWN_ONCE))
     for (const part of hall.children) reflectOnly(part, surroundings, part === props || part === panels ? 0.25 : part === windows ? 0 : 0.6)
     liftBaked(hall, new Color(4, 3.5, 3))
-    const unseen = [water]
+    const unseen = [water, blades]
     polish(scene, floor, { eyes: [stage.camera, glimpses.mall.eye], sky: noon, unseen, wet: 0.36, dusty: 1 })
     mirrorWall(scene, mirrors, new Plane(new Vector3(0, 0, -1), WINDOWS), { eyes: [stage.camera], sky: noon, unseen: [...unseen, goods] })
 
-    glimpses.mall.room = { scene, stairwell: TO_PLAZA, film: FILM, unseen: [goods, windows, water] }
+    glimpses.mall.room = { scene, stairwell: TO_PLAZA, film: FILM, unseen: [goods, windows, water, blades] }
     return {
       scene, solids: planMall(),
       sight: { near: 0.1, far: 6000 },
@@ -91,7 +92,6 @@ export const mall: DreamScene = {
             flow(seconds)
             blow(seconds)
             roll(seconds)
-            player.settleView(mall.shot.fov, seconds)
             const carried = carry(player.feet, seconds)
             if (carried.x > 0) player.shift(new Vector3(carried.x, carried.y, 0))
             listenFrom(player.eye)

@@ -51,12 +51,13 @@ I get there by starting on a subway that lets me off at Ouagadougou, then go up 
 ### The mall
 
 - The station, the mall and the plaza are stacked on top of each other, with concrete stairs between them. The stairs run through round tunnels, like the London Underground, and the tunnel bends around at each landing. Bronze handrails follow the walls all the way up, on brackets.
+- The field of view is the same from the train to the café. The dreamer doesn't like it zooming.
 - It is a luxury mall full of stocked, lit shops, with no people anywhere.
 - One side is open to the weather. It is bright day there, with a blue sky and no clouds. The sun is behind the mall, so all of it is in shade.
 - The escalator works.
 - The railings have bronze panels with triangles cut out of them, after the painted houses of Tiébélé in the south of Burkina Faso. The pattern is our own idea.
 - The floor is clean apart from puddles. There are no leaves on it.
-- Over the railing there is a river, a bank with an even layer of grass on the near side, then a hill of lush emerald grass with no trees, and more hills in the distance.
+- Over the railing there is a narrow bank of long grass, then a river, then a hill of lush emerald grass with no trees, and more hills in the distance. The near bank has real blades of grass, and the hill has small clumps on flat cards.
 
 ### How it ends
 

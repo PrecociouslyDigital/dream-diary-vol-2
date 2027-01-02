@@ -10,7 +10,7 @@ import { cars, CRUISES, doorsAt, leftToGo, planDoors, planStation, speedAt, STAT
 import { buildTrain } from './metro-train.ts'
 import { buildStation } from './metro-station.ts'
 import { buildReminder } from './reminder.ts'
-import { carryOver, hasLeft } from './stairwell.ts'
+import { carryOver, FOV, hasLeft } from './stairwell.ts'
 
 const FILM = { exposure: 1.3, balance: [0.94, 0.98, 1.1] } as const
 /** The recording starts a little before the train brakes. */
@@ -20,7 +20,7 @@ const DARK = new Color('#050506')
 /** You come round on a train, with a meeting to get to. */
 export const metro: DreamScene = {
   name: 'metro',
-  shot: { feet: [1.6, 0, STATION.track - 0.45], yaw: 214, pitch: 3, fov: 68 },
+  shot: { feet: [1.6, 0, STATION.track - 0.45], yaw: 214, pitch: 3, fov: FOV },
   picturedAt: 7.4,
   closeUps: {
     door: { shot: { feet: [2.745, 0, STATION.track - 0.5], yaw: 180, pitch: 14, fov: 74 }, picturedAt: 2 },
