@@ -13,6 +13,8 @@ const HALF_HEIGHT = 0.57
 const FEET_TO_CENTRE = RADIUS + HALF_HEIGHT
 export type Leap = { speed: number; gravity: number }
 const GRAVITY = -18
+/** Metres above the feet. */
+const KNEES = 0.4
 
 /** Something solid that can be moved out of the way, such as a door. */
 export type Gate = { solid: Solid; isOpen: boolean }
@@ -123,8 +125,18 @@ export class Body {
     // A bump on the head ends a leap.
     if (this.#falling > 0 && step.y < this.#falling * seconds / 2) this.#falling = 0
     this.feet.add(step)
+    this.#stayUp(step.y)
     this.#self.setNextKinematicTranslation({ x: this.feet.x, y: this.feet.y + FEET_TO_CENTRE, z: this.feet.z })
     this.#tick(seconds, velocity)
+  }
+
+  /** Running into a corner sometimes makes Rapier snap the player down through the floor, where they get stuck. `rose` is how far up this step went, and negative on the way down. */
+  #stayUp(rose: number) {
+    if (rose >= 0) return
+    const { x, y, z } = this.feet
+    const from = y - rose + KNEES
+    const floor = this.#world.castRay(new RAPIER.Ray({ x, y: from, z }, { x: 0, y: -1, z: 0 }), KNEES - rose, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, this.#collider)
+    if (floor) this.feet.y = Math.max(y, from - floor.timeOfImpact)
   }
 
   /** How fast the ground rises or falls along the way someone is walking. Without this, walking uphill is a crawl. */
