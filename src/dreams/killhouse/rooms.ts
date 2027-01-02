@@ -2,7 +2,7 @@ import { Color, HemisphereLight, MathUtils, Mesh, PlaneGeometry, PointLight, Sce
 import { material } from '../../engine/assets.ts'
 import { dice } from '../../engine/kit.ts'
 import { captureReflections } from '../../engine/light.ts'
-import { footstep, listenFrom, loopSound, playSound } from '../../engine/sound.ts'
+import { footstep, listenFrom, loopSound, playSound, soundFrom } from '../../engine/sound.ts'
 import { hush, say } from '../../engine/subtitles.ts'
 import type { DreamScene, Moment } from '../../engine/dream.ts'
 import { STROLL, type Player } from '../../engine/player.ts'
@@ -24,6 +24,8 @@ const ALREADY_LOOKING = 0.6
 const LIT = 1
 /** Seconds a lamp takes to come on. */
 const WARMS_UP = 0.35
+/** It is silent from `reach` metres away. */
+const GENERATOR = { volume: 0.16, reach: 15 }
 const FLOOR = 400
 /** The seed of the maze in pictures. */
 const PICTURED = 11
@@ -149,6 +151,7 @@ export const rooms: DreamScene = {
         let ending: Ending | undefined
         let steps = 0
         let hasSpoken = false
+        let generator: ReturnType<typeof loopSound> | undefined
         const end = (seconds: number, player: Player): Moment => {
           if (!ending) return 'staying'
           const hasLanded = ending.for >= LANDS
@@ -167,10 +170,19 @@ export const rooms: DreamScene = {
           startSound() {
             const air = loopSound('ventilation')
             air.setVolume(0.09)
-            return () => air.stop()
+            const { x, z } = maze.generator
+            const spot = soundFrom(new Vector3(x, 0.4, z))
+            generator = loopSound('generator', spot)
+            return () => {
+              air.stop()
+              generator?.stop()
+              spot.disconnect()
+            }
           },
           update(seconds, player) {
             listenFrom(player.eye)
+            const away = Math.hypot(player.feet.x - maze.generator.x, player.feet.z - maze.generator.z)
+            generator?.setVolume(GENERATOR.volume * Math.max(0, 1 - away / GENERATOR.reach) ** 2)
             if (ending?.kind !== 'tackled' && player.steps !== steps) {
               steps = player.steps
               footstep('stone', 0.7, steps % 2 === 0 ? 0.15 : -0.15)

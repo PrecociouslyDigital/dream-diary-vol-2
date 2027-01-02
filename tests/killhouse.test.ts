@@ -43,6 +43,14 @@ test('someone could wait on both sides of every doorway', () => {
   })
 })
 
+test('the generator is behind a wall, and not in any room', () => {
+  for (const { rooms, generator: { x, z } } of mazes) {
+    assert.ok(!rooms.some(room => isInside(room, { x, z })))
+    const away = Math.min(...rooms.map(({ west, east, north, south }) => Math.hypot(Math.max(west - x, 0, x - east), Math.max(north - z, 0, z - south))))
+    assert.ok(away > 0.4 && away < 1, `${away.toFixed(2)} metres from the nearest room`)
+  }
+})
+
 test('the turns differ from one maze to the next', () => {
   const turns = new Set(mazes.map(({ doors }) => doors.map(({ way }) => `${way.x}${way.z}`).join()))
   assert.equal(turns.size, mazes.length)
@@ -138,11 +146,11 @@ test('leaning lets someone check both sides of every doorway from straight in fr
 })
 
 test('looking at the wall that hides someone does not count', () => {
-  for (const { doors, rooms } of mazes) doors.forEach((door, i) => {
+  for (const maze of mazes) maze.doors.forEach((door, i) => {
     for (const [flank, side] of [['left', -1], ['right', 1]] as const) {
       const spot = beyond(door, -0.8, side * (DOOR.width / 2 + 0.1))
-      if (!isInside(rooms[i]!, spot)) continue
-      const outcome = clear({ ...ARRIVED, room: i }, { doors, rooms }, eyeAt(spot, waitingAt(door, flank)), spot, 0)
+      if (!isInside(maze.rooms[i]!, spot)) continue
+      const outcome = clear({ ...ARRIVED, room: i }, maze, eyeAt(spot, waitingAt(door, flank)), spot, 0)
       assert.ok(outcome.kind === 'clearing' && !outcome.clearing.seen[flank])
     }
   })

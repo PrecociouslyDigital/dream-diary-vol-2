@@ -272,6 +272,8 @@ export const manifest = define({
     pistolBounces: { source: freesound(677157), from: 6.1, seconds: 0.26 },
     pistolSettles: { source: freesound(677157), from: 3.28, seconds: 0.2 },
     bodyFalls: { source: freesound(739009), from: 0.16 },
+    // Only the low notes get through a wall.
+    generator: { source: freesound(795951), from: 6, seconds: 26, below: 480, above: 35, isLoop: true },
     ventilation: { source: freesound(427861), from: 20, seconds: 50, isLoop: true },
   },
 })

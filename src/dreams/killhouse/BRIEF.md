@@ -12,6 +12,7 @@ There is no shot for this dream. The player lands in a very long line of rooms w
 - If they go through a doorway without having looked at both the immediate left and right of it, something tackles them. They fall away from the side they missed, and turn to face it. The dream cuts out before they can see what it was, but only once they have hit the ground and started to turn. The turn is a sharp snap of the head, just after they land. If they checked neither side, the tackle comes from the one they face away from. It is random if they are within 3 degrees of straight on. They go sideways at a steady speed the whole way down. They hold their head up as they fall, so it goes over a little after the rest of them.
 - The third-to-last room ends the dream, so nobody finds out that the maze has an end.
 - The turns are random.
+- A generator runs faintly behind one of the walls. There is only one.
 - Q and E lean. Some doorways are close to a corner, and this makes them easier to check.
 
 ## The rooms
@@ -52,4 +53,4 @@ Claude chose these. The dreamer has not said anything about them yet.
 - The player watches the pistol skid away while they lie there.
 - There are 30 rooms.
 - Some walls have bare studs on one side.
-- The only sounds are ventilation, footsteps and the pistol.
+- The other sounds are ventilation, footsteps and the pistol.

@@ -27,7 +27,7 @@ export type Doorway = { at: Spot; way: Spot }
 /** The inside faces of its walls. `seed` picks how its wood looks. */
 export type Room = { west: number; east: number; north: number; south: number; seed: number }
 /** `doors[i]` leads from `rooms[i]` to `rooms[i + 1]`. */
-export type Maze = { rooms: readonly Room[]; doors: readonly Doorway[] }
+export type Maze = { rooms: readonly Room[]; doors: readonly Doorway[]; /** Only a sound, with nothing to see. */ generator: Spot }
 
 const NORTH: Spot = { x: 0, z: -1 }
 const [EAST, WEST]: [Spot, Spot] = [{ x: 1, z: 0 }, { x: -1, z: 0 }]
@@ -75,6 +75,17 @@ const SHEETS = [3, 3, 4, 4, 5] as const
 const SHEET = 1.22
 const TRIES = 60
 
+/** Most players who take care get this far. */
+const NEXT_TO_GENERATOR = { from: 3, to: 12 }
+const BEHIND = 0.9
+
+const behindWalls = (rooms: readonly Room[], doors: readonly Doorway[]): Spot[] => rooms.flatMap((room, i) => {
+  if (i < NEXT_TO_GENERATOR.from || i > NEXT_TO_GENERATOR.to) return []
+  const spots = wallsOf(room, [doors[i - 1], doors[i]]).filter(({ gaps }) => gaps.length === 0)
+    .map(({ from, right, out, length }) => along(along(from, right, length / 2), out, BEHIND))
+  return spots.filter(({ x, z }) => !rooms.some(({ west, east, north, south }) => isInside({ west: west - 0.4, east: east + 0.4, north: north - 0.4, south: south + 0.4, seed: 0 }, { x, z })))
+})
+
 const attempt = (random: Dice): Maze | undefined => {
   const seed = () => random.between(1, 1e6)
   const first: Doorway = { at: { x: 0, z: 0 }, way: NORTH }
@@ -97,7 +108,8 @@ const attempt = (random: Dice): Maze | undefined => {
     doors.push(next.door)
     heading = next.door.way
   }
-  return { rooms, doors }
+  const [spot, ...spots] = behindWalls(rooms, doors)
+  return spot && { rooms, doors, generator: random.pick([spot, ...spots]) }
 }
 
 /** A random chain of rooms. The same dice give the same maze. */
