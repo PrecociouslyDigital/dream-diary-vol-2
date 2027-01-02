@@ -135,7 +135,17 @@
     "normal",
     "roughness"
   ],
-  "plywood": [
+  "osb": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "osbBroad": [
+    "color",
+    "normal",
+    "roughness"
+  ],
+  "osbFine": [
     "color",
     "normal",
     "roughness"

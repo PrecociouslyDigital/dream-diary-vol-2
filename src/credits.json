@@ -232,20 +232,28 @@
     "url": "https://sketchfab.com/3d-models/chandelier-black-c66c187d0ed44d759d2b6564fbc83a9c"
   },
   {
-    "kind": "materials",
-    "name": "plywood",
-    "title": "Cherry Veneer",
-    "author": "Jenelle van Heerden",
-    "license": "CC0",
-    "url": "https://polyhaven.com/a/cherry_veneer"
-  },
-  {
     "kind": "models",
     "name": "chipBag",
     "title": "CHIP BAG",
     "author": "M. Visual",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/chip-bag-7116fcdfbc3b4ad0bd578d6728915f84"
+  },
+  {
+    "kind": "materials",
+    "name": "osbBroad",
+    "title": "Chipboard004",
+    "author": "ambientCG",
+    "license": "CC0",
+    "url": "https://ambientcg.com/a/Chipboard004"
+  },
+  {
+    "kind": "materials",
+    "name": "osbFine",
+    "title": "Chipboard007",
+    "author": "ambientCG",
+    "license": "CC0",
+    "url": "https://ambientcg.com/a/Chipboard007"
   },
   {
     "kind": "sounds",
@@ -910,6 +918,14 @@
     "author": "Barbo",
     "license": "CC-BY",
     "url": "https://sketchfab.com/3d-models/oldsmobile-cutlass-supreme-sedan-71-78f76d386a4341b0b71745bdc50fd5ab"
+  },
+  {
+    "kind": "materials",
+    "name": "osb",
+    "title": "Oriented Strand Board",
+    "author": "Dimitrios Savva",
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/oriented_strand_board"
   },
   {
     "kind": "models",

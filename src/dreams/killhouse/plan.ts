@@ -5,7 +5,7 @@ type Dice = { between(min: number, max: number): number; pick<const T extends re
 /** A spot on the floor, or a direction along it. Facing -z, +x is to the right. */
 export type Spot = { x: number; z: number }
 
-/** A wall is a 2x4 frame with plywood on both sides. */
+/** A wall is a 2x4 frame with boards on both sides. */
 export const WALL = 0.125
 export const PLY = 0.018
 /** To the bottom of the ceiling joists. */

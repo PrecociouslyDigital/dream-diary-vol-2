@@ -18,7 +18,7 @@ type Model = {
   animated?: { skin: number }
 }
 /** `metres` is the width of one tile of the texture. */
-type Material = { source: MaterialSource; metres: number; textureSize?: 256 | 512 | 1024 }
+type Material = { source: MaterialSource; metres: number; textureSize?: 256 | 512 | 1024 | 2048 }
 type Sky = { source: SkySource }
 type Sound = {
   source: SoundSource
@@ -222,7 +222,9 @@ export const manifest = define({
     blackMarble: { source: ambientcg('Marble016'), metres: 1.8 },
     turf: { source: ambientcg('Grass004'), metres: 5 },
     terrazzo: { source: ambientcg('Terrazzo018'), metres: 0.7 },
-    plywood: { source: polyhaven('cherry_veneer'), metres: 1.3 },
+    osb: { source: polyhaven('oriented_strand_board'), metres: 2.51, textureSize: 2048 },
+    osbBroad: { source: ambientcg('Chipboard004'), metres: 1.3 },
+    osbFine: { source: ambientcg('Chipboard007'), metres: 1.7 },
     lumber: { source: polyhaven('oak_veneer_02'), metres: 0.8, textureSize: 512 },
     tinSheet: { source: polyhaven('rusty_corrugated_iron'), metres: 2, textureSize: 512 },
   },

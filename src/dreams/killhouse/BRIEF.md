@@ -8,9 +8,19 @@ An infinite plywood killhouse with no targets. The dreamer was still clearing ea
 
 There is no shot for this dream. The player lands in a very long line of rooms with open doorways.
 
+- It starts halfway through a press check, which leads into "I need to clear these rooms".
 - If they go through a doorway without having looked at both the immediate left and right of it, something tackles them. They fall away from the side they missed, and turn to face it. The dream cuts out before they can see what it was.
 - The third-to-last room ends the dream, so nobody finds out that the maze has an end.
 - The turns are random.
+
+## The rooms
+
+The dreamer picked this look from pictures, and cares more about the vibe than about matching a photo.
+
+- The walls and ceilings are OSB, with flat strands that lie every which way. An earlier version had plywood with arches in its grain, which was too neat.
+- There are three kinds of board, and each sheet is one of them. They have the faint grid that builders nail along.
+- The studs and joists are solid wood.
+- The rooms have ceilings, and a caged work lamp each. The dreamer remembered a warehouse with no ceilings, but liked this better once they saw both.
 
 ## The pistol
 
@@ -23,6 +33,10 @@ The dreamer approved these states before it was built.
 - Alt+R is a press check, as in Tarkov. It also works with the magazine out.
 - The round in the chamber still fires with the magazine out.
 - There is no reloading, and no racking the slide.
+- It drifts a little when held still. It lags and swings more when the player turns or sets off.
+- The slide and barrel are metal, and the rest is plastic.
+
+The dreamer called the animations spot on.
 
 It should work in other dreams too, so it lives in `src/engine/pistol`. It only reports that it fired, and the dream decides what that means.
 
@@ -34,5 +48,5 @@ Claude chose these. The dreamer has not said anything about them yet.
 - Rooms the player has been through stay safe.
 - Being tackled knocks the pistol out of their hands.
 - There are 30 rooms.
-- Each room has one caged work lamp. Some walls have bare studs on one side.
+- Some walls have bare studs on one side.
 - The only sounds are ventilation, footsteps and the pistol.

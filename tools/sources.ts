@@ -83,18 +83,18 @@ export const fetchModel = (source: ModelSource): Download<{ files: Map<string, B
 const POLYHAVEN_MAPS: Record<string, MaterialMap> = { Diffuse: 'color', nor_gl: 'normal', Rough: 'roughness', Metal: 'metalness' }
 const AMBIENTCG_MAPS: Record<string, MaterialMap> = { Color: 'color', NormalGL: 'normal', Roughness: 'roughness', Metalness: 'metalness', Opacity: 'opacity' }
 
-export const fetchMaterial = (source: MaterialSource): Download<{ maps: Map<MaterialMap, Buffer> }> => match(source)
+export const fetchMaterial = (source: MaterialSource, pixels: number): Download<{ maps: Map<MaterialMap, Buffer> }> => match(source)
   .with({ from: 'polyhaven' }, async ({ id }) => {
     const files = await polyhavenFiles(id)
     const maps = new Map<MaterialMap, Buffer>()
     for (const [theirs, ours] of Object.entries(POLYHAVEN_MAPS)) {
-      const file = files[theirs]?.['1k']?.['jpg']
+      const file = files[theirs]?.[pixels > 1024 ? '2k' : '1k']?.['jpg']
       if (file) maps.set(ours, await download(file.url))
     }
     return { maps, credit: await polyhavenCredit(id) }
   })
   .with({ from: 'ambientcg' }, async ({ id }) => {
-    const zip = unzipSync(await download(`https://ambientcg.com/get?file=${id}_1K-JPG.zip`))
+    const zip = unzipSync(await download(`https://ambientcg.com/get?file=${id}_${pixels > 1024 ? 2 : 1}K-JPG.zip`))
     const maps = new Map(Object.entries(zip).flatMap(([name, bytes]) => {
       const ours = AMBIENTCG_MAPS[name.replace(/^.*_/, '').replace(/\.\w+$/, '')]
       return ours ? [[ours, Buffer.from(bytes)] as const] : []

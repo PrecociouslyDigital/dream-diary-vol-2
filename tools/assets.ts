@@ -141,8 +141,8 @@ for (const [name, model] of Object.entries(manifest.models)) {
 }
 for (const [name, material] of Object.entries(manifest.materials)) {
   await attempt('materials', name, cached('materials', name, material, async () => {
-    const { maps, credit } = await fetchMaterial(material.source)
     const size = material.textureSize ?? 1024
+    const { maps, credit } = await fetchMaterial(material.source, size)
     for (const [map, bytes] of maps) await sharp(bytes).resize(size, size).webp({ quality: 85 }).toFile(`${OUT}/materials/${name}.${map}.webp`)
     console.log(`${name.padEnd(15)} ${[...maps.keys()].join(' ')}`)
     return credit

@@ -5,6 +5,8 @@ import { captureReflections } from '../../engine/light.ts'
 import { footstep, loopSound, playSound } from '../../engine/sound.ts'
 import type { DreamScene, Moment } from '../../engine/dream.ts'
 import type { Player } from '../../engine/player.ts'
+import { midCheck } from '../../engine/pistol/action.ts'
+import { FULL } from '../../engine/pistol/measure.ts'
 import { loadPistol } from '../../engine/pistol/pistol.ts'
 import { buildRoom, lampOf, loadLumber, tearDown } from './build.ts'
 import { ARRIVED, clear } from './clearing.ts'
@@ -13,8 +15,10 @@ import { IN_SIGHT, isInside, planMaze, rightOf, solidsOf, type Flank, type Maze 
 
 /** Seconds between the first shot and the end of the dream. */
 const AFTER_A_SHOT = 0.25
-const LAMPLIGHT = new Color(1, 0.9, 0.74)
-const BRIGHTNESS = 13
+const LAMPLIGHT = new Color(1, 0.93, 0.82)
+const BRIGHTNESS = 9.5
+/** The dream starts halfway through a press check. This is how long the slide stays back, in seconds. */
+const ALREADY_LOOKING = 0.6
 const FLOOR = 400
 /** The seed of the maze in pictures. */
 const PICTURED = 11
@@ -41,9 +45,9 @@ export const rooms: DreamScene = {
   shot: { feet: [0, 0, -1], yaw: 0, pitch: -2, fov: 64 },
   picturedAt: 0.3,
   closeUps: {
-    check: { shot: { feet: [0, 0, -1], yaw: 0, pitch: -2, fov: 64 }, picturedAt: 0.5, taps: { 0.1: 'Alt+KeyR' } },
-    magazine: { shot: { feet: [0, 0, -1], yaw: 0, pitch: -2, fov: 64 }, picturedAt: 1.2, taps: { 0.1: 'KeyR' } },
-    both: { shot: { feet: [0, 0, -1], yaw: 0, pitch: -2, fov: 64 }, picturedAt: 1.4, taps: { 0.1: 'KeyR', 0.95: 'Alt+KeyR' } },
+    ready: { shot: { feet: [0, 0, -1], yaw: 0, pitch: -2, fov: 64 }, picturedAt: 1.5 },
+    magazine: { shot: { feet: [0, 0, -1], yaw: 0, pitch: -2, fov: 64 }, picturedAt: 2, taps: { 0.9: 'KeyR' } },
+    both: { shot: { feet: [0, 0, -1], yaw: 0, pitch: -2, fov: 64 }, picturedAt: 2.2, taps: { 0.9: 'KeyR', 1.75: 'Alt+KeyR' } },
   },
   async load(stage) {
     const scene = new Scene()
@@ -98,7 +102,7 @@ export const rooms: DreamScene = {
     startOver()
     // Out of the picture. Hiding it would hide its lights too, and every shader would compile twice.
     pistol.group.position.y = -100
-    await captureReflections(stage, scene, [0, 1.5, -2.4], 0.7)
+    await captureReflections(stage, scene, [0, 1.5, -2.4], 0.75)
     pistol.group.position.y = 0
 
     const tackled = (player: Player, door: Maze['doors'][number], from: Flank): Tackle => {
@@ -116,7 +120,7 @@ export const rooms: DreamScene = {
       look: { film: 'video', exposure: 1.15, bloom: 0.3, grain: 0.07, vignette: 0.45, saturation: -0.04, contrast: 0.12, fringe: 0.0006 },
       begin() {
         startOver()
-        pistol.reset()
+        pistol.reset(midCheck(FULL, ALREADY_LOOKING))
         let clearing = ARRIVED
         let here = 0
         let ending: Ending | undefined
