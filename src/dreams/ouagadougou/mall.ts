@@ -7,12 +7,13 @@ import { footstep, listenFrom, loopSound } from '../../engine/sound.ts'
 import { DRAWN_ONCE } from '../../engine/stage.ts'
 import { pourWater } from '../../engine/water.ts'
 import { buildStairwell, DAYLIGHT, SUNSET, UNDERGROUND } from './concrete-stairs.ts'
+import { glimpses, takeGlimpse } from './glimpse.ts'
 import { buildHall, WINDOWS } from './mall-hall.ts'
 import { carry, FROM_STATION, MALL, planMall, TO_PLAZA } from './mall-plan.ts'
 import { buildOutlook, WATER } from './outlook.ts'
 import { TO_MALL } from './metro-plan.ts'
 import { FROM_MALL } from './plaza-plan.ts'
-import { carryOver, watchLanding } from './stairwell.ts'
+import { carryOver, hasLeft } from './stairwell.ts'
 
 /** The sun's compass angle in the sky photo, in radians. */
 const SUN_IN_PHOTO = 0.629
@@ -49,7 +50,7 @@ export const mall: DreamScene = {
     scene.background = noon
     scene.backgroundRotation.set(0, turn, 0)
 
-    const [{ hall, floor, mirrors, windows, props, goods, panes, roll, details }, { outlook, blades, rough, blow }, arrival, exit] = await Promise.all([buildHall(), buildOutlook(), buildStairwell(FROM_STATION, { below: UNDERGROUND, above: DAYLIGHT }, FILM, 'below'), buildStairwell(TO_PLAZA, { below: DAYLIGHT, above: SUNSET }, FILM, 'above')])
+    const [{ hall, floor, mirrors, windows, props, goods, panes, roll, details }, { outlook, blades, rough, blow }, arrival, exit] = await Promise.all([buildHall(), buildOutlook(), buildStairwell(FROM_STATION, { below: UNDERGROUND, above: DAYLIGHT }, FILM, glimpses.station), buildStairwell(TO_PLAZA, { below: DAYLIGHT, above: SUNSET }, FILM, 'above')])
     openToSky(outlook, noon, turn, 1)
     const { water, flow } = pourWater(scene, { width: 7000, depth: 260, sky: noon, toSun: TO_SUN, sunlight: new Color(1, 0.95, 0.85).multiplyScalar(0.5), mud: new Color('#1d4a5c').multiplyScalar(0.55), haze: new Color('#a8c4e0').multiplyScalar(0.8) })
     water.position.set(0, WATER.y, (WATER.near + WATER.far) / 2)
@@ -73,6 +74,7 @@ export const mall: DreamScene = {
     hall.traverse(part => part.layers.set(DRAWN_ONCE))
     for (const part of hall.children) reflectOnly(part, surroundings, part === props || part === panes ? 0.25 : part === windows ? 0 : 0.6)
     liftBaked(hall, new Color(4, 3.5, 3))
+    await takeGlimpse(stage, scene, glimpses.mall, TO_PLAZA, FILM)
     const unseen = [water, blades]
     polish(scene, floor, { eye: stage.camera, sky: noon, unseen, wet: 0.36, dusty: 1 })
     mirrorWall(scene, mirrors, new Plane(new Vector3(0, 0, -1), WINDOWS), { eye: stage.camera, sky: noon, unseen: [...unseen, goods] })
@@ -84,7 +86,6 @@ export const mall: DreamScene = {
       look: { film: 'video', ...FILM, bloom: 0.08, grain: 0.035, vignette: 0.3, saturation: 0.3, contrast: 0.08, fringe: 0.0004 },
       begin() {
         let stepped = 0
-        const [goesDown, goesUp] = [watchLanding(FROM_STATION, 'upper'), watchLanding(TO_PLAZA, 'lower')]
         return {
           update(seconds, player) {
             flow(seconds)
@@ -98,7 +99,7 @@ export const mall: DreamScene = {
               stepped = player.steps
               footstep('stone')
             }
-            return goesDown(player.feet) ? 'returning' : goesUp(player.feet) ? 'leaving' : 'staying'
+            return hasLeft(FROM_STATION, 'down', player.feet) ? 'returning' : hasLeft(TO_PLAZA, 'up', player.feet) ? 'leaving' : 'staying'
           },
           startSound() {
             const water = loopSound('river')

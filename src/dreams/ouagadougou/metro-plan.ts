@@ -9,7 +9,7 @@ export const cars = [0, -CAR.apart, CAR.apart] as const
 export const TO_MALL = stairwellAbove([STATION.right, 0, 4.4], -90)
 
 /** When the reminder comes and goes, in seconds. */
-export const REMINDER = { from: 1, to: 8 } as const
+export const REMINDER = { from: 5, to: 12 } as const
 /** The train runs through the tunnel at full speed for a while after the reminder has gone, and then brakes to a stop. In metres and seconds. */
 const [SPEED, BRAKING] = [15, 1.5]
 export const CRUISES = REMINDER.to + 25

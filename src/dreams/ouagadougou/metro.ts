@@ -5,11 +5,12 @@ import { polish } from '../../engine/polish.ts'
 import { chime, footstep, listenFrom, loopSound, playExactly } from '../../engine/sound.ts'
 import { buildStairwell, DAYLIGHT, UNDERGROUND } from './concrete-stairs.ts'
 import { FROM_STATION } from './mall-plan.ts'
+import { glimpses, takeGlimpse } from './glimpse.ts'
 import { cars, CRUISES, doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, TO_MALL } from './metro-plan.ts'
 import { buildTrain } from './metro-train.ts'
 import { buildStation } from './metro-station.ts'
 import { buildReminder } from './reminder.ts'
-import { carryOver, watchLanding } from './stairwell.ts'
+import { carryOver, hasLeft } from './stairwell.ts'
 
 const FILM = { exposure: 1.3, balance: [0.94, 0.98, 1.1] } as const
 /** The recording starts a little before the train brakes. */
@@ -20,7 +21,7 @@ const DARK = new Color('#050506')
 export const metro: DreamScene = {
   name: 'metro',
   shot: { feet: [1.6, 0, STATION.track - 0.45], yaw: 214, pitch: 3, fov: 68 },
-  picturedAt: 3.4,
+  picturedAt: 7.4,
   closeUps: {
     door: { shot: { feet: [2.745, 0, STATION.track - 0.5], yaw: 180, pitch: 14, fov: 74 }, picturedAt: 2 },
     car: { shot: { feet: [-6, 0, STATION.track], yaw: -90, pitch: -2, fov: 70 }, picturedAt: 1 },
@@ -31,7 +32,7 @@ export const metro: DreamScene = {
   async load(stage) {
     const scene = new Scene()
     scene.background = DARK
-    const [{ station, tunnel, passBy, floor }, stairs, { train, slide, arrive, move }, reminder] = await Promise.all([buildStation(), buildStairwell(TO_MALL, { below: UNDERGROUND, above: DAYLIGHT }, FILM, 'above'), buildTrain(), buildReminder()])
+    const [{ station, tunnel, passBy, floor }, stairs, { train, slide, move }, reminder] = await Promise.all([buildStation(), buildStairwell(TO_MALL, { below: UNDERGROUND, above: DAYLIGHT }, FILM, 'above'), buildTrain(), buildReminder()])
     const sliding = new Group().add(station, stairs)
     const lights = cars.flatMap(middle => middle === 0 ? [-8, -2.7, 2.7, 8] : [middle - 7, middle, middle + 7]).map(x => {
       const light = new PointLight(new Color(1, 0.94, 0.84), 4.2, 9, 1.6)
@@ -47,6 +48,7 @@ export const metro: DreamScene = {
     const murk = new HemisphereLight('#dfe8ea', '#8a7f74', 0.5)
     scene.add(sliding, tunnel, train, ...lights, murk, reminder.panel)
     await captureReflections(stage, scene, [0, 1.5, STATION.track], 0.55)
+    await takeGlimpse(stage, scene, glimpses.station, TO_MALL, FILM)
     polish(scene, floor, { eye: stage.camera, sky: DARK, unseen: [], wet: 0, dusty: 0.15 })
     const doors = { solid: planDoors(), isOpen: false }
     return {
@@ -56,20 +58,15 @@ export const metro: DreamScene = {
         // Someone who comes back from the mall finds the train already stopped.
         const hasArrived = from === 'after'
         let [clock, stepped] = [hasArrived ? 60 : 0, 0]
-        const hasCrossed = watchLanding(TO_MALL, 'lower')
         let stopArriving: (() => void) | undefined
         let ride: ReturnType<typeof loopSound> | undefined
         reminder.reset(hasArrived)
         doors.isOpen = hasArrived
         slide(hasArrived ? 1 : 0)
         move(hasArrived ? 0 : 1)
-        arrive(hasArrived)
         return {
           update(seconds, player) {
-            if (clock < STOPS_AT && clock + seconds >= STOPS_AT) {
-              arrive(true)
-              chime()
-            }
+            if (clock < STOPS_AT && clock + seconds >= STOPS_AT) chime()
             if (!hasArrived && clock < ARRIVAL.from && clock + seconds >= ARRIVAL.from) stopArriving = playExactly('trainArrives', 0.5, ARRIVAL.fade)
             clock += seconds
             const isAboard = player.feet.z < STATION.edge
@@ -89,7 +86,7 @@ export const metro: DreamScene = {
               stepped = player.steps
               footstep(isAboard ? 'metal' : 'stone')
             }
-            return hasCrossed(player.feet) ? 'leaving' : 'staying'
+            return hasLeft(TO_MALL, 'up', player.feet) ? 'leaving' : 'staying'
           },
           startSound() {
             ride = loopSound('trainRide')

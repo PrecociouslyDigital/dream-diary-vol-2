@@ -4,7 +4,7 @@ import { cityNoise, DOCKS, footstep, listenFrom } from '../../engine/sound.ts'
 import { TO_PLAZA } from './mall-plan.ts'
 import { FROM_MALL, HIGH, HOLE, LOW, planPlaza } from './plaza-plan.ts'
 import { BEGINNING, isSettled, look, PATIENCE } from './settle.ts'
-import { carryOver, STAIRS, watchLanding } from './stairwell.ts'
+import { carryOver, hasLeft, STAIRS } from './stairwell.ts'
 import { ARCH } from './valley.ts'
 import { loadView } from './view.ts'
 
@@ -32,7 +32,6 @@ export const plaza: DreamScene = {
       solids: planPlaza(),
       begin() {
         gondola.visible = false
-        const goesDown = watchLanding(FROM_MALL, 'upper')
         let docks: ReturnType<typeof cityNoise> | undefined
         let gaze = BEGINNING
         let stepped = 0
@@ -52,9 +51,10 @@ export const plaza: DreamScene = {
             walked = player.metresWalked
             const { y } = player.feet
             hasArrived ||= y > HIGH - 0.1 && player.feet.z < HOLE.front - 0.5
-            river.visible = y > HIGH - 1.7
-            player.settleView(plaza.shot.fov, seconds)
-            if (!hasArrived && goesDown(player.feet)) return 'returning'
+            river.visible = y > LOW - 0.1 && (y > HIGH - 1.7 || player.feet.z < HOLE.front)
+            // The view only narrows near the top, so that it holds still for someone who turns back.
+            if (hasArrived || y > HIGH - 0.9) player.settleView(plaza.shot.fov, seconds)
+            if (!hasArrived && hasLeft(FROM_MALL, 'down', player.feet)) return 'returning'
             if (hasArrived) stayed += seconds
             if (stayed > PATIENCE) return 'leaving'
             if (hasArrived && y < GONE && y < LOW - 0.5) return 'leaving'

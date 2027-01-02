@@ -4,6 +4,7 @@ import type { Metres } from '../../engine/dream.ts'
 import { wrapped } from '../../engine/light.ts'
 import { Painted, type Curve } from '../../engine/painted.ts'
 import type { Balance } from '../../engine/stage.ts'
+import { glimpseMaterial, type Glimpse } from './glimpse.ts'
 import { LOWER, STAIRS, surfacesAt, UPPER, VAULT, type Stairwell } from './stairwell.ts'
 
 const { wide, wall, run, rise, steps, head } = STAIRS
@@ -40,8 +41,8 @@ const lightAt = (glows: readonly Glow[], at: Vector3, out: Vector3): Color => {
   return sum
 }
 
-/** Concrete with its light painted on, so that it looks the same in both scenes that share it. `film` is what the scene multiplies its colours by. Set `isOpen` if the upper flight comes out through a hole in a floor. `beyond` is the end that leads into the other scene, which is closed off with a glow. */
-export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: StairLight, film: Film, beyond: 'below' | 'above', isOpen = false): Promise<Group> => {
+/** Concrete with its light painted on, so that it looks the same in both scenes that share it. `film` is what the scene multiplies its colours by. Set `isOpen` if the upper flight comes out through a hole in a floor. `beyond` is what closes off the end that leads into the other scene: a glow above, or a glimpse of the room below. */
+export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: StairLight, film: Film, beyond: 'above' | Glimpse, isOpen = false): Promise<Group> => {
   const rough = await material('concrete')
   const concrete = wrapped(new MeshBasicMaterial({ map: rough.map, vertexColors: true, side: DoubleSide }))
   const plain = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
@@ -115,9 +116,10 @@ export const buildStairwell = async ({ at, turn }: Stairwell, { below, above }: 
     }
   }
 
-  const [farX, farY, glow] = beyond === 'above' ? [UPPER, rise, above] as const : [LOWER, -rise, below] as const
-  const cap = new Mesh(new PlaneGeometry(wide + 0.1, head + 0.1), new MeshBasicMaterial({ color: glow.clone().multiplyScalar(0.3).multiply(undo), side: DoubleSide }))
-  cap.position.set(farX, farY + head / 2, run - 0.01)
+  const closed = new PlaneGeometry(wide + 0.1, head + 0.1).rotateY(Math.PI)
+  const cap = beyond === 'above'
+    ? new Mesh(closed.translate(UPPER, rise + head / 2, run - 0.01), new MeshBasicMaterial({ color: above.clone().multiplyScalar(0.3).multiply(undo) }))
+    : new Mesh(closed.translate(LOWER, -rise + head / 2, run - 0.01), glimpseMaterial(beyond, below.clone().multiplyScalar(0.3), undo))
   const group = painted.build()
   group.add(cap)
   group.add(buildLamp(undo))

@@ -14,6 +14,7 @@ import { buildBoat } from './boat.ts'
 import { buildBuilding, type BuildingKit } from './buildings.ts'
 import { facadeMaterial } from './facade.ts'
 import { buildStairwell, DAYLIGHT, SUNSET } from './concrete-stairs.ts'
+import { glimpses } from './glimpse.ts'
 import { FROM_MALL } from './plaza-plan.ts'
 import { buildMegabuilding, type MegaKit } from './megabuildings.ts'
 import { isUnderMega, planMegabuildings, type Mega } from './megabuildings-plan.ts'
@@ -188,7 +189,7 @@ const build = async (stage: Stage): Promise<View> => {
   skyline.position.set(430, 10, ARCH.z - 4600)
   const { gondola, oar } = await buildBoat(m.wood)
   const plaza = await buildPlaza({ ...m, leafy: m.sprig, flower: m.blossom })
-  const stairs = await buildStairwell(FROM_MALL, { below: DAYLIGHT, above: SUNSET }, FILM, 'below', true)
+  const stairs = await buildStairwell(FROM_MALL, { below: DAYLIGHT, above: SUNSET }, FILM, glimpses.mall, true)
   const nearby = [plaza.whole, stairs, leafMesh(plaza.leaves, m.sprig, 1), leafMesh(plaza.flowers, m.blossom, 2)]
   for (const part of nearby) part.traverse(piece => piece.layers.set(DRAWN_ONCE))
 

@@ -54,7 +54,8 @@ const stairwellBy = (flight: number, y: number, [x, z]: readonly [number, number
   return { at: [x - out.x, y, z - out.z], turn }
 }
 
-const frame = ({ at, turn }: Stairwell) => matrix({ at, turn: [0, turn, 0] })
+/** Turns a spot measured from a stairwell into one in its scene. */
+export const frame = ({ at, turn }: Stairwell) => matrix({ at, turn: [0, turn, 0] })
 /** Where a spot is, measured from a stairwell. */
 export const inStairwell = (stairwell: Stairwell, { x, y, z }: { x: number; y: number; z: number }): Vector3 => new Vector3(x, y, z).applyMatrix4(frame(stairwell).invert())
 
@@ -64,17 +65,11 @@ export const carryOver = (shot: Shot, from: Stairwell, to: Stairwell): Shot => {
   return { ...shot, feet: inStairwell(from, { x, y, z }).applyMatrix4(frame(to)).toArray(), yaw: shot.yaw + to.turn - from.turn }
 }
 
-/** Notices when someone crosses the landing into the next scene. Both scenes have the whole stairwell, and each one owns a flight. The scenes change as someone steps onto the landing, and change back if they then take the same flight again. */
-export const watchLanding = (stairwell: Stairwell, owns: 'lower' | 'upper'): ((feet: Vector3) => boolean) => {
-  const way = owns === 'lower' ? 1 : -1
-  let hasBeenHome = false
-  return feet => {
-    const { x, y, z } = inStairwell(stairwell, feet)
-    const side = x * way
-    if (z > STAIRS.run || (z > 0.2 && side > 0)) hasBeenHome = true
-    if (Math.hypot(x, z) > SIDE + 1 || Math.abs(y) > 1.2) return false
-    return hasBeenHome ? z < -0.25 : z > 0.1 && side < 0
-  }
+/** Whether someone has walked out of a scene on a stairwell. Both scenes have the whole stairwell. On the way up, the scenes change at the landing. On the way down, they change halfway down the lower flight. Someone who changes their mind in between stays where they are. */
+export const hasLeft = (stairwell: Stairwell, goes: 'up' | 'down', feet: { x: number; y: number; z: number }): boolean => {
+  const { x, y, z } = inStairwell(stairwell, feet)
+  if (goes === 'down') return x > 0 && x < SIDE + 1 && z > 0 && z < STAIRS.run + 1 && y < -STAIRS.rise / 2
+  return Math.hypot(x, z) < SIDE + 1 && Math.abs(y) < 1.2 && z < -0.25
 }
 
 const placeSolid = (at: Matrix4, { centre, size, turn = [0, 0, 0] }: Solid): Solid => {

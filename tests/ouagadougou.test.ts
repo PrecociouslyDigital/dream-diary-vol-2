@@ -6,7 +6,7 @@ import { doorsAt, leftToGo, planDoors, planStation, speedAt, STATION, STOPS_AT, 
 import { planMegabuildings, type Mega } from '../src/dreams/ouagadougou/megabuildings-plan.ts'
 import { FROM_MALL, HIGH, planPlaza, TERRACE } from '../src/dreams/ouagadougou/plaza-plan.ts'
 import { BEGINNING, isSettled, look, type Gaze, type Moment } from '../src/dreams/ouagadougou/settle.ts'
-import { carryOver, inStairwell, LOWER, STAIRS, UPPER, watchLanding, type Stairwell } from '../src/dreams/ouagadougou/stairwell.ts'
+import { carryOver, hasLeft, inStairwell, LOWER, STAIRS, UPPER, type Stairwell } from '../src/dreams/ouagadougou/stairwell.ts'
 import { ARCH, archAlong, EXPRESSWAY, FREEWAY, fromRiver, ground, onBank, onRiver, planBuildings, PLAZA_HEIGHT, SUN_SLOPE } from '../src/dreams/ouagadougou/valley.ts'
 import { Body, startPhysics, type Gate, type Mound, type Solid } from '../src/engine/physics.ts'
 import { walk, type Stop } from './walk.ts'
@@ -153,22 +153,29 @@ test('the way up from the mall comes out on the terrace', () => {
   assert.ok(Math.abs(end.y - HIGH) < 0.1 && end.z < 3, JSON.stringify(end))
 })
 
-test('whichever way someone turns on a landing, they end up in the scene that owns the flight they take', () => {
-  const lower = [[0, 5, 1], [0, 2, 1], [0, 0.3, 1]] as const
-  const routes = { up: [...lower, [0, -1.2, 1], [0, -2, 0], [0, -1.2, -1], [0, 0.3, -1], [0, 5, -1]], 'up, then down again': [...lower, [0, -1.2, 1], [0, -2, 0], [0, -1.2, 1], [0, 0.3, 1], [0, 5, 1]], 'up, dithering': [...lower, [0, -0.4, 1], [0, 0.15, 1], [0, 0.4, 1], [0, -2, 0], [0, 0.5, -1], [0, -2, 0], [0, 0.5, 1]] } as const
-  for (const [name, route] of Object.entries(routes)) {
-    let owner: 'lower' | 'upper' = 'lower'
-    let watch = watchLanding(TO_MALL, owner)
-    for (const [from, to] of route.slice(1).map((to, i) => [route[i]!, to] as const)) for (let t = 0; t <= 1; t += 0.05) {
-      const [z, side] = [from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t]
-      const spot = new Vector3(side * LOWER, z > 0 ? -side * z / STAIRS.run * STAIRS.rise : 0, z)
-      const feet = new Vector3(...carryOver({ feet: spot.toArray(), yaw: 0, pitch: 0, fov: 60 }, { at: [0, 0, 0], turn: 0 }, TO_MALL).feet)
-      if (!watch(feet)) continue
+test('the scene only changes at the landing on the way up, and halfway down the lower flight on the way back', () => {
+  // Each stop is metres along a flight from the landing, and which flight: 1 is the lower one.
+  const halfway = STAIRS.run / 2
+  const up = [[6, 1], [0.3, 1], [-2, 0]] as const
+  const routes = [
+    { route: [...up, [0.3, -1], [6, -1]], changes: 1, owner: 'upper' },
+    { route: [...up, [0.3, -1], [halfway, -1], [0.3, -1], [-2, 0], [0.3, 1], [halfway - 0.3, 1]], changes: 1, owner: 'upper' },
+    { route: [...up, [0.3, -1], [halfway, -1], [0.3, -1], [-2, 0], [0.3, 1], [6, 1]], changes: 2, owner: 'lower' },
+    { route: [...up, [0.3, 1], [halfway + 0.3, 1], [halfway - 0.3, 1], [halfway + 0.3, 1], [-2, 0], [6, -1]], changes: 3, owner: 'upper' },
+  ] as const
+  for (const { route, changes, owner: last } of routes) {
+    let [owner, changed]: ['lower' | 'upper', number] = ['lower', 0]
+    const stops: readonly (readonly [number, number])[] = route
+    for (const [from, to] of stops.slice(1).map((to, i) => [stops[i]!, to] as const)) for (let t = 0; t <= 1; t += 0.02) {
+      const [z, side] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]
+      const spot = new Vector3(side * LOWER, z > 0 ? -Math.sign(side) * z / STAIRS.run * STAIRS.rise : 0, z)
+      const [x, y, zThere] = carryOver({ feet: spot.toArray(), yaw: 0, pitch: 0, fov: 60 }, { at: [0, 0, 0], turn: 0 }, TO_MALL).feet
+      if (!hasLeft(TO_MALL, owner === 'lower' ? 'up' : 'down', { x, y, z: zThere })) continue
       owner = owner === 'lower' ? 'upper' : 'lower'
-      watch = watchLanding(TO_MALL, owner)
-      assert.ok(!watch(feet), `${name}: the scenes flicker at ${z}, ${side}`)
+      changed++
+      assert.ok(!hasLeft(TO_MALL, owner === 'lower' ? 'up' : 'down', { x, y, z: zThere }), `the scenes flicker at ${z}, ${side}`)
     }
-    assert.equal(owner, route.at(-1)![2] === 1 ? 'lower' : 'upper', name)
+    assert.deepEqual([owner, changed], [last, changes], JSON.stringify(route))
   }
 })
 
