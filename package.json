@@ -16,12 +16,15 @@
     "playtest": "node tools/playtest.ts",
     "check": "tsc && node --test tests/*.test.ts",
     "dev": "vite",
-    "build": "tsc && vite build && cp CREDITS.md dist/credits.txt"
+    "build": "tsc && vite build && cp CREDITS.md dist/credits.txt",
+    "report": "node tools/report.ts"
   },
   "dependencies": {
     "@dgreenheck/ez-tree": "^1.1.0",
     "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource-variable/archivo": "^6.0.3",
     "@fontsource-variable/google-sans-flex": "^6.0.2",
+    "@fontsource/arimo": "^6.0.3",
     "@fontsource/share-tech-mono": "^6.0.0",
     "@mdi/js": "^7.4.47",
     "@preact/signals": "^2.12.0",

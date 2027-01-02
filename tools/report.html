@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crayon report mock-up</title>
+<meta name="claude:search" content="A mock-up of the use of force report from a dream game. Two blank paper forms lie on a dark bar table, and you fill them in with crayon. W leans in, S sits back, and A and D change sheets. It ends once every box has crayon in it and the form is signed.">
+<meta name="viewport" content="width=device-width">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;background:#2a1710;color:#f3e6d6;font:16px/1.4 Arimo,Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+main{flex:1;min-height:0;position:relative;overflow:hidden;background:repeating-linear-gradient(91deg,#0000 0 90px,#0003 90px 92px),linear-gradient(#4a2a1a,#331c12)}
+main canvas{position:absolute;left:0;top:0;width:612px;height:792px;transform-origin:0 0;transition:transform .35s ease-out;box-shadow:0 6px 24px #0009;touch-action:none;cursor:pointer}
+.leaning canvas{cursor:crosshair}
+.following canvas{transition:none}
+footer{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;padding:8px 16px;background:#1c0f0a}
+footer div{display:flex;gap:6px;align-items:center}
+button{min-width:44px;height:44px;border:0;border-radius:6px;background:#4a3022;color:inherit;font:inherit;padding:0 12px;cursor:pointer}
+button:focus-visible{outline:3px solid #fff}
+#crayons button{width:44px;padding:0;background:var(--wax);border:3px solid #0000;background-clip:padding-box;border-radius:22px}
+#crayons [aria-pressed=true]{border-color:#fff}
+#end{position:absolute;inset:0;background:#000;display:grid;place-content:center;justify-items:center;gap:20px;text-align:center;opacity:0;visibility:hidden;transition:opacity 1.2s,visibility 1.2s}
+.over #end{opacity:1;visibility:visible}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main><div id="end"><span id="took"></span><button id="again">Start over</button></div></main>
+<footer>
+<div id="keys"><button id="w">W: lean in</button><button id="s">S: sit back</button><button id="a">A</button><button id="d">D</button></div>
+<div id="crayons"></div>
+<span id="left"></span>
+</footer>
+<script type="module" src="./report-page.ts"></script>
+</body>
+</html>

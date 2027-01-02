@@ -14,7 +14,7 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 
 ## Taste
 
-- Write no text in the game: no labels, instructions or explanations. Players already know first-person controls. Lettering that comes with a found model is fine. The exceptions are the loading screen, the pause menu with its list of keys, and lines the dreamer wrote for a character, which `say` shows as subtitles.
+- Write no text in the game: no labels, instructions or explanations. Players already know first-person controls. Lettering that comes with a found model is fine. The exceptions are the loading screen, the pause menu with its list of keys, the report in Tradition, and lines the dreamer wrote for a character, which `say` shows as subtitles.
 - Kitbash from free libraries before modelling anything by hand.
 - Work from photos of the real thing. The dreamer notices when a door, a window frame or a pavement is the wrong kind.
 - Use cars that someone modelled by hand. Scanned ones looked bad.
@@ -33,6 +33,7 @@ The dreamer wants to be hands-off. Pick an answer, build it, show a picture, and
 - `npm run overlaps -- <scene> [<x,y,z>] [<metres>]` finds surfaces that lie in the same place, which flicker as the player moves. Run it after building something out of boxes.
 - `npm run handover -- <scene> <keys>` ends a dream with those keys, such as `Tab,Tab`, and saves `shots/handover.png`. It shows how the next dream comes in, slowed down. It takes about two minutes.
 - `npm run phone -- <taps>...` saves `shots/phone.png`, a picture of the maps app for each list of taps, such as `400,1810+300,472`. `open` is the app as it starts. The grey bars that pulse are not in it.
+- `npm run report` saves pictures of the report from the Tradition dream, blank and filled in, to `shots/`. It also builds `shots/report.html`, where you can fill it in with the mouse.
 - `npm run playtest -- <scene> [<title>]` builds `dist/playtest.html`, which opens on that scene. For a playtest artifact, use it as `index.html`, along with everything else in `dist` except `_headers`.
 - `npm run dev` starts the game. Press ` (backquote) to nudge things: double-click a prop, then drag it. T moves, R turns and G resizes. Every drop is saved to `src/engine/layout.json`.
 - `npm run build` type-checks and builds. On every push to `main`, CI does this and attaches a zip that can be uploaded to itch.io. `public/_headers` lists the sites that may embed the game. When you update the Claude artifact by hand, compare its whole file list with `dist`. A build can rename any of the scripts.
