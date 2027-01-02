@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict'
+import { before, test } from 'node:test'
+import { Quaternion, Vector3 } from 'three'
+import { ARRIVED, clear, type Clearing } from '../src/dreams/killhouse/clearing.ts'
+import { attackerYaw, fallen, FALL, type Tackle } from '../src/dreams/killhouse/fall.ts'
+import { DOOR, FLANKS, IN_SIGHT, isInside, LAST_ENTERED, planMaze, rightOf, ROOMS, solidsOf, through, waitingAt, WALL, type Doorway, type Flank, type Maze } from '../src/dreams/killhouse/plan.ts'
+import { dice } from '../src/engine/kit.ts'
+import { Body, startPhysics } from '../src/engine/physics.ts'
+import { walk, type Stop } from './walk.ts'
+
+const EYES = 1.62
+const mazes = Array.from({ length: 40 }, (_, seed) => planMaze(dice(seed)))
+
+before(startPhysics)
+
+/** A spot `past` metres through a doorway. */
+const beyond = ({ at, way }: Doorway, past: number, aside = 0): { x: number; z: number } => {
+  const right = rightOf(way)
+  return { x: at.x + way.x * past + right.x * aside, z: at.z + way.z * past + right.z * aside }
+}
+const eyeAt = ({ x, z }: { x: number; z: number }, towards: readonly number[]) => {
+  const at = new Vector3(x, EYES, z)
+  return { at, looking: new Vector3(...towards).sub(at).normalize() }
+}
+
+test('every maze has all of its rooms, and none of them overlap', () => {
+  for (const { rooms, doors } of mazes) {
+    assert.equal(rooms.length, ROOMS)
+    assert.equal(doors.length, ROOMS - 1)
+    rooms.forEach((a, i) => rooms.slice(i + 1).forEach((b, n) => {
+      const isClear = a.east <= b.west || b.east <= a.west || a.south <= b.north || b.south <= a.north
+      assert.ok(isClear, `rooms ${i} and ${i + n + 1} overlap`)
+    }))
+  }
+})
+
+test('someone could wait on both sides of every doorway', () => {
+  for (const { rooms, doors } of mazes) doors.forEach((door, i) => {
+    for (const flank of FLANKS) {
+      const [x, , z] = waitingAt(door, flank)
+      for (const [dx, dz] of [[0.25, 0], [-0.25, 0], [0, 0.25], [0, -0.25]] as const) assert.ok(isInside(rooms[i + 1]!, { x: x + dx, z: z + dz }))
+    }
+  })
+})
+
+test('the turns differ from one maze to the next', () => {
+  const turns = new Set(mazes.map(({ doors }) => doors.map(({ way }) => `${way.x}${way.z}`).join()))
+  assert.equal(turns.size, mazes.length)
+})
+
+test('you can walk from the first room to the one that ends the dream', () => {
+  for (const maze of mazes.slice(0, 6)) {
+    const body = new Body(solidsOf(maze), [0, 0, -1])
+    const stops = maze.doors.slice(0, LAST_ENTERED).flatMap((door): Stop[] => [-0.6, 0.6].map(past => beyond(door, past)).map(({ x, z }) => [x, z]))
+    walk(body, stops)
+    assert.ok(isInside(maze.rooms[LAST_ENTERED]!, body.feet), `stopped at ${body.feet.toArray().map(n => n.toFixed(1)).join()}`)
+    body.dispose()
+  }
+})
+
+test('nobody can see the last room, or further than the lamps reach', () => {
+  for (const maze of mazes.slice(0, 8)) {
+    const body = new Body(solidsOf(maze), [0, 0, -1])
+    const random = dice(4)
+    maze.rooms.slice(0, LAST_ENTERED).forEach((room, i) => {
+      const [far, out] = [maze.rooms[i + IN_SIGHT + 1], maze.doors[i]!]
+      if (!far) return
+      for (let n = 0; n < 250; n++) {
+        const inside = { x: random.between(room.west, room.east), z: random.between(room.north, room.south) }
+        const spot = n % 2 ? inside : beyond(out, random.between(-0.3, WALL / 2), random.between(-0.4, 0.4))
+        const from = new Vector3(spot.x, EYES, spot.z)
+        const to = new Vector3(random.between(far.west, far.east), random.between(0.1, 2), random.between(far.north, far.south))
+        assert.ok(body.surfaceAlong(from, to.clone().sub(from).normalize(), to.distanceTo(from)), `room ${i} has a view of room ${i + IN_SIGHT + 1}`)
+      }
+    })
+    body.dispose()
+  }
+})
+
+/** Goes through one doorway, after looking at some of what is beside it from a spot in front of it. */
+const goThrough = (maze: Maze, room: number, looksAt: readonly Flank[]) => {
+  const door = maze.doors[room]!
+  let clearing: Clearing = { ...ARRIVED, room }
+  const ahead = (past: number) => { const { x, z } = beyond(door, 5); return eyeAt(beyond(door, past), [x, EYES, z]) }
+  const stand = (past: number, eye = ahead(past)) => {
+    const outcome = clear(clearing, maze, eye, beyond(door, past))
+    if (outcome.kind === 'clearing') clearing = outcome.clearing
+    return outcome
+  }
+  stand(-0.9)
+  for (const flank of looksAt) stand(0.2, eyeAt(beyond(door, 0.2), waitingAt(door, flank)))
+  stand(0.25)
+  return stand(0.5)
+}
+
+test('you are safe if you look at both sides, and tackled from the side you missed', () => {
+  for (const maze of mazes.slice(0, 10)) for (let room = 0; room < LAST_ENTERED - 1; room++) {
+    assert.deepEqual(goThrough(maze, room, ['left', 'right']), { kind: 'clearing', clearing: { ...ARRIVED, room: room + 1 } })
+    assert.deepEqual(goThrough(maze, room, ['left']), { kind: 'tackled', from: 'right', room: room + 1 })
+    assert.deepEqual(goThrough(maze, room, ['right']), { kind: 'tackled', from: 'left', room: room + 1 })
+    assert.equal(goThrough(maze, room, []).kind, 'tackled')
+  }
+})
+
+test('both sides of every doorway can be checked from outside it', () => {
+  for (const maze of mazes) maze.doors.slice(0, LAST_ENTERED).forEach((door, room) => {
+    const { west, east, north, south } = maze.rooms[room]!
+    const standing = { west: west + 0.3, east: east - 0.3, north: north + 0.3, south: south - 0.3, seed: 0 }
+    const spots = [-0.4, -0.6, -0.8, -1].flatMap(past => [-1.2, -0.9, -0.6, -0.4, 0.4, 0.6, 0.9, 1.2].map(aside => beyond(door, past, aside))).filter(spot => isInside(standing, spot))
+    for (const flank of FLANKS) assert.ok(spots.some(spot => {
+      const outcome = clear({ ...ARRIVED, room }, maze, eyeAt(spot, waitingAt(door, flank)), spot)
+      return outcome.kind === 'clearing' && outcome.clearing.seen[flank]
+    }), `the ${flank} of doorway ${room} is hidden`)
+  })
+})
+
+test('looking at the wall that hides someone does not count', () => {
+  for (const { doors, rooms } of mazes) doors.forEach((door, i) => {
+    for (const [flank, side] of [['left', -1], ['right', 1]] as const) {
+      const spot = beyond(door, -0.8, side * (DOOR.width / 2 + 0.1))
+      if (!isInside(rooms[i]!, spot)) continue
+      const outcome = clear({ ...ARRIVED, room: i }, { doors, rooms }, eyeAt(spot, waitingAt(door, flank)), spot)
+      assert.ok(outcome.kind === 'clearing' && !outcome.clearing.seen[flank])
+    }
+  })
+})
+
+test('the dream ends on the way into the third-to-last room, and going back is safe', () => {
+  for (const maze of mazes) {
+    assert.equal(goThrough(maze, LAST_ENTERED - 1, ['left', 'right']).kind, 'over')
+    const back = clear({ ...ARRIVED, room: 3 }, maze, eyeAt(beyond(maze.doors[1]!, 0), [0, EYES, 0]), beyond(maze.doors[1]!, 0.5))
+    assert.equal(back.kind, 'clearing')
+  }
+})
+
+test('the player falls away from the attacker, and never gets them in view', () => {
+  const random = dice(9)
+  for (let i = 0; i < 300; i++) {
+    const angle = random.between(-Math.PI, Math.PI)
+    const push = new Vector3(Math.sin(angle), 0, Math.cos(angle))
+    const tackle: Tackle = { eye: new Vector3(3, EYES, -4), yaw: random.between(-9, 9), pitch: random.between(-1, 1), push, space: random.between(0.1, 3), halfView: random.between(0.6, 1.15) }
+    assert.ok(new Vector3(-Math.sin(attackerYaw(tackle)), 0, -Math.cos(attackerYaw(tackle))).distanceTo(push.clone().negate()) < 1e-9)
+    const startsFacingAway = Math.abs(Math.atan2(Math.sin(tackle.yaw - attackerYaw(tackle)), Math.cos(tackle.yaw - attackerYaw(tackle)))) > tackle.halfView
+    let last = -1
+    for (let t = 0; t <= FALL; t += 1 / 60) {
+      const { eye, turn } = fallen(tackle, t)
+      const moved = eye.clone().sub(tackle.eye)
+      assert.ok(moved.dot(push) >= last - 1e-9 && moved.dot(push) <= tackle.space + 1e-9, 'went back, or into a wall')
+      last = moved.dot(push)
+      const ahead = new Vector3(0, 0, -1).applyQuaternion(turn).setY(0)
+      if (startsFacingAway || t > 0.2) assert.ok(ahead.angleTo(push.clone().negate()) > tackle.halfView, `in view after ${t.toFixed(2)} seconds`)
+    }
+    const end = fallen(tackle, FALL)
+    assert.ok(end.eye.y < 0.35, 'still on their feet')
+    const side = new Vector3(0, 1, 0).applyQuaternion(end.turn)
+    assert.ok(side.dot(push) > 0, 'their head leans towards the attacker')
+  }
+})
+
+test('a fall starts where the player stood', () => {
+  const tackle: Tackle = { eye: new Vector3(1, EYES, 2), yaw: 0.4, pitch: -0.1, push: new Vector3(1, 0, 0), space: 2, halfView: 0.9 }
+  const { eye, turn } = fallen(tackle, 0)
+  const before = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.4).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -0.1))
+  assert.ok(eye.distanceTo(tackle.eye) < 1e-9 && turn.angleTo(before) < 1e-6)
+})
+
+test('a doorway measures how far through it you are', () => {
+  for (const { doors } of mazes) for (const door of doors) {
+    const { past, aside } = through(door, beyond(door, WALL, 0.3))
+    assert.ok(Math.abs(past - WALL) < 1e-9 && Math.abs(aside - 0.3) < 1e-9)
+  }
+})

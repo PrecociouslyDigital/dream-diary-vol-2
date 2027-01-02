@@ -47,11 +47,12 @@ This is a personal project, so work directly on `main`. Commit and push at each 
 
 ## Adding things
 
-- **An asset**: search, look at the contact sheet, add it to `assets.manifest.ts`, run `npm run assets`, then check it in the gallery. Many Objaverse models arrive lying down or at a strange size. Fix those with `turn` and `height` in the manifest. Sounds come from Freesound and need `ffmpeg`.
+- **An asset**: search, look at the contact sheet, add it to `assets.manifest.ts`, run `npm run assets`, then check it in the gallery. Many Objaverse models arrive lying down or at a strange size. Fix those with `turn` and `height` in the manifest. To move the pieces of a model separately, name their meshes in `parts`. Sounds come from Freesound and need `ffmpeg`.
 - **A dream**: add a folder in `src/dreams/` that exports a `Dream`, then list it in `src/dreams/index.ts`. Each scene opens on its shot. A scene's `begin` runs every time someone enters it, so reset everything there. Give each dream something that ends it, by returning `'leaving'` from its last scene. Return `'returning'` to go back to the scene before. List its sounds in `sounds`, so they load early and show up in the credits.
 - **A dream's details**: write them in `BRIEF.md` in the dream's folder. Include the dream in the dreamer's words, which shots are approved, and what they said about the full game.
 - **A prop the dreamer may want to move**: add it with `place`, which gives it a name.
 - **A prop that gets knocked over**: list it in the scene's `loose`. The wet floor sign in the shop is one.
+- **A pistol**: use `loadPistol` from `src/engine/pistol/pistol.ts`. Its `update` returns what the pistol did that frame, and the dream decides what a shot means. Add `PISTOL_SOUNDS` to the dream's sounds.
 - **A sound that repeats**: cut it with `seconds` and `isLoop` in the manifest, which hides the join.
 
 Only use CC0 and CC-BY assets. Avoid models of characters and brands that belong to someone else. Freesound sometimes refuses searches, so leave gaps between them. Objaverse downloads come from Hugging Face, which limits anonymous requests, so the environment needs a Hugging Face token.
