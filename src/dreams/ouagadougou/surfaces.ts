@@ -26,7 +26,8 @@ export const normalsFrom = (height: Pen, strength: number): HTMLCanvasElement =>
   return pen.canvas
 }
 
-const texture = (canvas: HTMLCanvasElement, metres: readonly [across: number, up: number], isColour: boolean): CanvasTexture => {
+/** A drawing that repeats every `metres`. */
+export const texture = (canvas: HTMLCanvasElement, metres: readonly [across: number, up: number], isColour: boolean): CanvasTexture => {
   const made = new CanvasTexture(canvas)
   made.wrapS = made.wrapT = RepeatWrapping
   made.repeat.set(1 / metres[0], 1 / metres[1])

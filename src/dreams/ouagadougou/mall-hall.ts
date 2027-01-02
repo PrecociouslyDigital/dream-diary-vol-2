@@ -1,13 +1,14 @@
-import { Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three'
+import { Color, CylinderGeometry, DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three'
 import { match } from 'ts-pattern'
 import { material, model } from '../../engine/assets.ts'
-import { dice, scatter, type Placement } from '../../engine/kit.ts'
+import { dice, matrix, scatter, type Placement } from '../../engine/kit.ts'
 import { growLeaves, leafMaterial, type Tuft } from '../../engine/leaves.ts'
 import { weather } from '../../engine/light.ts'
 import { Quads } from '../../engine/quads.ts'
 import { benches, COLUMN, columns, doorways, ESCALATOR, MALL, planters, RAIL, SHOP, shops, TALL, UPSTAIRS } from './mall-plan.ts'
 import { buildEscalator } from './escalator.ts'
 import { buildShops } from './mall-shops.ts'
+import { bronze, buildPanels } from './railing.ts'
 import { frameArch, spandrels, STAIRS } from './stairwell.ts'
 
 const { left, right, edge, front, back, bay, ceiling, beam } = MALL
@@ -20,7 +21,7 @@ const loadMaterials = async () => {
     brass: new MeshStandardMaterial({ vertexColors: true, color: '#80694a', metalness: 0.9, roughness: 0.42 }),
     plain: new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide }),
     lit: new MeshStandardMaterial({ vertexColors: true, color: 'black', emissive: new Color(1, 0.86, 0.68), emissiveIntensity: 5 }),
-    glass: new MeshStandardMaterial({ color: '#0c1614', transparent: true, opacity: 0.1, roughness: 0.3, depthWrite: false }), window: new MeshStandardMaterial({ color: '#1a2422', transparent: true, roughness: 1, depthWrite: false }),
+    bronze: bronze(), window: new MeshStandardMaterial({ color: '#1a2422', transparent: true, roughness: 1, depthWrite: false }),
     ivy: leafMaterial({ growth: 'clump', leaves: 110, long: 46, seed: 21 }), strands: leafMaterial({ growth: 'strands', leaves: 330, long: 26, seed: 22 }),
   }
 }
@@ -115,36 +116,25 @@ const buildFloor = async ({ marble, black }: Materials): Promise<Object3D> => {
   return quads.build()
 }
 
-/** Brass posts with glass between them, and two rails. */
-const buildRail = (quads: Quads, { brass, glass }: Materials, panes: Group, posts: Set<string>, from: readonly [x: number, z: number], to: readonly [x: number, z: number], y: number, missing: (i: number) => boolean) => {
+/** Bronze posts with cut-out panels between them, and two rails. */
+const buildRail = (quads: Quads, { bronze }: Materials, panels: Matrix4[], posts: Set<string>, from: readonly [x: number, z: number], to: readonly [x: number, z: number], y: number) => {
   const long = Math.hypot(to[0] - from[0], to[1] - from[1])
-  const turn = Math.atan2(from[1] - to[1], to[0] - from[0]) * 180 / Math.PI
-  const { box } = quads.at({ at: [from[0], y, from[1]], turn: [0, turn, 0] })
+  const placement: Placement = { at: [from[0], y, from[1]], turn: [0, Math.atan2(from[1] - to[1], to[0] - from[0]) * 180 / Math.PI, 0] }
+  const { box } = quads.at(placement)
   const spans = Math.max(1, Math.round(long / 1.5))
-  const pane = pool(`${(long / spans).toFixed(3)}`, () => new Mesh(boxShape(long / spans - 0.14, RAIL.tall - 0.3, 0.014), glass))
+  const [low, high] = [0.08, RAIL.tall - 0.22]
   for (let i = 0; i <= spans; i++) {
     const x = i / spans * long
     // Two rails that meet share the post at the corner.
     const post = [from[0] + (to[0] - from[0]) * i / spans, y, from[1] + (to[1] - from[1]) * i / spans].map(n => n.toFixed(2)).join()
-    if (!posts.has(post)) box(brass, WHITE, [x, 0, 0], [0.05, RAIL.tall, 0.05])
+    if (!posts.has(post)) box(bronze, WHITE, [x, 0, 0], [0.05, RAIL.tall, 0.05])
     posts.add(post)
-    if (i === spans || missing(i)) continue
-    const copy = pane.clone()
-    copy.position.set(from[0], y, from[1])
-    copy.rotation.y = turn * Math.PI / 180
-    copy.translateX(x + long / spans / 2).translateY(0.08 + (RAIL.tall - 0.3) / 2)
-    panes.add(copy)
+    if (i < spans) panels.push(matrix(placement).multiply(new Matrix4().makeTranslation(x + long / spans / 2, (low + high) / 2, 0)).scale(new Vector3(long / spans - 0.07, high - low, 1)))
   }
-  box(brass, WHITE, [long / 2, RAIL.tall, 0], [long, 0.05, 0.085])
-  box(brass, WHITE, [long / 2, RAIL.tall - 0.17, 0], [long, 0.03, 0.03])
+  box(bronze, WHITE, [long / 2, RAIL.tall, 0], [long, 0.05, 0.085])
+  box(bronze, WHITE, [long / 2, RAIL.tall - 0.17, 0], [long, 0.03, 0.03])
+  box(bronze, WHITE, [long / 2, low - 0.03, 0], [long, 0.025, 0.03])
 }
-const pools = new Map<string, Mesh>()
-const pool = (key: string, make: () => Mesh) => {
-  const known = pools.get(key) ?? make()
-  pools.set(key, known)
-  return known
-}
-const boxShape = (w: number, h: number, d: number) => new CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).scale(w, h, d)
 
 const dress = async (): Promise<{ props: Group; roll(seconds: number): void }> => {
   const [lamp, paradise, monstera, palm, fern, { escalator, roll }] = await Promise.all([model('ringLamp'), model('birdOfParadise'), model('monstera'), model('youngPalm'), model('fern'), buildEscalator()])
@@ -199,16 +189,16 @@ const planIvy = () => {
 /** Where the glass in the shop fronts is, along z. */
 export const WINDOWS = front - 0.08
 /** The whole mall. `floor` and `mirrors` are separate parts, for `polish` and `mirrorWall`. `roll` moves the escalator. `details` are too small to matter when the light is baked. */
-export const buildHall = async (): Promise<{ hall: Group; floor: [Mesh, ...Mesh[]]; mirrors: [Mesh, ...Mesh[]]; windows: Group; props: Group; goods: Group; panes: Group; roll(seconds: number): void; details: Object3D[] }> => {
+export const buildHall = async (): Promise<{ hall: Group; floor: [Mesh, ...Mesh[]]; mirrors: [Mesh, ...Mesh[]]; windows: Group; props: Group; goods: Group; panels: Object3D; roll(seconds: number): void; details: Object3D[] }> => {
   const m = await loadMaterials()
   const quads = new Quads(18)
-  const panes = new Group()
+  const places: Matrix4[] = []
   buildShell(quads, m)
-  const gone = new Set([3, 21, 22])
   const posts = new Set<string>()
-  buildRail(quads, m, panes, posts, [left, RAIL.z], [right, RAIL.z], 0, i => gone.has(i))
+  buildRail(quads, m, places, posts, [left, RAIL.z], [right, RAIL.z], 0)
   const { y, edge: lip, wide } = UPSTAIRS
-  for (const [from, to] of [[[left, lip], [wide.from, lip]], [[wide.to, lip], [right, lip]], [[wide.from, wide.edge], [wide.to, wide.edge]], [[wide.to, wide.edge], [wide.to, lip]], [[wide.from, wide.edge], [wide.from, ESCALATOR.z - ESCALATOR.wide / 2]], [[wide.from, ESCALATOR.z + ESCALATOR.wide / 2], [wide.from, lip]]] as const) buildRail(quads, m, panes, posts, from, to, y, () => false)
+  for (const [from, to] of [[[left, lip], [wide.from, lip]], [[wide.to, lip], [right, lip]], [[wide.from, wide.edge], [wide.to, wide.edge]], [[wide.to, wide.edge], [wide.to, lip]], [[wide.from, wide.edge], [wide.from, ESCALATOR.z - ESCALATOR.wide / 2]], [[wide.from, ESCALATOR.z + ESCALATOR.wide / 2], [wide.from, lip]]] as const) buildRail(quads, m, places, posts, from, to, y)
+  const panels = buildPanels(places)
   const goods = await buildShops(quads, m)
   const fronts = new Quads(1000)
   for (const { x, y } of shops) {
@@ -245,6 +235,5 @@ export const buildHall = async (): Promise<{ hall: Group; floor: [Mesh, ...Mesh[
   mirrors.sort((a, b) => Number((a.material as Material).transparent) - Number((b.material as Material).transparent))
   const floors: Mesh[] = []
   floor.traverse(part => { if (part instanceof Mesh) floors.push(part) })
-  panes.traverse(part => { part.renderOrder = 1 })
-  return { hall: new Group().add(walls, floor, props, goods, buildColumns(m.concrete), panes, windows, ...leaves), floor: floors as [Mesh, ...Mesh[]], mirrors: [...mirrors] as [Mesh, ...Mesh[]], windows, props, goods, panes, roll, details: [props, goods, panes, windows, ...leaves] }
+  return { hall: new Group().add(walls, floor, props, goods, buildColumns(m.concrete), panels, windows, ...leaves), floor: floors as [Mesh, ...Mesh[]], mirrors: [...mirrors] as [Mesh, ...Mesh[]], windows, props, goods, panels, roll, details: [props, goods, panels, windows, ...leaves] }
 }
