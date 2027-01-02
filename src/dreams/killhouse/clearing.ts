@@ -29,7 +29,8 @@ export type Outcome = { kind: 'clearing'; clearing: Clearing } | { kind: 'tackle
 export const clear = ({ room, seen }: Clearing, { rooms, doors }: Maze, eye: Eye, feet: Spot): Outcome => {
   const door = doors[room]!
   const { past, aside } = through(door, feet)
-  const isNear = past > -WALL / 2 || isInside(rooms[room]!, eye.at)
+  // Leaning can put their eyes in the doorway before their feet.
+  const isNear = isInside(rooms[room]!, eye.at) || Math.max(past, through(door, eye.at).past) > -WALL / 2
   const now = { left: seen.left || (isNear && sees(eye, door, 'left')), right: seen.right || (isNear && sees(eye, door, 'right')) }
   const isThrough = past > WALL / 2 + THROUGH && past < 2 && Math.abs(aside) < DOOR.width
   if (!isThrough) return { kind: 'clearing', clearing: { room, seen: now } }

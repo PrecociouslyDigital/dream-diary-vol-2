@@ -2,6 +2,7 @@ import type { Scene } from 'three'
 import type { SoundId } from '../../assets.manifest.ts'
 import type { Doorway } from './doorway.ts'
 import type { Air } from './air.ts'
+import type { Action } from './actions.ts'
 import type { Beams } from './sunbeams.ts'
 import type { Look, Repeats, Sight, Stage } from './stage.ts'
 import type { Gait, Player } from './player.ts'
@@ -51,8 +52,8 @@ export type Visit = {
   handBack?(player: Player): Shot
 }
 
-/** `taps` are keys pressed on the way to the picture, with the second each one is pressed at. */
-export type CloseUp = { shot: Shot; picturedAt: number; taps?: Readonly<Record<number, string>> }
+/** `taps` are things the player does on the way to the picture, with the second they do each one at. */
+export type CloseUp = { shot: Shot; picturedAt: number; taps?: Readonly<Record<number, Action>> }
 
 export type DreamScene = {
   name: string

@@ -247,12 +247,11 @@ export const boardwalk: DreamScene = {
             const target = lookAtBlock(player.eye.position, player.looking, blockAt)
             outline.show(target)
             const aimedDoor = target && doorAt(...target.from.map(Math.floor) as [number, number, number])
-            for (const click of player.takeClicks()) {
-              hand.swing()
-              if (click === 'right' && aimedDoor) use(aimedDoor)
-            }
+            const [hits, uses] = [player.take('hit'), player.take('use')]
+            if (hits + uses > 0) hand.swing()
+            if (uses % 2 === 1 && aimedDoor) use(aimedDoor)
             sinceHit += seconds
-            if (player.isPressing('left') && target) {
+            if (player.isDoing('hit') && target) {
               hand.swing()
               if (sinceHit > SECONDS_PER_HIT) {
                 sinceHit = 0

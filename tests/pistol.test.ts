@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
-import { Quaternion, Vector3 } from 'three'
+import { Object3D, Quaternion, Vector3 } from 'three'
 import { planMaze, solidsOf } from '../src/dreams/killhouse/plan.ts'
 import { dice } from '../src/engine/kit.ts'
-import { Body, startPhysics } from '../src/engine/physics.ts'
+import { Body, startPhysics, type Solid } from '../src/engine/physics.ts'
 import { CYCLE, IDLE, loaded, midCheck, operate, slideAt, type Handling, type Pistol, type PistolEvent } from '../src/engine/pistol/action.ts'
 import { holdAt, lifted, makeRoom, within } from '../src/engine/pistol/hold.ts'
-import { MUZZLE } from '../src/engine/pistol/measure.ts'
+import { MUZZLE, PISTOL_BOXES } from '../src/engine/pistol/measure.ts'
+import { goesOff } from '../src/engine/pistol/mishap.ts'
 
 const STEP = 1 / 60
 before(startPhysics)
@@ -114,4 +115,30 @@ test('out in the open, the muzzle stays down', () => {
   const { at, lift } = makeRoom(wanted, new Vector3(0, 1.62, 0), new Vector3(1, 0, 0), body.clearance.bind(body))
   assert.ok(lift === 0 && at.distanceTo(wanted.at) < 1e-6)
   body.dispose()
+})
+
+test('a dropped pistol stays in the room, comes to rest on the floor, and goes off now and then', () => {
+  const room: Solid[] = [
+    { centre: [0, -0.1, 0], size: [5, 0.2, 5] },
+    ...[-1, 1].flatMap((side): Solid[] => [{ centre: [side * 2, 1.2, 0], size: [0.0625, 2.4, 4] }, { centre: [0, 1.2, side * 2], size: [4, 2.4, 0.0625] }]),
+  ]
+  const random = dice(31)
+  const anyWay = (most: number) => new Vector3(random.between(-most, most), random.between(-most, most), random.between(-most, most))
+  const [drops, shots] = [150, { fired: 0 }]
+  for (let i = 0; i < drops; i++) {
+    const body = new Body(room, [0, 0, 0])
+    const prop = new Object3D()
+    prop.position.set(0.1, 1.45, -0.3)
+    let isOff = false
+    body.toss({
+      prop, boxes: PISTOL_BOXES, kilograms: 0.9, velocity: new Vector3(random.between(2.2, 3.6), random.between(0.6, 2), 0).add(anyWay(0.6)), spin: anyWay(13),
+      onKnock: change => { isOff ||= goesOff(change, new Vector3(0, 0, -1).applyQuaternion(prop.quaternion), random.roll()) },
+    })
+    for (let t = 0; t < 3; t += STEP) body.rest(STEP)
+    if (isOff) shots.fired++
+    const { x, y, z } = prop.position
+    assert.ok(Math.abs(x) < 2 && Math.abs(z) < 2 && y > 0 && y < 0.2, `it ended up at ${prop.position.toArray().map(n => n.toFixed(2)).join()}`)
+    body.dispose()
+  }
+  assert.ok(shots.fired > drops * 0.04 && shots.fired < drops * 0.2, `${shots.fired} of ${drops} went off`)
 })

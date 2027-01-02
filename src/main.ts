@@ -4,7 +4,9 @@ import { match } from 'ts-pattern'
 import { namesUsedBy, watchDownloads } from './engine/assets.ts'
 import type { Carried, CloseUp, Dream, DreamScene, From, Shot, Visit, World } from './engine/dream.ts'
 import { startPhysics } from './engine/physics.ts'
-import { Player, watchKeys, type Waking } from './engine/player.ts'
+import { actionsFor, keyOf } from './engine/actions.ts'
+import { keys, learn, NO_CONTROLS, watchControls, type Controls } from './engine/controls.ts'
+import { Player, type Waking } from './engine/player.ts'
 import { lineUp, loadInTurn } from './engine/lineup.ts'
 import { loadingScreen } from './engine/loading-screen.ts'
 import { rest, setPace } from './engine/pace.ts'
@@ -22,12 +24,12 @@ const STEP = 1 / 60
 const canvas = document.querySelector('canvas')!
 const query = new URLSearchParams(location.search)
 const stage = new Stage(canvas)
-const keys = watchKeys()
+const controls = watchControls(() => document.pointerLockElement === canvas)
 
-const enter = (world: World, shot: Shot, { waking, from = 'before' }: { waking?: Waking | undefined; from?: From } = {}): { player: Player; visit: Visit } => {
+const enter = (world: World, shot: Shot, { waking, from = 'before', by = controls }: { waking?: Waking | undefined; from?: From; by?: Controls } = {}): { player: Player; visit: Visit } => {
   const visit = world.begin(from)
   stage.show(world)
-  const player = new Player(stage.camera, canvas, world, shot, keys, waking)
+  const player = new Player(stage.camera, canvas, world, shot, by, waking)
   visit.update(0, player)
   return { player, visit }
 }
@@ -36,9 +38,9 @@ const takePicture = async (name: string, scene: DreamScene, { shot, picturedAt, 
   const world = await scene.load(stage)
   const { player, visit } = enter(world, shot)
   stage.renderer.shadowMap.needsUpdate = true
-  const due = Object.entries(taps).map(([second, key]) => ({ second: Number(second), key }))
+  const due = Object.entries(taps).map(([second, action]) => ({ second: Number(second), action }))
   for (let t = 0; t < picturedAt; t += STEP) {
-    for (const { second, key } of due) if (second >= t && second < t + STEP) player.tap(key)
+    for (const { second, action } of due) if (second >= t && second < t + STEP) controls.tap(action)
     if (due.length > 0) player.update(STEP)
     visit.update(STEP, player)
     world.carried?.update(STEP, player.glance)
@@ -69,9 +71,11 @@ const wait = (milliseconds: number) => new Promise(resolve => setTimeout(resolve
 
 let isNudging = false
 
-/** Tries for a while, because browsers refuse for a moment after someone presses Esc. */
+let wantsMouse = false
+/** Tries for a while, because browsers refuse for a moment after someone presses Esc. Pausing stops it, or the menu would have no cursor. */
 const holdMouse = async () => {
-  for (let tries = 0; tries < 8 && document.pointerLockElement !== canvas; tries++) {
+  wantsMouse = true
+  for (let tries = 0; tries < 8 && wantsMouse && document.pointerLockElement !== canvas; tries++) {
     try { await canvas.requestPointerLock() } catch { /* It may work on the next try. */ }
     await wait(200)
   }
@@ -83,6 +87,7 @@ const resume = async () => {
 }
 const stopPlaying = () => {
   if (isNudging) return
+  wantsMouse = false
   pause()
   pauseSound()
 }
@@ -97,13 +102,16 @@ const pauseWhenLeftAlone = () => {
   })
   const leaveAlone = () => { document.exitPointerLock(); stopPlaying() }
   addEventListener('blur', leaveAlone)
-  // On itch.io, Chrome leaves full screen on Esc. P pauses without leaving.
+  // On itch.io, Chrome leaves full screen on Esc. This pauses without leaving.
+  const isForPausing = (e: KeyboardEvent | MouseEvent) => actionsFor(keys.value, keyOf(e)).includes('pause')
   addEventListener('keydown', e => {
-    if (e.key.toLowerCase() !== 'p' || e.repeat) return
+    if (!isForPausing(e) || e.repeat) return
     e.preventDefault()
+    learn('pause')
     if (isPaused()) void resume()
     else leaveAlone()
   })
+  addEventListener('mousedown', e => { if (!isPaused() && isForPausing(e)) leaveAlone() })
 }
 
 type Ending = 'left' | 'returned' | 'skipped'
@@ -161,7 +169,8 @@ const listenForNudging = (world: World, signal: AbortSignal) => {
 }
 
 type Ready = { world: World; uses: ReadonlySet<string> }
-const seeFrom = (world: World, shot: Shot) => enter(world, shot).player.dispose()
+/** Another scene may be playing, so this one gets none of the player's keys. */
+const seeFrom = (world: World, shot: Shot) => enter(world, shot, { by: NO_CONTROLS }).player.dispose()
 const dreamOf = (scene: DreamScene) => dreams.find(d => d.scenes.includes(scene))!
 const loadedWith = (scene: DreamScene): readonly DreamScene[] => {
   const { isShared, scenes } = dreamOf(scene)

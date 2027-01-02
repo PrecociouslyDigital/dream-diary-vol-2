@@ -32,7 +32,7 @@ export const ride: DreamScene = {
     return {
       ...world,
       solids: [{ centre: [0, SEAT.feet - 0.5, seatAt(RIDE.from).feet[2]], size: [4000, 1, 4000] }],
-      gait: { walk: 0, run: 0, runBy: 'shift', bob: 'gentle' },
+      gait: { walk: 0, run: 0, runBy: 'holding', bob: 'gentle' },
       begin() {
         gondola.visible = outside.visible = below.visible = true
         mirrorStill(false)

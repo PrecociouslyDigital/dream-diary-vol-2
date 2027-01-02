@@ -5,6 +5,7 @@ import credits from '../credits.json'
 import { fillScreen } from '../engine/fullscreen.ts'
 import { settings, type Setting } from '../engine/settings.ts'
 import { subtitle } from '../engine/subtitles.ts'
+import { Keys } from './keys.tsx'
 import './menu.css'
 
 type Page = 'closed' | 'menu' | 'options' | 'credits'
@@ -67,6 +68,7 @@ const Menu = ({ resume, skip }: Actions) => {
         </div>}
         <button onClick={open('credits')}>credits</button>
       </nav>
+      {page.value === 'options' && <Keys />}
       {page.value === 'credits' && <Credits />}
     </div>
   )

@@ -8,10 +8,11 @@ An infinite plywood killhouse with no targets. The dreamer was still clearing ea
 
 There is no shot for this dream. The player lands in a very long line of rooms with open doorways.
 
-- It starts halfway through a press check, which leads into "I need to clear these rooms".
-- If they go through a doorway without having looked at both the immediate left and right of it, something tackles them. They fall away from the side they missed, and turn to face it. The dream cuts out before they can see what it was.
+- It starts halfway through a press check, which leads into the line "I need to clear these rooms".
+- If they go through a doorway without having looked at both the immediate left and right of it, something tackles them. They fall away from the side they missed, and turn to face it. The dream cuts out before they can see what it was, but only once they have hit the ground and started to turn.
 - The third-to-last room ends the dream, so nobody finds out that the maze has an end.
 - The turns are random.
+- Q and E lean. Some doorways are close to a corner, and this makes them easier to check.
 
 ## The rooms
 
@@ -21,6 +22,7 @@ The dreamer picked this look from pictures, and cares more about the vibe than a
 - There are three kinds of board, and each sheet is one of them. They have the faint grid that builders nail along.
 - The studs and joists are solid wood.
 - The rooms have ceilings, and a caged work lamp each. The dreamer remembered a warehouse with no ceilings, but liked this better once they saw both.
+- Only the player's room and the ones next to it are lit. The dreamer suggested this, to draw fewer shadows.
 
 ## The pistol
 
@@ -32,6 +34,7 @@ The dreamer approved these states before it was built.
 - R takes the magazine out to look at, and puts it back. The pistol is held up and to the left meanwhile, from the dreamer's sketch.
 - Alt+R is a press check, as in Tarkov. It also works with the magazine out.
 - The round in the chamber still fires with the magazine out.
+- A tackle knocks it out of their hands. It clatters about differently each time, and it can go off if it lands on its muzzle. The dreamer knows that a real Glock would not.
 - There is no reloading, and no racking the slide.
 - It drifts a little when held still. It lags and swings more when the player turns or sets off.
 - The slide and barrel are metal, and the rest is plastic.
@@ -46,7 +49,7 @@ Claude chose these. The dreamer has not said anything about them yet.
 
 - Looking at a side counts once the spot where someone would stand is near the middle of the view. The player can do it from outside, or stop in the doorway and look both ways.
 - Rooms the player has been through stay safe.
-- Being tackled knocks the pistol out of their hands.
+- The player watches the pistol skid away while they lie there.
 - There are 30 rooms.
 - Some walls have bare studs on one side.
 - The only sounds are ventilation, footsteps and the pistol.

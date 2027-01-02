@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { ACTIONS, actionsFor, clash, keyOf, nameOf, readKeys, readKnown, rebind, USUAL_KEYS, type Keys } from '../src/engine/actions.ts'
+import { dice } from '../src/engine/kit.ts'
+
+const USUAL = readKeys(null)
+const SOME_KEYS = ['KeyQ', 'KeyR', 'Alt+KeyR', 'Shift', 'Mouse0', 'Mouse2', 'Tab', 'KeyZ', 'ArrowUp', 'Alt'] as const
+
+/** Pairs of actions that share a key they both need. */
+const clashes = (keys: Keys) => ACTIONS.flatMap(a => ACTIONS.filter(b => clash(a, b) && keys[a].some(key => keys[b].includes(key))).map(b => `${a} and ${b}`))
+
+test('however keys are changed, everything has one, and nothing clashes', () => {
+  assert.deepEqual(clashes(USUAL), [])
+  const random = dice(3)
+  for (let i = 0; i < 200; i++) {
+    let keys = USUAL
+    for (let n = 0; n < 12; n++) {
+      const [action, key] = [ACTIONS[Math.floor(random.between(0, ACTIONS.length))]!, random.pick(SOME_KEYS)]
+      keys = rebind(keys, action, key)
+      assert.deepEqual(keys[action], [key])
+      assert.deepEqual(clashes(keys), [])
+      assert.ok(ACTIONS.every(a => keys[a].length > 0))
+      assert.deepEqual(readKeys(JSON.parse(JSON.stringify(keys))), keys)
+    }
+  }
+})
+
+test('actions that never come up together can share a key', () => {
+  assert.deepEqual(rebind(USUAL, 'fire', 'KeyF').hit, USUAL_KEYS.hit)
+  assert.deepEqual(rebind(USUAL, 'phone', 'KeyR').magazine, USUAL_KEYS.magazine)
+  const swapped = rebind(USUAL, 'lean left', 'KeyR')
+  assert.deepEqual([swapped['lean left'], swapped.magazine], [['KeyR'], ['KeyQ']])
+})
+
+test('Alt and a key is not the same as the key alone, unless nothing uses the two together', () => {
+  assert.deepEqual(actionsFor(USUAL, 'KeyR'), ['magazine'])
+  assert.deepEqual(actionsFor(USUAL, 'Alt+KeyR'), ['press check'])
+  assert.deepEqual(actionsFor(USUAL, 'Alt+KeyW'), ['forwards'])
+})
+
+test('a key press is named after the key', () => {
+  assert.equal(keyOf({ code: 'KeyR', altKey: true }), 'Alt+KeyR')
+  assert.equal(keyOf({ code: 'AltLeft', altKey: true }), 'Alt')
+  assert.equal(keyOf({ code: 'ShiftRight', altKey: false }), 'Shift')
+  assert.equal(keyOf({ button: 2 }), 'Mouse2')
+  assert.deepEqual(['Alt+KeyR', 'Mouse2', 'Digit4', 'BracketLeft', 'ArrowUp', 'Space'].map(key => nameOf(key)), ['alt + r', 'right click', '4', 'bracket left', '↑', 'space'])
+  assert.equal(nameOf('Alt+KeyQ', new Map([['KeyQ', 'a']])), 'alt + a')
+})
+
+test('saved nonsense turns back into the usual keys', () => {
+  for (const saved of [null, 3, 'x', [], { fire: 'KeyF', aim: [], run: [4], jump: null }]) assert.deepEqual(readKeys(saved), USUAL)
+  assert.deepEqual(readKnown(['fire', 'fly', 3]), new Set(['fire']))
+  assert.deepEqual(readKnown({}), new Set())
+})

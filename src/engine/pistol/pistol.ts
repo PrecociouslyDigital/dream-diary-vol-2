@@ -1,17 +1,19 @@
-import { Euler, Group, MathUtils, PointLight, Quaternion, Vector3 } from 'three'
+import { Euler, Group, MathUtils, PointLight, Quaternion, Vector3, type Object3D } from 'three'
 import { match } from 'ts-pattern'
 import type { SoundId } from '../../../assets.manifest.ts'
+import type { Solid } from '../physics.ts'
 import type { Player } from '../player.ts'
-import { playSound } from '../sound.ts'
+import { playAt, playSound } from '../sound.ts'
 import { IDLE, loaded, operate, slideAt, type Handling, type Pistol, type PistolEvent } from './action.ts'
 import { buildBlast } from './blast.ts'
 import { fling } from './flung.ts'
 import { holdAt, lifted, magazineAt, makeRoom, within, type Pose } from './hold.ts'
-import { FULL, MUZZLE, PORT } from './measure.ts'
+import { goesOff } from './mishap.ts'
+import { FULL, MAGAZINE_BOXES, MUZZLE, PISTOL_BOXES, PORT } from './measure.ts'
 import { loadPistolModel } from './model.ts'
 
 /** List these in the `sounds` of any dream with a pistol in it. */
-export const PISTOL_SOUNDS = ['gunshot', 'slideBack', 'slideForward', 'magazineOut', 'magazineIn'] as const satisfies readonly SoundId[]
+export const PISTOL_SOUNDS = ['gunshot', 'slideBack', 'slideForward', 'magazineOut', 'magazineIn', 'pistolLands', 'pistolBounces', 'pistolSettles'] as const satisfies readonly SoundId[]
 
 const RANGE = 60
 /** Seconds to bring the sights up. */
@@ -22,6 +24,14 @@ const AIM_NARROWS = 11
 const TOO_HIGH = 0.12
 /** How quickly the muzzle goes up near a wall, and comes back down. */
 const LIFTS = { up: 30, down: 9 }
+
+/** What a shot does to a pistol that nobody is holding, in newton seconds. */
+const RECOIL = 2.6
+const WEIGHS = { pistol: 0.9, magazine: 0.28 }
+/** Knocks closer together than this, in seconds, make one sound. */
+const KNOCKS_APART = 0.045
+const between = (low: number, high: number) => low + Math.random() * (high - low)
+const anyWay = (most: number) => new Vector3(between(-1, 1), between(-1, 1), between(-1, 1)).multiplyScalar(most)
 
 /** How hard turning and walking throw the pistol about. */
 const WEIGHT = { turning: 2.6, moving: 0.055 }
@@ -50,13 +60,10 @@ const spring = (stiffness: number, damping: number) => {
   }
 }
 
-const listen = (player: Player): Handling & { isAiming: boolean } => {
-  const taps = player.takeTaps()
-  return {
-    isFiring: player.takeClicks().includes('left'), isAiming: player.isPressing('right'),
-    isSwapping: taps.includes('KeyR'), isChecking: taps.includes('Alt+KeyR'), isHolding: player.isHolding('KeyR'),
-  }
-}
+const listen = (player: Player): Handling & { isAiming: boolean } => ({
+  isFiring: player.take('fire') > 0, isAiming: player.isDoing('aim'),
+  isSwapping: player.take('magazine') > 0, isChecking: player.take('press check') > 0, isHolding: player.isDoing('press check'),
+})
 
 const sound = (event: PistolEvent) => match(event)
   .with('fired', () => playSound('gunshot', 1.1))
@@ -67,8 +74,11 @@ const sound = (event: PistolEvent) => match(event)
   .with('case out', () => undefined)
   .exhaustive()
 
+/** `speed` is how much the knock changed its speed, in metres a second. */
+const clatter = (speed: number, at: Vector3) => void playAt(speed > 3.5 ? 'pistolLands' : speed > 1.4 ? 'pistolBounces' : 'pistolSettles', Math.min(1, 0.12 + speed / 7), at)
+
 /**
- * A pistol that floats in front of the player. Left click fires and right click aims. R takes the magazine out and puts it back. Alt+R is a press check, which lasts while R is held.
+ * A pistol that floats in front of the player. They can fire it, aim it, and take the magazine out and put it back. A press check lasts while its key is held.
  * Add `group` to the scene, call `reset` when the scene begins and `update` every frame. What a shot means is up to the dream.
  */
 export const loadPistol = async () => {
@@ -83,7 +93,9 @@ export const loadPistol = async () => {
     pistol, aim: 0, lift: 0, clock: 0, trigger: 0,
     sway: { yaw: spring(95, 9), pitch: spring(95, 9), side: spring(120, 12), rise: spring(120, 12) }, kick: { up: spring(260, 22), back: spring(420, 30) },
     last: undefined as { yaw: number; pitch: number; feet: Vector3; velocity: Vector3 } | undefined,
-    flying: [] as ReturnType<typeof fling>[], isDropped: false,
+    flying: [] as ReturnType<typeof fling>[],
+    /** Set once it is knocked away. */
+    dropped: undefined as { push: (by: Vector3, at: Vector3) => void; isGoingOff: boolean; sinceKnock: number } | undefined,
   })
   let now = start(loaded(FULL))
   const put = (thing: Group, { at, turn }: Pose) => {
@@ -139,6 +151,25 @@ export const loadPistol = async () => {
     now.flying.push(fling(spent, { velocity: new Vector3(2.1, 1.7, 0.5).applyQuaternion(at.turn), spin: new Vector3(4, 26, 9), radius: 0.006, bounce: 0.45 }))
   }
 
+  /** `update` for a dropped pistol, which can still fire. */
+  const tumble = (seconds: number, player: Player, dropped: NonNullable<typeof now.dropped>): PistolEvent[] => {
+    dropped.sinceKnock += seconds
+    const { pistol, events } = operate(now.pistol, seconds, { ...IDLE, isFiring: dropped.isGoingOff })
+    dropped.isGoingOff = false
+    now.pistol = pistol
+    const at: Pose = { at: body.position.clone(), turn: body.quaternion.clone() }
+    for (const event of events) {
+      void sound(event)
+      if (event === 'case out') ejectCase(at)
+      if (event !== 'fired') continue
+      shoot(player, at)
+      const { at: muzzle } = within(at, { at: MUZZLE, turn: new Quaternion() })
+      dropped.push(new Vector3(0, 0, RECOIL).applyQuaternion(at.turn), muzzle)
+    }
+    display()
+    return events
+  }
+
   const reset = (pistol = loaded(FULL)) => {
     now = start(pistol)
     spent.visible = false
@@ -150,6 +181,8 @@ export const loadPistol = async () => {
 
   return {
     group,
+    /** Where it is. Don't change it. */
+    get at(): Vector3 { return body.position },
     /** Puts a pistol back in the player's hands. It is full, loaded and ready unless you pass another. */
     reset,
     /** Takes the player's clicks and key taps, and returns what the pistol did this frame. */
@@ -159,8 +192,8 @@ export const loadPistol = async () => {
       now.clock += seconds
       for (const fly of now.flying) fly(seconds, surfaceAlong)
       blast.update(seconds, eye, surfaceAlong)
+      if (now.dropped) return tumble(seconds, player, now.dropped)
       const { isAiming, ...handling } = listen(player)
-      if (now.isDropped) return []
 
       const { pistol, events } = operate(now.pistol, seconds, seconds > 0 ? handling : IDLE)
       now.pistol = pistol
@@ -190,14 +223,27 @@ export const loadPistol = async () => {
       display()
       return events
     },
-    /** Knocks the pistol out of the player's hands, until `reset`. `way` is the level direction it flies in. */
-    drop(way: Vector3) {
-      now.isDropped = true
+    /** Knocks the pistol out of the player's hands, until `reset`. `way` is the level direction of the blow. It lands differently each time, and now and then it goes off. */
+    drop(way: Vector3, player: Player) {
       const isSeated = now.pistol.magazine.out === 0
       if (isSeated) body.attach(magazine)
-      for (const thing of isSeated ? [body] : [body, magazine]) {
-        now.flying.push(fling(thing, { velocity: way.clone().multiplyScalar(2.4).setY(1.6), spin: new Vector3(way.z * 7, 5, -way.x * 7), radius: 0.03, bounce: 0.3 }))
+      else now.pistol = { ...now.pistol, magazine: { ...now.pistol.magazine, out: 1, towards: 'eye' } }
+      const walking = (now.last?.velocity ?? new Vector3()).clone().applyAxisAngle(UP, MathUtils.degToRad(now.last?.yaw ?? 0))
+      const toss = (prop: Object3D, boxes: readonly Solid[], kilograms: number, onKnock: (change: Vector3) => void) => player.toss({
+        prop, boxes, kilograms, onKnock, spin: anyWay(13),
+        velocity: walking.clone().multiplyScalar(0.15).addScaledVector(way, between(2.8, 3.9)).add(anyWay(0.5)).add(new Vector3(0, between(0.6, 2), 0)),
+      })
+      const dropped = now.dropped = {
+        isGoingOff: false as boolean, sinceKnock: Infinity,
+        push: toss(body, PISTOL_BOXES, WEIGHS.pistol, change => {
+          const ahead = new Vector3(0, 0, -1).applyQuaternion(body.quaternion)
+          if (goesOff(change, ahead, Math.random())) dropped.isGoingOff = true
+          if (dropped.sinceKnock < KNOCKS_APART) return
+          dropped.sinceKnock = 0
+          clatter(change.length(), body.position)
+        }),
       }
+      if (!isSeated) toss(magazine, MAGAZINE_BOXES, WEIGHS.magazine, change => { if (change.length() > 1) clatter(change.length() * 0.5, magazine.position) })
     },
   }
 }

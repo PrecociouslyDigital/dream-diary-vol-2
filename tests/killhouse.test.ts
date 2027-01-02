@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { Quaternion, Vector3 } from 'three'
 import { ARRIVED, clear, type Clearing } from '../src/dreams/killhouse/clearing.ts'
-import { attackerYaw, fallen, FALL, type Tackle } from '../src/dreams/killhouse/fall.ts'
+import { attackerYaw, fallen, FALL, LANDS, TURNS, type Tackle } from '../src/dreams/killhouse/fall.ts'
 import { DOOR, FLANKS, IN_SIGHT, isInside, LAST_ENTERED, planMaze, rightOf, ROOMS, solidsOf, through, waitingAt, WALL, type Doorway, type Flank, type Maze } from '../src/dreams/killhouse/plan.ts'
 import { dice } from '../src/engine/kit.ts'
 import { Body, startPhysics } from '../src/engine/physics.ts'
@@ -58,7 +58,7 @@ test('you can walk from the first room to the one that ends the dream', () => {
   }
 })
 
-test('nobody can see the last room, or further than the lamps reach', () => {
+test('nobody can see the last room, or a room that has not been built', () => {
   for (const maze of mazes.slice(0, 8)) {
     const body = new Body(solidsOf(maze), [0, 0, -1])
     const random = dice(4)
@@ -114,6 +114,16 @@ test('both sides of every doorway can be checked from outside it', () => {
   })
 })
 
+test('leaning lets someone check both sides of every doorway from straight in front of it', () => {
+  for (const maze of mazes) maze.doors.slice(0, LAST_ENTERED).forEach((door, room) => {
+    for (const [flank, lean] of [['left', 0.4], ['right', -0.4]] as const) {
+      const eye = beyond(door, -0.45, lean)
+      const outcome = clear({ ...ARRIVED, room }, maze, eyeAt(eye, waitingAt(door, flank)), beyond(door, -0.45))
+      assert.ok(outcome.kind === 'clearing' && outcome.clearing.seen[flank], `the ${flank} of doorway ${room} is hidden`)
+    }
+  })
+})
+
 test('looking at the wall that hides someone does not count', () => {
   for (const { doors, rooms } of mazes) doors.forEach((door, i) => {
     for (const [flank, side] of [['left', -1], ['right', 1]] as const) {
@@ -138,7 +148,7 @@ test('the player falls away from the attacker, and never gets them in view', () 
   for (let i = 0; i < 300; i++) {
     const angle = random.between(-Math.PI, Math.PI)
     const push = new Vector3(Math.sin(angle), 0, Math.cos(angle))
-    const tackle: Tackle = { eye: new Vector3(3, EYES, -4), yaw: random.between(-9, 9), pitch: random.between(-1, 1), push, space: random.between(0.1, 3), halfView: random.between(0.6, 1.15) }
+    const tackle: Tackle = { eye: new Vector3(3, EYES, -4), yaw: random.between(-9, 9), pitch: random.between(-1, 1), roll: random.between(-0.25, 0.25), push, space: random.between(0.1, 3), halfView: random.between(0.6, 1.15), ...random.chance(0.7) ? { watching: random.between(-4, 4) } : {} }
     assert.ok(new Vector3(-Math.sin(attackerYaw(tackle)), 0, -Math.cos(attackerYaw(tackle))).distanceTo(push.clone().negate()) < 1e-9)
     const startsFacingAway = Math.abs(Math.atan2(Math.sin(tackle.yaw - attackerYaw(tackle)), Math.cos(tackle.yaw - attackerYaw(tackle)))) > tackle.halfView
     let last = -1
@@ -157,8 +167,17 @@ test('the player falls away from the attacker, and never gets them in view', () 
   }
 })
 
+test('the player lies there for a moment, and then starts to turn round', () => {
+  for (const yaw of [-2, 0, 1, 3]) for (const watching of [-2, 0, 2, undefined]) {
+    const tackle: Tackle = { eye: new Vector3(0, EYES, 0), yaw, pitch: 0, roll: 0, push: new Vector3(1, 0, 0), space: 2, halfView: 0.88, ...watching === undefined ? {} : { watching } }
+    const facing = (seconds: number) => new Vector3(0, 0, -1).applyQuaternion(fallen(tackle, seconds).turn).setY(0)
+    assert.ok(TURNS > LANDS + 0.4 && facing(LANDS).angleTo(facing(TURNS)) < 0.01)
+    assert.ok(facing(TURNS).angleTo(facing(FALL)) > 0.9, 'hardly turned')
+  }
+})
+
 test('a fall starts where the player stood', () => {
-  const tackle: Tackle = { eye: new Vector3(1, EYES, 2), yaw: 0.4, pitch: -0.1, push: new Vector3(1, 0, 0), space: 2, halfView: 0.9 }
+  const tackle: Tackle = { eye: new Vector3(1, EYES, 2), yaw: 0.4, pitch: -0.1, roll: 0, push: new Vector3(1, 0, 0), space: 2, halfView: 0.9 }
   const { eye, turn } = fallen(tackle, 0)
   const before = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.4).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -0.1))
   assert.ok(eye.distanceTo(tackle.eye) < 1e-9 && turn.angleTo(before) < 1e-6)

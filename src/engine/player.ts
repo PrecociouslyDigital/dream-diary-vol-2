@@ -1,13 +1,16 @@
 import { MathUtils, Matrix4, Vector3, type PerspectiveCamera, type Quaternion } from 'three'
 import type { Shot } from './dream.ts'
+import type { Action } from './actions.ts'
+import { keys, type Controls } from './controls.ts'
 import { settings } from './settings.ts'
-import { Body, type Gate, type Leap, type Loose, type Mound, type Solid, type Surface } from './physics.ts'
+import { Body, type Gate, type Leap, type Loose, type Mound, type Solid, type Surface, type Tossed } from './physics.ts'
 
 const EYES = 1.62
 /** Metres per step. */
 const GENTLE_STRIDE = { walk: 1.4, run: 2 }
 const BLOCKY_BOB = { reach: 0.1, metresPerStep: 1 / 0.6 }
-const DOUBLE_TAP = 300
+/** The longest gap between two taps forwards that starts a run, in seconds. */
+const DOUBLE_TAP = 0.3
 /** How far a page scrolls for one notch of the wheel, in pixels. Trackpads send many smaller amounts. */
 const NOTCH = 60
 
@@ -15,21 +18,24 @@ const NOTCH = 60
 export type Gait = {
   walk: number
   run: number
-  /** Running is held on shift, or started by tapping forwards twice. */
-  runBy: 'shift' | 'double tap'
-  /** Creeping is held on shift. */
+  /** `holding` runs while the run key is held. `double tap` runs after two taps forwards, or while the sprint key is held. */
+  runBy: 'holding' | 'double tap'
   creep?: { speed: number; eyes: number }
   leap?: Leap
   /** For someone who can't get up. `turns` is how far they can look to each side, in degrees. */
   seat?: { eyes: number; turns: number }
+  /** How far the eyes go to one side, in metres, and how far the head tilts, in degrees. */
+  lean?: { reach: number; tilt: number }
   bob: 'gentle' | 'blocky'
 }
-export const STROLL: Gait = { walk: 2.6, run: 5, runBy: 'shift', bob: 'gentle' }
+export const STROLL: Gait = { walk: 2.6, run: 5, runBy: 'holding', bob: 'gentle' }
 
 /** Someone sitting down, who can only look around. */
-export const sitting = (seat: NonNullable<Gait['seat']>): Gait => ({ walk: 0, run: 0, runBy: 'shift', bob: 'gentle', seat })
+export const sitting = (seat: NonNullable<Gait['seat']>): Gait => ({ walk: 0, run: 0, runBy: 'holding', bob: 'gentle', seat })
 
-export type Click = 'left' | 'right'
+/** Metres between the eyes and a wall when leaning. Any less, and the corner of the view would go through it. */
+const NOSE = 0.17
+const LEAN_DIPS = 0.14
 
 /** How far down the player looks, in degrees. Something lying at 15 degrees to the ground then faces them. */
 const DOWN = -75
@@ -37,27 +43,15 @@ const SECONDS_TO_LOOK = { down: 0.7, up: 1.5 }
 /** Someone still looking down as they come into a dream, with the field of view they had in the last one. */
 export type Waking = { fov: number }
 
-/** The keys that are down right now. Share one between scenes, so that someone walking into the next one keeps walking. */
-export const watchKeys = (): ReadonlySet<string> => {
-  const down = new Set<string>()
-  addEventListener('keydown', e => down.add(e.code))
-  addEventListener('keyup', e => down.delete(e.code))
-  addEventListener('blur', () => down.clear())
-  return down
-}
-
 /** First-person movement and camera. */
 export class Player {
   readonly #camera: PerspectiveCamera
-  readonly #keys: ReadonlySet<string>
+  readonly #controls: Controls
   readonly #listeners = new AbortController()
   readonly #velocity = new Vector3()
   readonly #gait: Gait
   #fov: number
   readonly #glanceFov: number
-  readonly #clicks: Click[] = []
-  readonly #pressed = new Set<Click>()
-  readonly #taps: string[] = []
   readonly #slid = { x: 0, y: 0 }
   /** Whether the player is looking down at something in front of them. The mouse then stops turning their head. */
   isLookingDown = false
@@ -72,16 +66,20 @@ export class Player {
   #isRunning = false
   #isSwept = false
   #stretch = 1
-  #lastTap = 0
+  /** Seconds since the player last started forwards. */
+  #sinceTap = Infinity
+  /** From -1 on the left to 1 on the right. */
+  #lean = 0
   #yaw: number
   #pitch: number
   #walked = 0
   /** Steps taken, including a fraction of the current one. */
   #paces = 0
 
-  constructor(camera: PerspectiveCamera, canvas: HTMLElement, place: { solids: readonly (Solid | Mound)[]; gates?: readonly Gate[]; loose?: readonly Loose[]; gait?: Gait }, shot: Shot, keys: ReadonlySet<string>, waking?: Waking) {
+  constructor(camera: PerspectiveCamera, canvas: HTMLElement, place: { solids: readonly (Solid | Mound)[]; gates?: readonly Gate[]; loose?: readonly Loose[]; gait?: Gait }, shot: Shot, controls: Controls, waking?: Waking) {
     this.#camera = camera
-    this.#keys = keys
+    this.#controls = controls
+    controls.forget()
     this.#gait = place.gait ?? STROLL
     this.#eyes = this.#gait.seat?.eyes ?? EYES
     this.#fov = shot.fov
@@ -96,28 +94,7 @@ export class Player {
     this.#look()
 
     const { signal } = this.#listeners
-    addEventListener('keydown', e => {
-      if (document.pointerLockElement === canvas) {
-        // Tab would otherwise move to the browser's own buttons, and Alt would open its menus.
-        if (e.code === 'Tab' || e.altKey) e.preventDefault()
-        if (!e.repeat) this.tap(e.altKey ? `Alt+${e.code}` : e.code)
-      }
-      if (e.code === 'KeyW' && !e.repeat) {
-        if (e.timeStamp - this.#lastTap < DOUBLE_TAP) this.#isRunning = true
-        this.#lastTap = e.timeStamp
-      }
-    }, { signal })
-    addEventListener('keyup', e => { if (e.key === 'Alt' && document.pointerLockElement === canvas) e.preventDefault() }, { signal })
-    addEventListener('mousedown', e => {
-      if (document.pointerLockElement !== canvas) return
-      const click = e.button === 2 ? 'right' : 'left'
-      this.#clicks.push(click)
-      this.#pressed.add(click)
-    }, { signal })
     addEventListener('wheel', e => { if (document.pointerLockElement === canvas) this.#turned += e.deltaY }, { signal })
-    addEventListener('mouseup', e => this.#pressed.delete(e.button === 2 ? 'right' : 'left'), { signal })
-    addEventListener('contextmenu', e => e.preventDefault(), { signal })
-    addEventListener('blur', () => this.#pressed.clear(), { signal })
     addEventListener('mousemove', e => {
       if (document.pointerLockElement !== canvas) return
       if (this.isLookingDown) {
@@ -135,9 +112,6 @@ export class Player {
     }, { signal })
   }
 
-  /** The clicks since this was last asked. */
-  takeClicks(): Click[] { return this.#clicks.splice(0) }
-
   /** How far the mouse has moved while the player looked down, in pixels, since this was last asked. */
   takeSlide(): { x: number; y: number } {
     const slid = { ...this.#slid }
@@ -145,10 +119,9 @@ export class Player {
     return slid
   }
 
-  /** Presses a key, as if on the keyboard. A key pressed along with Alt is written like `Alt+KeyR`. */
-  tap(key: string) { this.#taps.push(key) }
-  /** The keys pressed since this was last asked. */
-  takeTaps(): string[] { return this.#taps.splice(0) }
+  /** How many times the player has started to do something since this was last asked. Only ask about what the scene uses, because the menu lists an action's keys once the player has done it. */
+  take(action: Action): number { return this.#controls.take(action) }
+  isDoing(action: Action): boolean { return this.#controls.isDoing(action) }
   /** How many notches the mouse wheel has turned since this was last asked, towards the player if positive. */
   takeNotches(): number {
     const notches = Math.trunc(this.#turned / NOTCH)
@@ -156,14 +129,14 @@ export class Player {
     return notches
   }
 
-  /** Whether a key, such as `KeyR`, is down now. */
-  isHolding(key: string): boolean { return this.#isHeld(key) }
-  isPressing(button: Click): boolean { return this.#pressed.has(button) }
-
-  get isCreeping(): boolean { return this.#gait.creep !== undefined && this.#isHeld('ShiftLeft', 'ShiftRight') }
+  get isCreeping(): boolean { return this.#gait.creep !== undefined && this.isDoing('sneak') }
   get isRunning(): boolean {
+    const { runBy, run, walk } = this.#gait
+    if (run === walk || this.isCreeping) return false
+    if (runBy === 'holding') return this.isDoing('run')
     // Ctrl+W closes the tab, unless the game is full screen and the browser lets it keep the shortcut.
-    return !this.isCreeping && (this.#gait.runBy === 'shift' ? this.#isHeld('ShiftLeft', 'ShiftRight') : this.#isRunning || (document.fullscreenElement !== null && this.#isHeld('ControlLeft')))
+    const isSafe = document.fullscreenElement !== null || !keys.value.sprint.includes('Control')
+    return this.#isRunning || (isSafe && this.isDoing('sprint'))
   }
 
   get feet(): Vector3 { return this.#body.feet }
@@ -179,11 +152,19 @@ export class Player {
   /** Whole steps taken. It goes up as a foot lands. */
   get steps(): number { return Math.floor(this.#paces) }
 
-  #isHeld(...codes: string[]) { return codes.some(c => this.#keys.has(c)) }
+  #axis(minus: Action, plus: Action) { return Number(this.isDoing(plus)) - Number(this.isDoing(minus)) }
 
-  #axis(minus: readonly string[], plus: readonly string[]) {
-    const held = (codes: readonly string[]) => Number(codes.some(c => this.#keys.has(c)))
-    return held(plus) - held(minus)
+  /** Moves the eyes to one side, as far as the walls allow. */
+  #leanOver({ reach, tilt }: NonNullable<Gait['lean']>) {
+    const upright = this.#camera.position.clone()
+    const aside = new Vector3(Math.cos(this.#yaw), 0, -Math.sin(this.#yaw)).multiplyScalar(reach * Math.sign(this.#lean))
+    const room = this.#lean === 0 ? 0 : this.clearance(upright, upright.clone().add(aside), NOSE) / reach
+    // Cut short at once, so that walking along a wall can't push the eyes into it.
+    this.#lean = MathUtils.clamp(this.#lean, -room, room)
+    const share = Math.abs(this.#lean)
+    this.#camera.position.addScaledVector(aside, share)
+    this.#camera.position.y -= LEAN_DIPS * reach * share ** 2
+    this.#camera.rotation.z = -MathUtils.degToRad(tilt) * this.#lean
   }
 
   #look() {
@@ -191,6 +172,7 @@ export class Player {
     this.#camera.rotation.set(MathUtils.lerp(this.#pitch, MathUtils.degToRad(DOWN), this.glance), this.#yaw, 0)
     if (this.#gait.bob === 'gentle') {
       this.#camera.position.y += -Math.cos(this.#paces * Math.PI * 2) * 0.022
+      if (this.#gait.lean) this.#leanOver(this.#gait.lean)
       return
     }
     const step = -this.#paces * Math.PI
@@ -204,24 +186,32 @@ export class Player {
   }
 
   update(seconds: number) {
-    if (this.#isSwept) return
-    if (!this.#isHeld('KeyW')) this.#isRunning = false
-    const { walk, run, creep, leap, seat } = this.#gait
+    if (this.#isSwept) return this.#body.rest(seconds)
+    const { walk, run, creep, leap, seat, lean } = this.#gait
+    const canWalk = walk > 0
+    this.#sinceTap += seconds
+    if (this.#gait.runBy === 'double tap') {
+      if (!this.isDoing('forwards')) this.#isRunning = false
+      const taps = this.take('forwards')
+      if (taps > 1 || (taps === 1 && this.#sinceTap < DOUBLE_TAP)) this.#isRunning = true
+      if (taps > 0) this.#sinceTap = 0
+    }
     const pace = this.isCreeping && creep ? creep.speed : this.isRunning ? run : walk
     const ease = 1 - Math.exp(-14 * seconds)
     this.#eyes += ((this.isCreeping && creep ? creep.eyes : seat?.eyes ?? EYES) - this.#eyes) * ease
+    if (lean) this.#lean += (this.#axis('lean left', 'lean right') - this.#lean) * (1 - Math.exp(-11 * seconds))
     const isStretched = this.#gait.runBy === 'double tap' && this.isRunning
     this.#glance = MathUtils.clamp(this.#glance + (this.isLookingDown ? seconds / SECONDS_TO_LOOK.down : -seconds / SECONDS_TO_LOOK.up), 0, 1)
     this.#stretch += ((isStretched ? 1.12 : 1) - this.#stretch) * ease
     this.#camera.fov = MathUtils.lerp(this.#fov * this.#stretch - this.narrowedBy, this.#glanceFov, this.glance)
     this.#camera.updateProjectionMatrix()
-    const wanted = new Vector3(this.#axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']), 0, this.#axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']))
+    const wanted = new Vector3(canWalk ? this.#axis('left', 'right') : 0, 0, canWalk ? this.#axis('forwards', 'backwards') : 0)
       .clampLength(0, 1)
       .multiplyScalar(pace)
       .applyAxisAngle(new Vector3(0, 1, 0), this.#yaw)
     this.#velocity.lerp(wanted, 1 - Math.exp(-10 * seconds))
     const before = this.feet.clone()
-    this.#body.walk(this.#velocity, seconds, this.#isHeld('Space') ? leap : undefined)
+    this.#body.walk(this.#velocity, seconds, leap && this.isDoing('jump') ? leap : undefined)
     const moved = Math.hypot(this.feet.x - before.x, this.feet.z - before.z)
     this.#walked += moved
     if (this.#body.isGrounded) this.#paces += moved / (this.#gait.bob === 'blocky' ? BLOCKY_BOB.metresPerStep : this.isRunning ? GENTLE_STRIDE.run : GENTLE_STRIDE.walk)
@@ -243,6 +233,9 @@ export class Player {
   clearance(from: Vector3, to: Vector3, radius: number): number { return this.#body.clearance(from, to, radius) }
   /** The first solid surface along a line, and which way it faces. `way` is a unit vector. Loose things do not count. */
   surfaceAlong(from: Vector3, way: Vector3, metres: number): Surface | undefined { return this.#body.surfaceAlong(from, way, metres) }
+
+  /** Lets go of something in the scene. Returns a way to push it, with an impulse in newton seconds at a point. */
+  toss(thing: Tossed) { return this.#body.toss(thing) }
 
   /** Moves the player without changing their velocity. */
   shift(by: Vector3) {

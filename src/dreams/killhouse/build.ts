@@ -1,4 +1,4 @@
-import { CapsuleGeometry, CircleGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type BufferGeometry, type Object3D } from 'three'
+import { CapsuleGeometry, CircleGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three'
 import { material, model } from '../../engine/assets.ts'
 import { Batch, block, cable, dice, within, type Placement } from '../../engine/kit.ts'
 import { growRings, printLines } from './grain.ts'
@@ -9,6 +9,7 @@ const STUD = { thick: 0.038, deep: 0.089 }
 const JOIST = 0.14
 const ROOF = HEIGHT + JOIST
 const SHEET = 1.22
+const GLASS = 'bulb glass'
 /** Metres between studs. */
 const SPACING = 0.61
 /** The spacing of the nailing lines printed on sheathing, which is 16 inches. */
@@ -18,7 +19,7 @@ const SEAM = 0.005
 
 /** `isUpright` means the strands in the texture run vertically. */
 type Stock = { paint: MeshStandardMaterial; isUpright: boolean }
-export type Lumber = { sheets: readonly [Stock, ...Stock[]]; lumber: readonly [Stock]; lamp: Object3D; flex: MeshStandardMaterial; steel: MeshStandardMaterial }
+export type Lumber = { sheets: readonly [Stock, ...Stock[]]; lumber: readonly [Stock]; lamp: Object3D; lit: Material; unlit: Material; flex: MeshStandardMaterial; steel: MeshStandardMaterial }
 
 /** Loads what every room is built from. */
 export const loadLumber = async (): Promise<Lumber> => {
@@ -33,7 +34,9 @@ export const loadLumber = async (): Promise<Lumber> => {
   const steel = new MeshStandardMaterial({ color: '#4a463f', roughness: 0.6, metalness: 0.5 })
   const [bulb, holder] = [lamp.getObjectByName('Circle014')!, lamp.getObjectByName('Circle002')!]
   bulb.position.y -= 0.135
-  const glass = new Mesh(new CapsuleGeometry(0.048, 0.11, 6, 20), new MeshBasicMaterial({ color: new Color(9, 7.6, 5.6) }))
+  const [lit, unlit] = [new MeshBasicMaterial({ color: new Color(9, 7.6, 5.6) }), new MeshStandardMaterial({ color: '#b9b4a8', roughness: 0.35 })]
+  const glass = new Mesh(new CapsuleGeometry(0.048, 0.11, 6, 20), lit)
+  glass.name = GLASS
   glass.position.set(0, 0.185, -0.023)
   const hung = new Group()
   hung.add(bulb, glass, holder)
@@ -44,7 +47,7 @@ export const loadLumber = async (): Promise<Lumber> => {
   whole.add(hung)
   return {
     sheets: [{ paint: osb, isUpright: false }, { paint: osbBroad, isUpright: true }, { paint: osbFine, isUpright: true }],
-    lumber: [{ paint: lumber, isUpright: false }], lamp: whole, flex, steel,
+    lumber: [{ paint: lumber, isUpright: false }], lamp: whole, lit, unlit, flex, steel,
   }
 }
 
@@ -177,6 +180,12 @@ export const buildRoom = (stock: Lumber, room: Room, doors: readonly [into: Door
   const cord = new Mesh(cable([x, HEIGHT - 0.01, z], [x + way.x * 1.4, HEIGHT - 0.012, z + way.z * 1.4], 0.03, 0.005), stock.flex)
   group.add(lamp, cord)
   return group
+}
+
+/** Turns the bulb in a room on or off. Its light is separate. */
+export const switchLamp = ({ lit, unlit }: Lumber, room: Group, isOn: boolean) => {
+  const glass = room.getObjectByName(GLASS)
+  if (glass instanceof Mesh) glass.material = isOn ? lit : unlit
 }
 
 /** Frees a room's own shapes. The lamp stays, because every room shares it. */

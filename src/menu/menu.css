@@ -16,6 +16,11 @@
 .options input::-webkit-slider-thumb { appearance: none; width: 0.8em; height: 0.8em; border-radius: 50%; background: #fff }
 .options input::-moz-range-thumb { width: 0.8em; height: 0.8em; border: 0; border-radius: 50%; background: #fff }
 
+.keys { margin: 16vh 0 0; padding: 0 1em 0 0; max-height: 60vh; overflow-y: auto; list-style: none; font-size: 0.85em; scrollbar-width: thin; scrollbar-color: #fff8 transparent }
+.keys li { display: grid; grid-template-columns: 9em minmax(7em, auto); gap: 1em }
+.keys li > :only-child { grid-column: 2 }
+.keys .waiting { opacity: 1 }
+
 .credits { flex: 1; min-width: 0; max-height: 100%; margin: 0; padding: 0 1em 0 0; overflow-y: auto; list-style: none; font-size: 0.7em; scrollbar-width: thin; scrollbar-color: #fff8 transparent }
 .credits li { font-weight: 400; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 5em; gap: 1.5em; opacity: 0.38 }
 .credits li.here { opacity: 1 }

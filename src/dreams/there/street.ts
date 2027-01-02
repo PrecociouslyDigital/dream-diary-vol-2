@@ -182,7 +182,7 @@ export const brownstones: DreamScene = {
     lantern: { shot: { feet: [-27.4, 1.5, -8.2], yaw: 15, pitch: 14, fov: 60 }, picturedAt: 0 },
     door: { shot: { feet: [-27.9, 0, -7.4], yaw: 22, pitch: 10, fov: 58 }, picturedAt: 0.05 },
     away: { shot: { feet: [0, -0.15, 0], yaw: 96, pitch: 9, fov: 74 }, picturedAt: 0.05 },
-    phone: { shot: START, picturedAt: 54, taps: { 52: 'Tab' } },
+    phone: { shot: START, picturedAt: 54, taps: { 52: 'phone' } },
     roots: { shot: { feet: [-29, 0, -7.4], yaw: -65, pitch: -28, fov: 70 }, picturedAt: 0 },
     seamEnd: { shot: { feet: [PERIOD / 2 - 0.01, 0, -6.6], yaw: -90, pitch: 4, fov: 74 }, picturedAt: 0 },
     seamStart: { shot: { feet: [-PERIOD / 2 - 0.01, 0, -6.6], yaw: -90, pitch: 4, fov: 74 }, picturedAt: 0 },
@@ -289,8 +289,8 @@ export const brownstones: DreamScene = {
               footstep('stone', 0.55, 0.65)
             }
 
-            const [taps, clicks, notches, slid] = [player.takeTaps(), player.takeClicks(), player.takeNotches(), player.takeSlide()]
-            const { story: later, says } = next(story, { seconds, metresWalked: player.metresWalked, wantsPhone: phone.hasStarted || (taps.includes('Tab') && (player.glance === 0 || player.glance === 1)) })
+            const [asks, touches, tries, notches, slid] = [player.take('phone'), player.take('touch'), player.take('use'), player.takeNotches(), player.takeSlide()]
+            const { story: later, says } = next(story, { seconds, metresWalked: player.metresWalked, wantsPhone: phone.hasStarted || (asks > 0 && (player.glance === 0 || player.glance === 1)) })
             story = later
             if (says) say(says)
             const isUp = isPhoneUp(story)
@@ -300,13 +300,13 @@ export const brownstones: DreamScene = {
             }
             player.isLookingDown = isUp
             phone.walkTo(player.metresWalked)
-            const knob = clicks.length > 0 && player.glance === 0 ? doorInReach(player.eye.position.toArray(), player.looking.toArray()) : undefined
+            const knob = touches + tries > 0 && player.glance === 0 ? doorInReach(player.eye.position.toArray(), player.looking.toArray()) : undefined
             sinceRattle += seconds
             if (knob && sinceRattle > RATTLE) {
               sinceRattle = 0
               void playAt('lockedDoor', 0.5, new Vector3(...knob))
             }
-            if (isUp) phone.handle({ clicks: clicks.length, isPressing: player.isPressing('left'), slid, notches })
+            if (isUp) phone.handle({ clicks: touches, isPressing: player.isDoing('touch'), slid, notches })
             return story.kind === 'over' ? 'leaving' : 'staying'
           },
         }

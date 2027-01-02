@@ -26,12 +26,32 @@ export type Loose = {
   /** Hears each knock, with how hard it was in metres a second. */
   onKnock(speed: number): void
 }
+/** Something let go of partway through a scene. */
+export type Tossed = {
+  prop: Object3D
+  /** Its shape, measured from the prop's origin. */
+  boxes: readonly Solid[]
+  kilograms: number
+  velocity: Vector3
+  /** Radians a second about each axis. */
+  spin: Vector3
+  /** Hears each knock, with how much it changed the prop's velocity. */
+  onKnock(change: Vector3): void
+}
+/** The longest physics step while something tossed is moving, in seconds. Small things can pass through a wall if they move too far at once. */
+const LONGEST_STEP = 1 / 120
+
 export type Surface = { at: Vector3; facing: Vector3 }
 const QUIETEST_KNOCK = 0.35
 /** Walking into a loose thing also tips it, or it would only slide along. */
 const TRIP = 0.55
 
 export const startPhysics = () => RAPIER.init()
+
+const boxOf = ({ centre, size, turn = [0, 0, 0] }: Solid) => {
+  const [x, y, z] = turn.map(MathUtils.degToRad) as [number, number, number]
+  return RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2).setTranslation(...centre).setRotation(new Quaternion().setFromEuler(new Euler(x, y, z)))
+}
 
 /** A walking capsule that collides with solids. */
 export class Body {
@@ -42,6 +62,7 @@ export class Body {
   readonly #collider = this.#world.createCollider(RAPIER.ColliderDesc.capsule(HALF_HEIGHT, RADIUS), this.#self)
   readonly #gates: { gate: Gate; collider: RAPIER.Collider }[]
   readonly #loose: { loose: Loose; body: RAPIER.RigidBody; collider: RAPIER.Collider; height: number }[]
+  readonly #tossed: { thing: Tossed; body: RAPIER.RigidBody }[] = []
   #falling = 0
   #gravity = GRAVITY
 
@@ -50,13 +71,7 @@ export class Body {
     this.#controller.enableSnapToGround(0.35)
     this.#controller.setMaxSlopeClimbAngle(MathUtils.degToRad(50))
     this.#controller.setMinSlopeSlideAngle(MathUtils.degToRad(50))
-    const build = ({ centre, size, turn = [0, 0, 0] }: Solid) => {
-      const [x, y, z] = turn.map(MathUtils.degToRad) as [number, number, number]
-      return this.#world.createCollider(
-        RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2)
-          .setTranslation(...centre)
-          .setRotation(new Quaternion().setFromEuler(new Euler(x, y, z))))
-    }
+    const build = (solid: Solid) => this.#world.createCollider(boxOf(solid))
     for (const solid of solids) {
       if (!('corners' in solid)) { build(solid); continue }
       const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(solid.corners.flat()))
@@ -100,15 +115,39 @@ export class Body {
       const top = new Vector3().copy(body.translation()).addScaledVector(up, height)
       body.applyImpulseAtPoint(walking.clone().setY(0).multiplyScalar(loose.kilograms * TRIP * seconds / 0.05), top, true)
     })
-    const before = this.#loose.map(({ body }) => new Vector3().copy(body.linvel()))
+    const steps = this.#tossed.length > 0 ? Math.ceil(seconds / LONGEST_STEP) : 1
+    for (let i = 0; i < steps; i++) this.#step(seconds / steps)
+  }
+
+  #step(seconds: number) {
+    const moving = [
+      ...this.#loose.map(({ loose: { prop, onKnock }, body }) => ({ prop, body, hear: (change: Vector3) => onKnock(change.length()) })),
+      ...this.#tossed.map(({ thing: { prop, onKnock }, body }) => ({ prop, body, hear: onKnock })),
+    ].map(thing => ({ ...thing, before: new Vector3().copy(thing.body.linvel()) }))
     this.#world.timestep = seconds
     this.#world.step()
-    this.#loose.forEach(({ loose, body }, i) => {
-      loose.prop.position.copy(body.translation())
-      loose.prop.quaternion.copy(body.rotation())
-      const knock = new Vector3().copy(body.linvel()).sub(before[i]!).add(new Vector3(0, 9.81 * seconds, 0)).length()
-      if (knock > QUIETEST_KNOCK) loose.onKnock(knock)
-    })
+    for (const { prop, body, before, hear } of moving) {
+      prop.position.copy(body.translation())
+      prop.quaternion.copy(body.rotation())
+      const change = new Vector3().copy(body.linvel()).sub(before).add(new Vector3(0, 9.81 * seconds, 0))
+      if (change.length() > QUIETEST_KNOCK) hear(change)
+    }
+  }
+
+  /** Lets go of something, which then falls and bounces. Returns a way to push it, with an impulse in newton seconds at a point in the scene. */
+  toss(thing: Tossed): (push: Vector3, at: Vector3) => void {
+    const { prop, boxes, kilograms, velocity, spin } = thing
+    const body = this.#world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
+      .setTranslation(...prop.position.toArray()).setRotation(prop.quaternion).setLinvel(...velocity.toArray()).setAngvel(spin).setAngularDamping(0.3).setCcdEnabled(true))
+    for (const box of boxes) this.#world.createCollider(boxOf(box).setMass(kilograms / boxes.length).setFriction(0.45).setRestitution(0.28), body)
+    this.#tossed.push({ thing, body })
+    return (push, at) => body.applyImpulseAtPoint(push, at, true)
+  }
+
+  /** Replaces `walk` once the player has stopped for good. Everything else keeps moving, and nothing bumps into them. */
+  rest(seconds: number) {
+    this.#collider.setEnabled(false)
+    if (seconds > 0) this.#tick(seconds, new Vector3())
   }
 
   /** Applies its own gravity and ignores `velocity.y`. Leaps only from the ground. */

@@ -1008,6 +1008,30 @@
     "url": "https://freesound.org/s/844898/"
   },
   {
+    "kind": "sounds",
+    "name": "pistolLands",
+    "title": "Pistol or revolver dropped on floor 3x",
+    "author": "serøutōnin--deprivəd",
+    "license": "CC0",
+    "url": "https://freesound.org/s/677157/"
+  },
+  {
+    "kind": "sounds",
+    "name": "pistolBounces",
+    "title": "Pistol or revolver dropped on floor 3x",
+    "author": "serøutōnin--deprivəd",
+    "license": "CC0",
+    "url": "https://freesound.org/s/677157/"
+  },
+  {
+    "kind": "sounds",
+    "name": "pistolSettles",
+    "title": "Pistol or revolver dropped on floor 3x",
+    "author": "serøutōnin--deprivəd",
+    "license": "CC0",
+    "url": "https://freesound.org/s/677157/"
+  },
+  {
     "kind": "models",
     "name": "woodenBowl",
     "title": "Plain wooden bowl",
